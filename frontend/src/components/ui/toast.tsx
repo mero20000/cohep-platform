@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
+import { useLanguage } from '@/lib/use-language'
 import { X, CheckCircle2, AlertTriangle, AlertCircle, Info } from 'lucide-react'
 
 type ToastType = 'success' | 'error' | 'warning' | 'info'
@@ -39,6 +40,7 @@ const colors: Record<ToastType, { bg: string; border: string; icon: string; text
 }
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
+  const lang = useLanguage()
   const [toasts, setToasts] = useState<Toast[]>([])
   const timersRef = useRef<Map<string, NodeJS.Timeout>>(new Map())
 
@@ -89,7 +91,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                     <p className={`text-sm font-medium ${c.text}`}>{t.title}</p>
                     {t.description && <p className="mt-1 text-sm opacity-80">{t.description}</p>}
                   </div>
-                  <button onClick={() => removeToast(t.id)} aria-label="Dismiss" className="shrink-0 p-0.5 rounded hover:bg-black/5 transition-colors">
+                  <button onClick={() => removeToast(t.id)} aria-label={lang === 'ar' ? 'إغلاق' : 'Dismiss'} className="shrink-0 p-0.5 rounded hover:bg-black/5 transition-colors">
                     <X className="h-4 w-4 opacity-50" />
                   </button>
                 </div>

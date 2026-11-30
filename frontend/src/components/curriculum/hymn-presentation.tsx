@@ -108,7 +108,7 @@ export function HymnPresentation({ htmlContent, title, titleCoptic, onExit }: Hy
       <div className="relative z-10 flex items-center justify-between px-6 md:px-10 py-5">
         <button onClick={e => { e.stopPropagation(); onExit() }}
           className="text-white/25 hover:text-white/60 text-xs tracking-widest uppercase transition-colors">
-          <X className="h-3 w-3 inline mr-1" /> Exit
+          <X className="h-3 w-3 inline me-1" /> Exit
         </button>
         <span className="text-white/20 text-sm tabular-nums">{current + 1} / {total}</span>
       </div>

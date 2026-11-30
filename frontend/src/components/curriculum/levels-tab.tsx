@@ -158,7 +158,7 @@ export function LevelsTab({
                     return next
                   })
                 }}
-                  className={`w-full flex items-center gap-3 px-5 py-4 text-left transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${isCollapsed ? 'hover:bg-gray-50/50' : style.hover}`}>
+                  className={`w-full flex items-center gap-3 px-5 py-4 text-start transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${isCollapsed ? 'hover:bg-gray-50/50' : style.hover}`}>
                   <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${style.bg}`}>
                     <Icon className={`h-5 w-5 ${style.text}`} />
                   </div>

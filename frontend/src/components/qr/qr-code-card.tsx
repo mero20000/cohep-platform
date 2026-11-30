@@ -61,16 +61,16 @@ export function StudentQrCard({ student }: { student: StudentInfo }) {
       <div className="flex gap-2 print:hidden">
         <Button variant="outline" size="sm" asChild>
           <a href={portalHref} target="_blank" rel="noopener noreferrer">
-            <ExternalLink className="h-3.5 w-3.5 mr-1" />
+            <ExternalLink className="h-3.5 w-3.5 me-1" />
             {lang === 'ar' ? 'بوابة الطالب' : 'Student Portal'}
           </a>
         </Button>
         <Button variant="outline" size="sm" onClick={handlePrint}>
-          <Printer className="h-3.5 w-3.5 mr-1" />
+          <Printer className="h-3.5 w-3.5 me-1" />
           {lang === 'ar' ? 'طباعة' : 'Print'}
         </Button>
         <Button variant="outline" size="sm" onClick={handleDownload}>
-          <Download className="h-3.5 w-3.5 mr-1" />
+          <Download className="h-3.5 w-3.5 me-1" />
           {lang === 'ar' ? 'تحميل' : 'Download'}
         </Button>
       </div>

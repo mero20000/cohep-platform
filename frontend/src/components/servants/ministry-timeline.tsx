@@ -41,7 +41,7 @@ export function MinistryTimeline({ milestones, isLoading }: MinistryTimelineProp
 
   return (
     <div className="relative">
-      <div className="absolute left-1.5 top-0 bottom-0 w-0.5 bg-gray-200" />
+      <div className="absolute start-1.5 top-0 bottom-0 w-0.5 bg-gray-200" />
 
       <div className="space-y-6">
         {milestones.map((milestone, i) => (

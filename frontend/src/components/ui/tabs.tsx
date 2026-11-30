@@ -27,7 +27,7 @@ export function Tabs({ tabs, activeTab, onChange }: TabsProps) {
             {tab.icon && <tab.icon className={`h-4 w-4 ${isActive ? 'text-blue-700' : 'text-gray-400'}`} />}
             {tab.label}
             {tab.count !== undefined && (
-              <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-medium ${isActive ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600'}`}>
+              <span className={`ms-1 rounded-full px-2 py-0.5 text-xs font-medium ${isActive ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600'}`}>
                 {tab.count}
               </span>
             )}

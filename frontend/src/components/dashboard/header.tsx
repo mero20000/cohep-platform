@@ -182,14 +182,14 @@ export function DashboardHeader({
               </div>
               <div className="max-h-80 overflow-y-auto py-1">
                 <button onClick={() => { onSetActiveSchool(null); onSetSwitchOpen(false) }}
-                  className={`flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm hover:bg-gray-50 active:bg-gray-100 ${!activeSchoolId ? 'text-blue-700 font-medium bg-blue-50/40' : 'text-gray-700'}`}>
+                  className={`flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm hover:bg-gray-50 active:bg-gray-100 ${!activeSchoolId ? 'text-blue-700 font-medium bg-blue-50/40' : 'text-gray-700'}`}>
                   <Building2 className="h-4 w-4 text-gold-700 shrink-0" />
                   <span className="truncate">{language === 'ar' ? `مدرستي (${schoolName})` : `My School (${schoolName})`}</span>
                   {!activeSchoolId && <CheckCheck className={`h-4 w-4 ml-auto ${language === 'ar' ? 'mr-auto ml-0' : ''} text-blue-700`} />}
                 </button>
                 {switchSchools.map(s => (
                   <button key={s.id} onClick={() => { onSetActiveSchool(s.id); onSetSwitchOpen(false) }}
-                    className={`flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm hover:bg-gray-50 active:bg-gray-100 ${activeSchoolId === s.id ? 'text-blue-700 font-medium bg-blue-50/40' : 'text-gray-700'}`}>
+                    className={`flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm hover:bg-gray-50 active:bg-gray-100 ${activeSchoolId === s.id ? 'text-blue-700 font-medium bg-blue-50/40' : 'text-gray-700'}`}>
                     <Building2 className="h-4 w-4 text-gray-400 shrink-0" />
                     <span className="truncate">
                       {s.name}
@@ -226,7 +226,7 @@ export function DashboardHeader({
                   const selected = effectiveRole === o.value
                   return (
                     <button key={o.value} onClick={() => { onSetRole(o.value); onSetRoleOpen(false) }}
-                      className={`flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm hover:bg-gray-50 active:bg-gray-100 ${selected ? 'text-blue-700 font-medium bg-blue-50/40' : 'text-gray-700'}`}>
+                      className={`flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm hover:bg-gray-50 active:bg-gray-100 ${selected ? 'text-blue-700 font-medium bg-blue-50/40' : 'text-gray-700'}`}>
                       <Icon className="h-4 w-4 text-gold-700 shrink-0" />
                       <span className="truncate">{language === 'ar' ? o.labelAr : o.label}</span>
                       {selected && <CheckCheck className={`h-4 w-4 ml-auto ${language === 'ar' ? 'mr-auto ml-0' : ''} text-blue-700`} />}
@@ -237,18 +237,18 @@ export function DashboardHeader({
                   <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">{language === 'ar' ? 'البوابات' : 'Portals'}</p>
                 </div>
                 <Link href="/portal/login" onClick={() => onSetRoleOpen(false)}
-                  className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-50 active:bg-gray-100">
+                  className="flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm text-gray-700 hover:bg-gray-50 active:bg-gray-100">
                   <Users className="h-4 w-4 text-gold-700 shrink-0" />
                   <span className="truncate">{language === 'ar' ? 'بوابة ولي الأمر' : 'Parent Portal'}</span>
                 </Link>
                 <Link href="/student-portal/login" onClick={() => onSetRoleOpen(false)}
-                  className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-50 active:bg-gray-100">
+                  className="flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm text-gray-700 hover:bg-gray-50 active:bg-gray-100">
                   <GraduationCap className="h-4 w-4 text-gold-700 shrink-0" />
                   <span className="truncate">{language === 'ar' ? 'بوابة الطالب' : 'Student Portal'}</span>
                 </Link>
                 {isViewingAs && (
                   <button onClick={() => { onClearRole(); onSetRoleOpen(false) }}
-                    className="flex w-full items-center gap-2 border-t border-gray-100 px-4 py-2.5 text-left text-sm text-gray-500 hover:bg-gray-50 active:bg-gray-100">
+                    className="flex w-full items-center gap-2 border-t border-gray-100 px-4 py-2.5 text-start text-sm text-gray-500 hover:bg-gray-50 active:bg-gray-100">
                     <Crown className="h-4 w-4 text-gray-400 shrink-0" />
                     <span className="truncate">{language === 'ar' ? 'العودة لدوري الحقيقي' : 'Back to my real role'}</span>
                   </button>

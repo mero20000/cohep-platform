@@ -66,7 +66,7 @@ export function FormationArchiveModal({ childId, childName, open, onClose }: Pro
         {!data ? (
           <button onClick={fetchData} disabled={loading}
             className="px-4 py-2 bg-blue-500 text-white rounded-lg text-sm hover:bg-blue-600 transition-colors">
-            {loading && <Loader2 className="w-4 h-4 animate-spin inline mr-2" />}
+            {loading && <Loader2 className="w-4 h-4 animate-spin inline me-2" />}
             {t('Load Archive Data', 'تحميل بيانات الأرشيف')}
           </button>
         ) : (
@@ -74,9 +74,9 @@ export function FormationArchiveModal({ childId, childName, open, onClose }: Pro
             <button onClick={downloadPdf} disabled={generating}
               className="mb-4 px-4 py-2 bg-blue-500 text-white rounded-lg text-sm hover:bg-blue-600 transition-colors">
               {generating ? (
-                <Loader2 className="w-4 h-4 animate-spin inline mr-2" />
+                <Loader2 className="w-4 h-4 animate-spin inline me-2" />
               ) : (
-                <Download className="w-4 h-4 inline mr-2" />
+                <Download className="w-4 h-4 inline me-2" />
               )}
               {t('Download PDF', 'تحميل PDF')}
             </button>

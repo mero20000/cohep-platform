@@ -54,9 +54,9 @@ export function HymnMap({ hymns, onSelect, lang, maxLevel = null }: Props) {
       {/* Search + filter bar */}
       <div className="flex flex-wrap gap-3">
         <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+          <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
           <input type="text" placeholder={t('Search hymns...', 'ابحث عن تسبيحة...')} value={search} onChange={e => setSearch(e.target.value)}
-            className="w-full rounded-lg border border-gray-200 bg-white pl-10 pr-4 py-2 text-sm focus:border-gold-500 focus:outline-hidden" />
+            className="w-full rounded-lg border border-gray-200 bg-white ps-10 pe-4 py-2 text-sm focus:border-gold-500 focus:outline-hidden" />
         </div>
         <div className="flex items-center gap-1 flex-wrap">
           {FILTERS.map(f => (
@@ -79,7 +79,7 @@ export function HymnMap({ hymns, onSelect, lang, maxLevel = null }: Props) {
         return (
           <div key={levelNum} className="rounded-xl border border-gray-200 bg-white overflow-hidden">
             <button onClick={() => setExpandedLevel(isOpen ? -1 : lvlN)}
-              className="flex items-center justify-between w-full px-4 py-3 hover:bg-gray-50 text-left">
+              className="flex items-center justify-between w-full px-4 py-3 hover:bg-gray-50 text-start">
               <div className="flex items-center gap-3">
                 <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gold-100 text-xs font-bold text-gold-700">L{levelNum}</span>
                 <span className="font-medium text-sm text-gray-900">{name}</span>
@@ -99,7 +99,7 @@ export function HymnMap({ hymns, onSelect, lang, maxLevel = null }: Props) {
                   const hasAudio = hymn.resources.some(r => r.type === 'audio')
                   return (
                     <button key={hymn.id} onClick={() => onSelect(hymn)}
-                      className="flex items-center gap-3 w-full px-4 py-3 text-left hover:bg-gray-50 transition-colors">
+                      className="flex items-center gap-3 w-full px-4 py-3 text-start hover:bg-gray-50 transition-colors">
                       <div className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: meta.dot }} aria-hidden="true" />
                       <div className="flex-1 min-w-0">
                         <div className="text-sm text-gray-900 truncate">{hymn.title}</div>

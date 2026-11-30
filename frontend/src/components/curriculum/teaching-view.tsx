@@ -205,7 +205,7 @@ export function TeachingView({ items, subjects, levels, lessons = [], allocation
           const isActive = key === 'all' ? statusFilter === 'all' : statusFilter === key
           return (
             <button key={key} onClick={() => setStatusFilter(key === statusFilter ? 'all' : key)}
-              className={`relative rounded-xl border p-4 text-left transition-all hover:shadow-md ${isActive ? 'ring-2 ring-blue-500 border-gold-500' : 'border-gray-200 ' + meta.bg}`}>
+              className={`relative rounded-xl border p-4 text-start transition-all hover:shadow-md ${isActive ? 'ring-2 ring-blue-500 border-gold-500' : 'border-gray-200 ' + meta.bg}`}>
               <div className="flex items-center justify-between">
                 <Icon className={`h-5 w-5 ${meta.color}`} />
                 {key === 'completed' && stats.total > 0 && (
@@ -269,7 +269,7 @@ export function TeachingView({ items, subjects, levels, lessons = [], allocation
           <div key={subjectId} className={`rounded-2xl border overflow-hidden transition-all ${isCollapsed ? 'border-gray-200 bg-white' : 'border-gray-200 bg-white shadow-xs'}`}>
             {/* Subject header — clickable to collapse */}
             <button onClick={() => toggleSubjectCollapse(subjectId)}
-              className="w-full flex items-center gap-3 px-5 py-4 text-left hover:bg-gray-50/50 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500">
+              className="w-full flex items-center gap-3 px-5 py-4 text-start hover:bg-gray-50/50 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style={{ background: meta?.color ? `${meta.color}15` : '#f3f4f6' }}>
                 {(() => { const ss = getSubjectStyle(meta?.name || ''); return <ss.icon className="h-5 w-5" style={{ color: meta?.color || '#6b7280' }} />; })()}
               </div>

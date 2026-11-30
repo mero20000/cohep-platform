@@ -65,10 +65,10 @@ export function PracticeHistory({ code, lessonId, lang = 'en', onResubmit }: { c
       </p>
       <ol className="space-y-3">
         {sessions.map((s) => (
-          <li key={s.id} className="relative pl-5">
+          <li key={s.id} className="relative ps-5">
             {/* timeline dot */}
             <span aria-hidden="true"
-              className="absolute left-0 top-1.5 h-2.5 w-2.5 rounded-full bg-gold-400 ring-2 ring-white border border-gold-300" />
+              className="absolute start-0 top-1.5 h-2.5 w-2.5 rounded-full bg-gold-400 ring-2 ring-white border border-gold-300" />
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
               <span className="font-medium text-gray-900">
                 {new Date(s.createdAt).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short' })}
