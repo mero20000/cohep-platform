@@ -30,13 +30,29 @@ interface AuditPage {
 
 const LIMIT = 25
 
-// Actions the platform records for super admin work. Unknown actions still render (as their raw key).
+// Actions the platform records for super admin and admin work. Unknown actions still render (as their raw key).
 const ACTION_LABELS: Record<string, { en: string; ar: string; tone: 'green' | 'red' | 'blue' | 'amber' }> = {
   'registration.approve': { en: 'Registration approved', ar: 'الموافقة على تسجيل', tone: 'green' },
   'registration.reject': { en: 'Registration rejected', ar: 'رفض تسجيل', tone: 'red' },
   'registration.update': { en: 'Registration edited', ar: 'تعديل تسجيل', tone: 'blue' },
   'registration.delete': { en: 'Registration deleted', ar: 'حذف تسجيل', tone: 'red' },
   'user.password_reset_requested': { en: 'Password reset link sent', ar: 'إرسال رابط إعادة كلمة المرور', tone: 'amber' },
+  'user.create': { en: 'User created', ar: 'إنشاء مستخدم', tone: 'green' },
+  'user.update': { en: 'User edited', ar: 'تعديل مستخدم', tone: 'blue' },
+  'user.delete': { en: 'User deleted', ar: 'حذف مستخدم', tone: 'red' },
+  'user.bulk_delete': { en: 'Users deleted (bulk)', ar: 'حذف مستخدمين (جماعي)', tone: 'red' },
+  'user.bulk_deactivate': { en: 'Users deactivated (bulk)', ar: 'تعطيل مستخدمين (جماعي)', tone: 'amber' },
+  'user.bulk_activate': { en: 'Users activated (bulk)', ar: 'تفعيل مستخدمين (جماعي)', tone: 'green' },
+  'user.role_assign': { en: 'Role assigned', ar: 'تعيين دور', tone: 'amber' },
+  'user.role_remove': { en: 'Role removed', ar: 'إزالة دور', tone: 'amber' },
+  'role.permissions_update': { en: 'Role permissions changed', ar: 'تغيير صلاحيات الدور', tone: 'amber' },
+  'church.create': { en: 'Church created', ar: 'إنشاء كنيسة', tone: 'green' },
+  'church.update': { en: 'Church edited', ar: 'تعديل كنيسة', tone: 'blue' },
+  'church.delete': { en: 'Church deleted', ar: 'حذف كنيسة', tone: 'red' },
+  'school.create': { en: 'School created', ar: 'إنشاء مدرسة', tone: 'green' },
+  'school.update': { en: 'School edited', ar: 'تعديل مدرسة', tone: 'blue' },
+  'school.delete': { en: 'School deleted', ar: 'حذف مدرسة', tone: 'red' },
+  'school.config_update': { en: 'School setting changed', ar: 'تغيير إعداد مدرسة', tone: 'blue' },
 }
 
 const TONES: Record<string, string> = {

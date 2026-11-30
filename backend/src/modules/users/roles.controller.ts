@@ -3,6 +3,7 @@ import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { UsersService } from './users.service';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Audited } from '../../common/decorators/audited.decorator';
 
 @ApiTags('roles')
 @Controller('roles')
@@ -16,6 +17,7 @@ export class RolesController {
     return this.usersService.getRolePermissions(role);
   }
 
+  @Audited({ action: 'role.permissions_update', entityType: 'role', entityId: 'param:role', captureBody: ['permissions'] })
   @Roles('super_admin', 'admin')
   @Post(':role/permissions')
   @ApiOperation({ summary: 'Set permission names for a role' })

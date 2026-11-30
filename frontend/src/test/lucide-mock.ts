@@ -21,7 +21,7 @@ export const LUCIDE_ICON_NAMES = [
   'ChevronUp', 'Church', 'Circle', 'CircleDollarSign', 'ClipboardCheck', 'ClipboardList',
   'ClipboardPaste', 'Clock', 'Code2', 'Columns3', 'Copy', 'Cross', 'Crown', 'Database',
   'Download', 'Dumbbell', 'Edit3', 'ExternalLink', 'Eye', 'EyeOff', 'Feather', 'FileDown',
-  'FileMusic', 'FileSpreadsheet', 'FileText', 'Filter', 'Flame', 'Gem', 'GitBranch', 'Globe', 'ScrollText',
+  'FileMusic', 'FileSpreadsheet', 'FileText', 'Filter', 'Flame', 'Gem', 'GitBranch', 'Globe', 'KeyRound', 'ScrollText',
   'GraduationCap', 'Grid3x3', 'GripVertical', 'Headphones', 'Heart', 'HelpCircle', 'History',
   'Home', 'ImagePlus', 'Info', 'Key', 'KeyRound', 'Keyboard', 'Languages', 'Layers',
   'LayoutDashboard', 'LayoutGrid', 'Link2', 'ListChecks', 'Loader2', 'Lock', 'LogOut',
