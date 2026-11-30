@@ -6,7 +6,8 @@ export class AuditService {
   constructor(private readonly prisma: PrismaService) {}
 
   async log(params: {
-    schoolId: string;
+    /** Omit for platform-level actions that span schools (super admin). */
+    schoolId?: string | null;
     userId?: string;
     action: string;
     entityType: string;
@@ -17,7 +18,7 @@ export class AuditService {
   }) {
     return this.prisma.auditLog.create({
       data: {
-        schoolId: params.schoolId,
+        schoolId: params.schoolId ?? null,
         userId: params.userId,
         action: params.action,
         entityType: params.entityType,
@@ -40,5 +41,27 @@ export class AuditService {
         },
       },
     });
+  }
+
+  /** Newest-first page of audit entries across all schools. Super admin only (enforced by caller). */
+  async list(opts: { action?: string; entityType?: string; userId?: string; page?: number; limit?: number } = {}) {
+    const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
+    const page = Math.max(opts.page ?? 1, 1);
+    const where = {
+      ...(opts.action ? { action: opts.action } : {}),
+      ...(opts.entityType ? { entityType: opts.entityType } : {}),
+      ...(opts.userId ? { userId: opts.userId } : {}),
+    };
+    const [items, total] = await Promise.all([
+      this.prisma.auditLog.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+        include: { user: { select: { id: true, firstName: true, lastName: true, email: true } } },
+      }),
+      this.prisma.auditLog.count({ where }),
+    ]);
+    return { items, total, page, limit };
   }
 }

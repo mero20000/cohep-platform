@@ -442,21 +442,41 @@ export class AuthService {
     }
 
     if (user && user.isActive) {
-      const payload = { sub: user.id, email: user.email, purpose: 'password-reset', typ: 'reset' as TokenType };
-      const token = await this.jwtService.signAsync(payload, {
-        secret: this.configService.get('JWT_SECRET'),
-        expiresIn: AuthService.RESET_TOKEN_TTL,
-      });
-      const base = (origin || this.configService.get('FRONTEND_URL') || 'https://cohep-platform.vercel.app').replace(/\/$/, '');
-      const resetUrl = `${base}/reset-password?token=${encodeURIComponent(token)}`;
       try {
-        await this.mailService.sendPasswordReset(user.email, resetUrl);
+        await this.emailResetLink(user, origin);
       } catch {
         // Email delivery is best-effort; never reveal send failures to the requester.
       }
     }
 
     return { message: 'If an account exists, a reset link was sent.' };
+  }
+
+  /**
+   * Operator-initiated reset: emails the account holder a normal one-hour reset link.
+   * The operator never sees or sets the password. Unlike forgotPassword this reports
+   * failures, because the caller is an authenticated super admin, not an anonymous visitor.
+   */
+  async sendResetLinkForUser(userId: string, origin?: string) {
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId, deletedAt: null },
+      select: { id: true, email: true, isActive: true },
+    });
+    if (!user) throw new NotFoundException('User not found');
+    if (!user.isActive) throw new BadRequestException('Account is deactivated');
+    await this.emailResetLink(user, origin);
+    return { userId: user.id, email: this.maskEmail(user.email) };
+  }
+
+  private async emailResetLink(user: { id: string; email: string }, origin?: string) {
+    const payload = { sub: user.id, email: user.email, purpose: 'password-reset', typ: 'reset' as TokenType };
+    const token = await this.jwtService.signAsync(payload, {
+      secret: this.configService.get('JWT_SECRET'),
+      expiresIn: AuthService.RESET_TOKEN_TTL,
+    });
+    const base = (origin || this.configService.get('FRONTEND_URL') || 'https://cohep-platform.vercel.app').replace(/\/$/, '');
+    const resetUrl = `${base}/reset-password?token=${encodeURIComponent(token)}`;
+    await this.mailService.sendPasswordReset(user.email, resetUrl);
   }
 
   async verifyResetToken(token: string) {

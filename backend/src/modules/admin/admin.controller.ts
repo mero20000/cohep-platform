@@ -1,10 +1,11 @@
-import { Controller, Get, Post, Patch, Delete, Param, Body, UseGuards, Query, BadRequestException } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags, ApiBody } from '@nestjs/swagger';
-import * as bcrypt from 'bcrypt';
-import { PrismaService } from '../../database/prisma.service';
+import { Controller, Get, Post, Patch, Delete, Param, Body, UseGuards, Query, Req } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { AdminService, UpdateRegistrationInput } from './admin.service';
+import { AuthService } from '../auth/auth.service';
+import { AuditService } from '../audit/audit.service';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 
 @ApiTags('Admin')
 @ApiBearerAuth()
@@ -13,8 +14,9 @@ import { AdminService, UpdateRegistrationInput } from './admin.service';
 @Controller('admin')
 export class AdminController {
   constructor(
-    private readonly prisma: PrismaService,
     private readonly adminService: AdminService,
+    private readonly authService: AuthService,
+    private readonly auditService: AuditService,
   ) {}
 
   @Get('registrations')
@@ -28,59 +30,63 @@ export class AdminController {
   }
 
   @Patch('registrations/:id')
-  async updateRegistration(@Param('id') id: string, @Body() body: UpdateRegistrationInput) {
-    return this.adminService.updateRegistration(id, body);
+  async updateRegistration(@Param('id') id: string, @Body() body: UpdateRegistrationInput, @CurrentUser('id') actorId: string) {
+    return this.adminService.updateRegistration(id, body, actorId);
   }
 
   @Post('registrations/:id/approve')
-  async approveRegistration(@Param('id') id: string) {
-    return this.adminService.approveRegistration(id);
+  async approveRegistration(@Param('id') id: string, @CurrentUser('id') actorId: string) {
+    return this.adminService.approveRegistration(id, actorId);
   }
 
   @Post('registrations/:id/reject')
-  async rejectRegistration(@Param('id') id: string) {
-    return this.adminService.rejectRegistration(id);
+  async rejectRegistration(@Param('id') id: string, @CurrentUser('id') actorId: string) {
+    return this.adminService.rejectRegistration(id, actorId);
   }
 
   // Back-compat aliases — the QA harness (docs/superpowers/tests/harness/admin.test.mjs AD-2)
   // and any external callers still hit the old pending-registrations paths.
   @Post('pending-registrations/:id/approve')
-  async approveRegistrationLegacy(@Param('id') id: string) {
-    return this.adminService.approveRegistration(id);
+  async approveRegistrationLegacy(@Param('id') id: string, @CurrentUser('id') actorId: string) {
+    return this.adminService.approveRegistration(id, actorId);
   }
 
   @Post('pending-registrations/:id/reject')
-  async rejectRegistrationLegacy(@Param('id') id: string) {
-    return this.adminService.rejectRegistration(id);
+  async rejectRegistrationLegacy(@Param('id') id: string, @CurrentUser('id') actorId: string) {
+    return this.adminService.rejectRegistration(id, actorId);
   }
 
   @Delete('registrations/:id')
-  async deleteRegistration(@Param('id') id: string) {
-    return this.adminService.softDeleteRegistration(id);
+  async deleteRegistration(@Param('id') id: string, @CurrentUser('id') actorId: string) {
+    return this.adminService.softDeleteRegistration(id, actorId);
   }
 
-  @Post('reset-password')
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        email: { type: 'string', example: 'servant@test.com' },
-        newPassword: { type: 'string', example: 'Servant123!' },
-      },
-      required: ['email', 'newPassword'],
-    },
-  })
-  async resetPassword(@Body('email') email: string, @Body('newPassword') newPassword: string) {
-    if (!email || !newPassword) throw new BadRequestException('Email and newPassword are required');
-    const user = await this.prisma.user.findFirst({
-      where: { email, deletedAt: null },
+  /**
+   * Emails the account holder a standard one-hour reset link. The operator never
+   * sees or chooses the password, and the action is audited.
+   */
+  @Post('users/:userId/send-password-reset')
+  async sendPasswordReset(@Param('userId') userId: string, @CurrentUser() actor: any, @Req() req: any) {
+    const origin = req?.headers?.origin as string | undefined;
+    const result = await this.authService.sendResetLinkForUser(userId, origin);
+    await this.adminService.record(actor?.id, 'user.password_reset_requested', undefined, {
+      entityType: 'user', entityId: userId, metadata: { sentTo: result.email },
     });
-    if (!user) throw new BadRequestException('User not found');
-    const passwordHash = await bcrypt.hash(newPassword, 12);
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: { passwordHash, passwordChangedAt: new Date() },
+    return { message: `Password reset link sent to ${result.email}` };
+  }
+
+  @Get('audit-logs')
+  async listAuditLogs(
+    @Query('action') action?: string,
+    @Query('entityType') entityType?: string,
+    @Query('userId') userId?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.auditService.list({
+      action, entityType, userId,
+      page: page ? parseInt(page, 10) || 1 : undefined,
+      limit: limit ? parseInt(limit, 10) || 50 : undefined,
     });
-    return { message: `Password reset for ${email}` };
   }
 }

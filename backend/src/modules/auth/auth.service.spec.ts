@@ -195,6 +195,26 @@ describe('AuthService', () => {
     });
   });
 
+  describe('sendResetLinkForUser', () => {
+    it('emails a reset link and returns only a masked address', async () => {
+      prisma.user.findFirst.mockResolvedValue({ id: 'u1', email: 'user@example.com', isActive: true });
+      const result = await service.sendResetLinkForUser('u1', 'https://front.example.com');
+      expect(mail.sendPasswordReset).toHaveBeenCalledWith(
+        'user@example.com',
+        'https://front.example.com/reset-password?token=reset-token',
+      );
+      expect(result.email).not.toContain('user@');
+    });
+
+    it('rejects unknown and deactivated users', async () => {
+      prisma.user.findFirst.mockResolvedValueOnce(null);
+      await expect(service.sendResetLinkForUser('nope')).rejects.toThrow('User not found');
+      prisma.user.findFirst.mockResolvedValueOnce({ id: 'u1', email: 'a@b.com', isActive: false });
+      await expect(service.sendResetLinkForUser('u1')).rejects.toThrow('deactivated');
+      expect(mail.sendPasswordReset).not.toHaveBeenCalled();
+    });
+  });
+
   describe('verifyResetToken', () => {
     it('returns the masked email for a valid token', async () => {
       prisma.user.findUnique.mockResolvedValue(baseUser);
