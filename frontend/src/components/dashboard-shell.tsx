@@ -7,7 +7,7 @@ import {
   LayoutDashboard, Users, BookOpen, Calendar, ClipboardCheck,
   Trophy, Settings, UserCheck, Baby, ClipboardList, Megaphone,
   Crown, Shield, GraduationCap, Layers, Heart, Church, Mail,
-  Headphones, School, Sun, BarChart3, Globe,
+  Headphones, School, Sun, BarChart3, Globe, ScrollText,
 } from 'lucide-react'
 import { HelpButton } from './help-button'
 import { useDashboardHotkeys } from '@/hooks/use-hotkeys'
@@ -55,6 +55,7 @@ const navigation = [
   { name: 'My Class', nameAr: 'صفي', href: '/dashboard/my-class', icon: School, perm: 'attendance:record' as const },
   { name: 'Gamification', nameAr: 'الألعاب التحفيزية', href: '/dashboard/gamification', icon: Trophy, perm: 'gamification:view' as const },
   { name: 'Announcements', nameAr: 'الإعلانات', href: '/dashboard/announcements', icon: Megaphone, perm: 'announcement:view' as const },
+  { name: 'Audit Log', nameAr: 'سجل التدقيق', href: '/dashboard/audit-log', icon: ScrollText, superAdminOnly: true },
   { name: 'Subscribers', nameAr: 'المشتركين', href: '/dashboard/subscribers', icon: Mail, superAdminOnly: true, perm: 'announcement:view' as const },
   { name: 'Pending Reg.', nameAr: 'تسجيلات معلقة', href: '/dashboard/pending-registrations', icon: ClipboardList, roles: ['super_admin','admin','principal','servant','group_leader','level_leader','curriculum_manager'] as const },
 ]

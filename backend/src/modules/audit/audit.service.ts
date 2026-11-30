@@ -58,7 +58,10 @@ export class AuditService {
         orderBy: { createdAt: 'desc' },
         skip: (page - 1) * limit,
         take: limit,
-        include: { user: { select: { id: true, firstName: true, lastName: true, email: true } } },
+        include: {
+          user: { select: { id: true, firstName: true, lastName: true, email: true } },
+          school: { select: { name: true } },
+        },
       }),
       this.prisma.auditLog.count({ where }),
     ]);
