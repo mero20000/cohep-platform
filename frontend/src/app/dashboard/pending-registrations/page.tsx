@@ -94,6 +94,9 @@ function StudentsPanel() {
   const [gradeId, setGradeId] = useState('')
   const [levels, setLevels] = useState<any[]>([])
   const [grades, setGrades] = useState<any[]>([])
+  const [refError, setRefError] = useState(false)
+  const [pendingDelete, setPendingDelete] = useState<any | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   const fetchAll = useCallback(async () => {
     setLoading(true)
@@ -105,10 +108,12 @@ function StudentsPanel() {
   }, [status])
 
   useEffect(() => { fetchAll() }, [fetchAll])
-  useEffect(() => {
-    http.get<any[]>('/curriculum/levels', { schoolId: getSchoolId() }).then(setLevels).catch(() => {})
-    import('@/lib/grades').then(m => m.fetchActiveGrades().then(setGrades).catch(() => {}))
+  const loadReferenceData = useCallback(() => {
+    setRefError(false)
+    http.get<any[]>('/curriculum/levels', { schoolId: getSchoolId() }).then(setLevels).catch(() => setRefError(true))
+    import('@/lib/grades').then(m => m.fetchActiveGrades().then(setGrades).catch(() => setRefError(true))).catch(() => setRefError(true))
   }, [])
+  useEffect(() => { loadReferenceData() }, [loadReferenceData])
 
   const HYMN_LABEL: Record<string, string> = {
     amen_be_mawteka: 'Amen be mawteka',
@@ -140,13 +145,15 @@ function StudentsPanel() {
   }
 
   const handleDelete = async () => {
-    if (!selected) return
-    if (!window.confirm(t('Delete this registration permanently? The parent would need to register again.', 'حذف هذا التسجيل نهائيًا؟ سيحتاج ولي الأمر للتسجيل مرة أخرى.'))) return
+    if (!pendingDelete) return
+    setDeleting(true)
     try {
-      await http.delete(`/registrations/${selected.id}`)
+      await http.delete(`/registrations/${pendingDelete.id}`)
       toast('success', t('Registration deleted', 'تم حذف التسجيل'))
       setSelected(null); fetchAll()
     } catch (e: any) { toast('error', e?.message || t('Failed to delete', 'فشل الحذف')) }
+    setDeleting(false)
+    setPendingDelete(null)
   }
 
   const handleUpdate = async () => {
@@ -235,7 +242,7 @@ function StudentsPanel() {
                           </Button>
                         </>
                       )}
-                      <Button size="sm" variant="outline" onClick={() => { setSelected(app); handleDelete() }} className="text-red-600 border-red-200 hover:bg-red-50">
+                      <Button size="sm" variant="outline" onClick={() => setPendingDelete(app)} className="text-red-600 border-red-200 hover:bg-red-50">
                         <Trash2 className="h-3.5 w-3.5" />{t('Delete', 'حذف')}
                       </Button>
                     </div>
@@ -245,12 +252,23 @@ function StudentsPanel() {
           </div>
         )}
 
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        onClose={() => { if (!deleting) setPendingDelete(null) }}
+        onConfirm={() => void handleDelete()}
+        title={t('Delete registration?', 'حذف التسجيل؟')}
+        message={t('Delete this registration permanently? The parent would need to register again.', 'حذف هذا التسجيل نهائيًا؟ سيحتاج ولي الأمر للتسجيل مرة أخرى.')}
+        confirmLabel={t('Delete', 'حذف')}
+        cancelLabel={t('Cancel', 'إلغاء')}
+        loading={deleting}
+      />
+
       {/* Student detail / edit modal */}
       <Modal open={!!selected} onClose={() => setSelected(null)} title={selected ? ((selected.studentData || {}).name || t('Application', 'طلب')) : ''} size="lg"
         footer={
           <>
             <Button variant="outline" onClick={() => setSelected(null)}>{t('Close', 'إغلاق')}</Button>
-            <Button variant="outline" onClick={handleDelete} className="text-red-600 border-red-200 hover:bg-red-50"><Trash2 className="h-4 w-4" />{t('Delete', 'حذف')}</Button>
+            <Button variant="outline" onClick={() => setPendingDelete(selected)} className="text-red-600 border-red-200 hover:bg-red-50"><Trash2 className="h-4 w-4" />{t('Delete', 'حذف')}</Button>
             {selected?.status === 'pending' && (
               <>
                 <Button variant="outline" onClick={handleUpdate}><Pencil className="h-4 w-4" />{t('Save Edits', 'حفظ التعديلات')}</Button>
@@ -324,6 +342,12 @@ function StudentsPanel() {
                 </div>
               ) : null
             })()}
+            {selected.status === 'pending' && refError && (
+              <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                <span>{t('Could not load grades and levels, so the dropdowns may be empty.', 'تعذّر تحميل المراحل والمستويات، لذا قد تكون القوائم فارغة.')}</span>
+                <Button size="sm" variant="outline" onClick={loadReferenceData}>{t('Retry', 'إعادة المحاولة')}</Button>
+              </div>
+            )}
             {selected.status === 'pending' && (
               <div className="space-y-2">
                 <p className="text-xs font-semibold text-gray-700">{t('Edit any information before approving — everything flows into the Student record', 'عدّل أي معلومة قبل الموافقة — كل الحقول تُنقل لملف الطالب')}</p>

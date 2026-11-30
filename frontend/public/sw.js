@@ -1,7 +1,8 @@
-const CACHE = 'cohep-v8'
+const CACHE = 'cohep-v9'
 const STATIC = [
   '/',
   '/manifest.json',
+  '/offline.html',
   '/icons/icon-192x192.png',
   '/icons/icon-512x512.png',
   '/icons/icon-maskable-512.png',
@@ -44,7 +45,8 @@ self.addEventListener('fetch', (event) => {
           }
           return response
         })
-        .catch(() => caches.match(event.request))
+        // Offline: the page itself if we have it, otherwise the static offline page (never the browser's error screen).
+        .catch(() => caches.match(event.request).then((c) => c || caches.match('/offline.html')))
     )
     return
   }

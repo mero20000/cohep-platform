@@ -6,6 +6,7 @@ import { useLanguage } from '@/lib/use-language'
 import { useToast } from '@/components/ui/toast'
 import { Button } from '@/components/ui/button'
 import { TableSkeleton } from '@/components/ui/skeleton'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 
 interface Subscriber {
   id: string
@@ -49,8 +50,11 @@ export default function SubscribersPage() {
 
   useEffect(() => { fetchList(page) }, [page, fetchList])
 
+  const [pendingRemove, setPendingRemove] = useState<string | null>(null)
+  const [removing, setRemoving] = useState(false)
+
   const handleUnsubscribe = async (email: string) => {
-    if (!confirm(t('Remove this subscriber?', 'إزالة هذا المشترك؟'))) return
+    setRemoving(true)
     try {
       await http.post('/newsletter/unsubscribe', { email })
       toast('success', t('Subscriber removed', 'تم إزالة المشترك'))
@@ -58,6 +62,8 @@ export default function SubscribersPage() {
     } catch (e: any) {
       toast('error', t('Failed to remove', 'فشل الإزالة'), e?.message || '')
     }
+    setRemoving(false)
+    setPendingRemove(null)
   }
 
   return (
@@ -106,7 +112,7 @@ export default function SubscribersPage() {
                     {new Date(s.createdAt).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB')}
                   </td>
                   <td className="px-4 py-3 text-right">
-                    <Button variant="ghost" size="icon" onClick={() => handleUnsubscribe(s.email)}
+                    <Button variant="ghost" size="icon" onClick={() => setPendingRemove(s.email)}
                       className="text-gray-400 hover:bg-red-50 hover:text-red-600">
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -126,6 +132,16 @@ export default function SubscribersPage() {
           )}
         </div>
       )}
+      <ConfirmDialog
+        open={pendingRemove !== null}
+        onClose={() => { if (!removing) setPendingRemove(null) }}
+        onConfirm={() => { if (pendingRemove) void handleUnsubscribe(pendingRemove) }}
+        title={t('Remove subscriber?', 'إزالة المشترك؟')}
+        message={t('Remove this subscriber?', 'إزالة هذا المشترك؟')}
+        confirmLabel={t('Remove', 'إزالة')}
+        cancelLabel={t('Cancel', 'إلغاء')}
+        loading={removing}
+      />
     </div>
   )
 }

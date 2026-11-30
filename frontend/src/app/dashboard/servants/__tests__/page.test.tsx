@@ -314,3 +314,19 @@ it('filters servants by gender', async () => {
   expect(within(table).getAllByText('Female')).toHaveLength(2)
   expect(within(table).queryByText('Male')).not.toBeInTheDocument()
 })
+
+it('shows an alert with Retry when subjects fail to load, and reloads on Retry', async () => {
+  const base = mockGet.getMockImplementation()!
+  let failSubjects = true
+  mockGet.mockImplementation((path: string, ...rest: any[]) => {
+    if (path === '/curriculum/subjects' && failSubjects) return Promise.reject(new Error('boom'))
+    return base(path, ...rest)
+  })
+  render(<ServantsPage />)
+  const alert = await screen.findByRole('alert')
+  expect(alert).toHaveTextContent('Could not load grades and subjects')
+  expect(alert).not.toHaveTextContent('boom')
+  failSubjects = false
+  await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }))
+  await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+})

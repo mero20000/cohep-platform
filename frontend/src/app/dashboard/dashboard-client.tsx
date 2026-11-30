@@ -1088,13 +1088,21 @@ function StartClassCard({ lang, showForm }: { lang: string; showForm?: boolean }
   const { toast } = useToast()
   const router = useRouter()
 
+  const [refLoadError, setRefLoadError] = useState(false)
+
+  const loadFormOptions = useCallback(() => {
+    const sid = getSchoolId()
+    setRefLoadError(false)
+    // Independent loads: one failing must not blank the others.
+    http.get('/students/groups/all', { schoolId: sid }).then((d: any) => setGroups(Array.isArray(d) ? d : d.data || [])).catch(() => setRefLoadError(true))
+    http.get('/students/levels/all', { schoolId: sid }).then((d: any) => setLevels(Array.isArray(d) ? d : d.data || [])).catch(() => setRefLoadError(true))
+    http.get('/grades', { schoolId: sid }).then((d: any) => setGrades(Array.isArray(d) ? d : d.data || [])).catch(() => setRefLoadError(true))
+  }, [])
+
   useEffect(() => {
     if (!showForm) return
-    const sid = getSchoolId()
-    http.get('/students/groups/all', { schoolId: sid }).then((d: any) => setGroups(Array.isArray(d) ? d : d.data || [])).catch(() => {})
-    http.get('/students/levels/all', { schoolId: sid }).then((d: any) => setLevels(Array.isArray(d) ? d : d.data || [])).catch(() => {})
-    http.get('/grades', { schoolId: sid }).then((d: any) => setGrades(Array.isArray(d) ? d : d.data || [])).catch(() => {})
-  }, [showForm])
+    loadFormOptions()
+  }, [showForm, loadFormOptions])
 
   const handleStart = async () => {
     if (showForm && !groupId) {
@@ -1155,6 +1163,12 @@ function StartClassCard({ lang, showForm }: { lang: string; showForm?: boolean }
       </div>
       {showForm && (
         <div className="mt-4 space-y-3">
+          {refLoadError && (
+            <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              <span>{lang === 'ar' ? 'تعذر تحميل بعض القوائم (المجموعات أو المستويات أو الصفوف).' : 'Could not load some options (groups, levels or grades).'}</span>
+              <button type="button" onClick={loadFormOptions} className="font-semibold underline hover:no-underline">{lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}</button>
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-gray-600 mb-1" htmlFor={`${uid}-sc1`}>{lang === 'ar' ? 'المجموعة *' : 'Group *'}</label>

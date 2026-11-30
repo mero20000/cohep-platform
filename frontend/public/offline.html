@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>Offline</title>
+<style>
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#fafaf9;color:#1c1917;padding:24px;box-sizing:border-box}
+  main{max-width:360px;text-align:center}
+  h1{font-size:1.25rem;margin:0 0 8px}
+  p{margin:0 0 20px;color:#57534e;line-height:1.5}
+  button{min-height:44px;padding:0 24px;border:0;border-radius:10px;background:#b8860b;color:#fff;font-size:1rem;font-weight:600;cursor:pointer}
+  button:focus-visible{outline:3px solid #1c1917;outline-offset:2px}
+</style>
+</head>
+<body>
+<main role="main">
+  <h1 id="t">You're offline</h1>
+  <p id="m">There is no internet connection right now. Anything you already saved is safe. Check your connection and try again.</p>
+  <button id="b" type="button">Try again</button>
+</main>
+<script>
+  // Static page (no app bundle available offline): pick Arabic when the saved app language says so, else when the browser language is Arabic.
+  var ar = false
+  try { ar = localStorage.getItem('niangelos_language') === 'ar' } catch (e) {}
+  if (!ar && (navigator.language || '').toLowerCase().indexOf('ar') === 0) ar = true
+  if (ar) {
+    document.documentElement.lang = 'ar'
+    document.documentElement.dir = 'rtl'
+    document.title = 'لا يوجد اتصال'
+    document.getElementById('t').textContent = 'أنت غير متصل بالإنترنت'
+    document.getElementById('m').textContent = 'لا يوجد اتصال بالإنترنت حاليًا. كل ما حفظته من قبل محفوظ. تحقق من الاتصال ثم حاول مرة أخرى.'
+    document.getElementById('b').textContent = 'حاول مرة أخرى'
+  }
+  document.getElementById('b').addEventListener('click', function () { location.reload() })
+  window.addEventListener('online', function () { location.reload() })
+</script>
+</body>
+</html>

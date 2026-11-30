@@ -534,12 +534,26 @@ export default function AssessmentsPage() {
     return lang === 'ar' ? fallbackAr : fallbackEn
   }
 
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
+  const [pendingZero, setPendingZero] = useState<StudentRow | null>(null)
+
   const handleCloseForm = () => {
     if (formDirty) {
-      const msg = lang === 'ar' ? 'لديك تغييرات غير محفوظة. هل تريد المتابعة؟' : 'You have unsaved changes. Do you want to proceed?'
-      if (!window.confirm(msg)) return
+      setConfirmDiscard(true)
+      return
     }
     setShowForm(false)
+  }
+
+  const submitMark = (r: StudentRow, val: number) => {
+    markStudent(r, val, r.maxMark)
+    setMarkValues(prev => ({ ...prev, [r.id]: '' }))
+  }
+
+  // A score of 0 needs an explicit confirmation (in-page dialog, not window.confirm).
+  const requestMark = (r: StudentRow, val: number) => {
+    if (val === 0) { setPendingZero(r); return }
+    submitMark(r, val)
   }
 
   const updateForm = (partial: Record<string, any>) => {
@@ -1391,9 +1405,7 @@ export default function AssessmentsPage() {
                               if (e.key === 'Enter') {
                                 const target = e.currentTarget
                                 const val = target.value === '' ? 0 : Number(target.value)
-                                if (val === 0 && !window.confirm(lang === 'ar' ? `تأكيد درجة 0 لـ ${r.firstName} ${r.lastName}؟` : `Submit score of 0 for ${r.firstName} ${r.lastName}?`)) return
-                                markStudent(r, val, r.maxMark)
-                                setMarkValues(prev => ({ ...prev, [r.id]: '' }))
+                                requestMark(r, val)
                               }
                             }}
                             aria-label={lang === 'ar' ? `درجة ${r.firstName} ${r.lastName}` : `Mark for ${r.firstName} ${r.lastName}`}
@@ -1404,9 +1416,7 @@ export default function AssessmentsPage() {
                             size="sm"
                             onClick={() => {
                               const val = (markValues[r.id] || '') === '' ? 0 : Number(markValues[r.id])
-                              if (val === 0 && !window.confirm(lang === 'ar' ? `تأكيد درجة 0 لـ ${r.firstName} ${r.lastName}؟` : `Submit score of 0 for ${r.firstName} ${r.lastName}?`)) return
-                              markStudent(r, val, r.maxMark)
-                              setMarkValues(prev => ({ ...prev, [r.id]: '' }))
+                              requestMark(r, val)
                             }}
                             disabled={savingMarks[r.id]}
                             >
@@ -1505,6 +1515,28 @@ export default function AssessmentsPage() {
           </div>
         )}
       </Modal>
+
+      <ConfirmDialog
+        open={confirmDiscard}
+        onClose={() => setConfirmDiscard(false)}
+        onConfirm={() => { setConfirmDiscard(false); setShowForm(false) }}
+        variant="warning"
+        title={lang === 'ar' ? 'تغييرات غير محفوظة' : 'Unsaved changes'}
+        message={lang === 'ar' ? 'لديك تغييرات غير محفوظة. هل تريد المتابعة؟' : 'You have unsaved changes. Do you want to proceed?'}
+        confirmLabel={lang === 'ar' ? 'متابعة' : 'Proceed'}
+        cancelLabel={lang === 'ar' ? 'البقاء' : 'Stay'}
+      />
+
+      <ConfirmDialog
+        open={pendingZero !== null}
+        onClose={() => setPendingZero(null)}
+        onConfirm={() => { if (pendingZero) submitMark(pendingZero, 0); setPendingZero(null) }}
+        variant="warning"
+        title={lang === 'ar' ? 'تأكيد الدرجة صفر' : 'Confirm zero score'}
+        message={pendingZero ? (lang === 'ar' ? `تأكيد درجة 0 لـ ${pendingZero.firstName} ${pendingZero.lastName}؟` : `Submit score of 0 for ${pendingZero.firstName} ${pendingZero.lastName}?`) : ''}
+        confirmLabel={lang === 'ar' ? 'تأكيد' : 'Confirm'}
+        cancelLabel={lang === 'ar' ? 'إلغاء' : 'Cancel'}
+      />
 
       {/* Delete Confirmation */}
       <ConfirmDialog

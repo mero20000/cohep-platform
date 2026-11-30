@@ -170,14 +170,17 @@ export default function StudentDashboard() {
     return () => { cancelled = true }
   }, [code, showName])
 
+  const [subjectItemsError, setSubjectItemsError] = useState(false)
+  const [subjectItemsReload, setSubjectItemsReload] = useState(0)
   useEffect(() => {
     if (!code) return
     let cancelled = false
+    setSubjectItemsError(false)
     portalGet<SubjectItemEntry[]>(code, `/student-portal/${encodeURIComponent(code)}/subject-items`)
       .then(items => { if (!cancelled) setSubjectItems(Array.isArray(items) ? items : []) })
-      .catch(() => {})
+      .catch(() => { if (!cancelled) setSubjectItemsError(true) })
     return () => { cancelled = true }
-  }, [code])
+  }, [code, subjectItemsReload])
 
   // Practice hooks
   const { data: hymnMap, isLoading: hymnMapLoading } = useStudentHymnMap(code)
@@ -875,6 +878,12 @@ export default function StudentDashboard() {
               </div>
             </details>
 
+            {subjectItemsError && (
+              <div role="alert" className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                <span>{lang === 'ar' ? 'تعذر تحميل تقدمك في الألحان.' : 'Could not load your hymn progress.'}</span>
+                <button type="button" onClick={() => setSubjectItemsReload(n => n + 1)} className="font-semibold underline hover:no-underline">{lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}</button>
+              </div>
+            )}
             {/* ── My Hymn Journey — progress summary card ── */}
             {(() => {
               const t = (en: string, ar: string) => (lang === 'ar' ? ar : en)

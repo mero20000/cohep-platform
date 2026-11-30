@@ -136,6 +136,7 @@ export default function ServantsPage() {
   const [activeGroups, setActiveGroups] = useState<GroupOption[]>([])
   const [grades, setGrades] = useState<GradeItem[]>([])
   const [subjects, setSubjects] = useState<CurriculumSubject[]>([])
+  const [refLoadError, setRefLoadError] = useState(false)
 
   const [showForm, setShowForm] = useState(false)
   const [showImport, setShowImport] = useState(false)
@@ -202,9 +203,15 @@ export default function ServantsPage() {
 
   useEffect(() => {
     fetchServants(); fetchLevels()
-    fetchActiveGrades().then(setGrades).catch(() => {})
-    http.get<CurriculumSubject[]>('/curriculum/subjects', { schoolId: getSchoolId() }).then(setSubjects).catch(() => {})
   }, [fetchServants, fetchLevels])
+
+  const loadReferenceData = useCallback(() => {
+    setRefLoadError(false)
+    fetchActiveGrades().then(setGrades).catch(() => setRefLoadError(true))
+    http.get<CurriculumSubject[]>('/curriculum/subjects', { schoolId: getSchoolId() }).then(setSubjects).catch(() => setRefLoadError(true))
+  }, [])
+
+  useEffect(() => { loadReferenceData() }, [loadReferenceData])
 
   useEffect(() => {
     http.get<any>('/users/schools/me').then(s => {
@@ -773,6 +780,12 @@ export default function ServantsPage() {
 
       {/* Filters */}
       <div className="rounded-xl border border-gray-200 bg-white">
+        {refLoadError && (
+          <div role="alert" className="flex flex-wrap items-center gap-2 border-b border-amber-200 bg-amber-50 px-6 py-2 text-sm text-amber-800">
+            <span>{lang === 'ar' ? 'تعذر تحميل المراحل والمواد. قد تكون قوائم التصفية ناقصة.' : 'Could not load grades and subjects. Filter lists may be incomplete.'}</span>
+            <button type="button" onClick={loadReferenceData} className="font-semibold underline hover:no-underline">{lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}</button>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-3 px-6 py-3">
           <div className="relative flex-1 min-w-[200px] max-w-xs">
             <Search className="absolute inset-s-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />

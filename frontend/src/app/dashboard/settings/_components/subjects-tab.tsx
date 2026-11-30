@@ -282,10 +282,11 @@ export function SubjectsTab() {
     if (allFilteredSelected) setSelectedItems(new Set())
     else setSelectedItems(new Set(filteredItems.map(i => i.id)))
   }
+  const [showBatchDelete, setShowBatchDelete] = useState(false)
   const handleBatchDelete = async () => {
+    setShowBatchDelete(false)
     const count = selectedItems.size
     if (!count) return
-    if (!confirm(lang === 'ar' ? `حذف ${count} عنصر؟` : `Delete ${count} item(s)?`)) return
     setSaving(true)
     try {
       for (const id of selectedItems) {
@@ -572,7 +573,7 @@ export function SubjectsTab() {
             {selectedItems.size > 0 && (
               <span className="text-xs text-gray-500 mr-2">{selectedItems.size} {lang === 'ar' ? 'محدد' : 'selected'}</span>
             )}
-            <Button variant="destructive" size="sm" onClick={handleBatchDelete} disabled={selectedItems.size === 0}
+            <Button variant="destructive" size="sm" onClick={() => setShowBatchDelete(true)} disabled={selectedItems.size === 0}
               className="gap-1">
               <Trash2 className="h-3 w-3" /> {lang === 'ar' ? 'حذف المحدد' : 'Delete Selected'}
             </Button>
@@ -1104,6 +1105,10 @@ export function SubjectsTab() {
 
       <ConfirmDialog open={showDelete} onClose={() => setShowDelete(false)} onConfirm={handleDelete}
         title={lang === 'ar' ? 'حذف المادة' : 'Delete Subject'} message={deleteTarget ? (lang === 'ar' ? `هل أنت متأكد أنك تريد حذف "${deleteTarget.name}"؟ سيؤدي ذلك أيضًا إلى إزالة جميع العناصر المرتبطة.` : `Are you sure you want to delete "${deleteTarget.name}"? This will also remove all associated items.`) : ''} />
+
+      <ConfirmDialog open={showBatchDelete} onClose={() => setShowBatchDelete(false)} onConfirm={handleBatchDelete}
+        title={lang === 'ar' ? 'حذف العناصر' : 'Delete Items'} message={lang === 'ar' ? `حذف ${selectedItems.size} عنصر؟` : `Delete ${selectedItems.size} item(s)?`}
+        confirmLabel={lang === 'ar' ? 'حذف' : 'Delete'} cancelLabel={lang === 'ar' ? 'إلغاء' : 'Cancel'} />
 
       <ConfirmDialog open={showDeleteItem} onClose={() => setShowDeleteItem(false)} onConfirm={handleDeleteItem}
         title={lang === 'ar' ? 'حذف العنصر' : 'Delete Item'} message={deleteItemTarget ? (lang === 'ar' ? `هل أنت متأكد أنك تريد حذف "${deleteItemTarget.name}"؟` : `Are you sure you want to delete "${deleteItemTarget.name}"?`) : ''} />

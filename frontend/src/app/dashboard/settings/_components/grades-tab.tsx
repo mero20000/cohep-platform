@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Plus, Pencil, Trash2, Loader2, GraduationCap, Search, X, CalendarDays } from 'lucide-react'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { Modal } from '@/components/ui/modal'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { FormField } from '@/components/ui/form-field'
 import { Badge } from '@/components/ui/badge'
 import { useToast } from '@/components/ui/toast'
@@ -113,6 +114,9 @@ export function GradesTab() {
     setShowForm(true)
   }
 
+  const [confirmMove, setConfirmMove] = useState(false)
+  const [pendingDelete, setPendingDelete] = useState<GradeItem | null>(null)
+
   const handleSave = async () => {
     setError('')
     if (!form.name.trim()) {
@@ -123,17 +127,17 @@ export function GradesTab() {
       setError(t('Please select a group', 'يرجى اختيار مجموعة'))
       return
     }
+    if (editing && editing.groupId && editing.groupId !== form.groupId) {
+      setConfirmMove(true)
+      return
+    }
+    await performSave()
+  }
+
+  const performSave = async () => {
     const name = form.name.trim()
     const nameAr = form.nameAr.trim() || undefined
     const groupId = form.groupId
-
-    if (editing && editing.groupId && editing.groupId !== groupId) {
-      const ok = window.confirm(t(
-        `Changing the group will move all students in "${editing.name}" to the new group. Continue?`,
-        `سيؤدي تغيير المجموعة إلى نقل جميع طلاب "${editing.name}" إلى المجموعة الجديدة. متابعة؟`,
-      ))
-      if (!ok) return
-    }
 
     setSaving(true)
     try {
@@ -173,14 +177,15 @@ export function GradesTab() {
     setSaving(false)
   }
 
+  const deleteMessage = (grade: GradeItem) => grade.studentCount && grade.studentCount > 0
+    ? t(
+      `Delete "${grade.name}"? ${grade.studentCount} student(s) are linked to this grade and will be removed from it.`,
+      `حذف "${grade.name}"؟ يوجد ${grade.studentCount} طالب مرتبط بهذا الصف وسيتم إزالة الصف منهم.`,
+    )
+    : t(`Delete "${grade.name}"? This action cannot be undone.`, `حذف "${grade.name}"؟ لا يمكن التراجع عن هذا الإجراء.`)
+
   const handleDelete = async (grade: GradeItem) => {
-    const message = grade.studentCount && grade.studentCount > 0
-      ? t(
-        `Delete "${grade.name}"? ${grade.studentCount} student(s) are linked to this grade and will be removed from it.`,
-        `حذف "${grade.name}"؟ يوجد ${grade.studentCount} طالب مرتبط بهذا الصف وسيتم إزالة الصف منهم.`,
-      )
-      : t(`Delete "${grade.name}"? This action cannot be undone.`, `حذف "${grade.name}"؟ لا يمكن التراجع عن هذا الإجراء.`)
-    if (!window.confirm(message)) return
+    setPendingDelete(null)
     setSaving(true)
     try {
       await deleteGrade(grade.id)
@@ -307,7 +312,7 @@ export function GradesTab() {
                             className="rounded-lg p-1.5 text-gray-400 hover:bg-amber-50 hover:text-amber-600">
                             <Pencil className="h-4 w-4" />
                           </Button>
-                          <Button variant="ghost" size="icon" onClick={() => handleDelete(grade)} aria-label={`${t('Delete', 'حذف')} ${grade.name}`} title={t('Delete', 'حذف')}
+                          <Button variant="ghost" size="icon" onClick={() => setPendingDelete(grade)} aria-label={`${t('Delete', 'حذف')} ${grade.name}`} title={t('Delete', 'حذف')}
                             className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600">
                             <Trash2 className="h-4 w-4" />
                           </Button>
@@ -346,6 +351,28 @@ export function GradesTab() {
           </Button>
         </div>
       </Modal>
+      <ConfirmDialog
+        open={confirmMove}
+        onClose={() => setConfirmMove(false)}
+        onConfirm={() => { setConfirmMove(false); void performSave() }}
+        variant="warning"
+        title={t('Move students to new group?', 'نقل الطلاب إلى المجموعة الجديدة؟')}
+        message={editing ? t(
+          `Changing the group will move all students in "${editing.name}" to the new group. Continue?`,
+          `سيؤدي تغيير المجموعة إلى نقل جميع طلاب "${editing.name}" إلى المجموعة الجديدة. متابعة؟`,
+        ) : ''}
+        confirmLabel={t('Continue', 'متابعة')}
+        cancelLabel={t('Cancel', 'إلغاء')}
+      />
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        onClose={() => setPendingDelete(null)}
+        onConfirm={() => { if (pendingDelete) void handleDelete(pendingDelete) }}
+        title={t('Delete grade?', 'حذف الصف؟')}
+        message={pendingDelete ? deleteMessage(pendingDelete) : ''}
+        confirmLabel={t('Delete', 'حذف')}
+        cancelLabel={t('Cancel', 'إلغاء')}
+      />
     </div>
   )
 }
