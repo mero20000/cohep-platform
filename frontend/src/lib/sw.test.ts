@@ -13,6 +13,7 @@ function loadSw({ fetchImpl, cacheStore }: { fetchImpl: typeof fetch; cacheStore
   const self: any = {
     skipWaiting: vi.fn(),
     clients: { claim: vi.fn(), matchAll: vi.fn().mockResolvedValue([]), openWindow: vi.fn() },
+    location: { origin: 'https://app.example.com' },
     registration: { showNotification: vi.fn().mockResolvedValue(undefined) },
     navigator: { setAppBadge: vi.fn().mockResolvedValue(undefined) },
     addEventListener: (type: string, cb: any) => { listeners.set(type, cb) },
@@ -66,6 +67,23 @@ describe('service worker fetch strategy (public/sw.js)', () => {
 
     expect(fetchImpl).toHaveBeenCalledWith(event.request)
     expect(result).toBe(networkHtml)
+  })
+
+  it('leaves cross-origin requests (Cloudflare Turnstile, fonts) to the network', () => {
+    // Re-fetching them from the worker would subject them to the worker's own CSP, which is frozen
+    // at install time and blocked the Turnstile script for visitors who already had the worker.
+    const { listeners } = loadSw({ fetchImpl, cacheStore })
+    for (const url of [
+      'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit',
+      'https://fonts.googleapis.com/css2?family=Inter',
+    ]) {
+      const respondWith = vi.fn()
+      listeners.get('fetch')!({ request: assetRequest(url), respondWith })
+      expect(respondWith).not.toHaveBeenCalled()
+    }
+    const respondWith = vi.fn()
+    listeners.get('fetch')!({ request: assetRequest('https://app.example.com/_next/static/app.js'), respondWith })
+    expect(respondWith).toHaveBeenCalled()
   })
 
   it('serves navigations from cache only when the network is unavailable (offline fallback)', async () => {
