@@ -44,6 +44,14 @@ describe('InstallPromptProvider', () => {
     },
   )
 
+  it.each(['/', '/privacy', '/terms', '/auth/login', '/auth/register', '/register', '/reset-password'])(
+    'never interrupts the landing, legal or sign-in pages (%s)',
+    async (path) => {
+      await renderAt(path)
+      expect(screen.queryByTestId('install-modal')).toBeNull()
+    },
+  )
+
   it('does not treat look-alike paths as the student portal', async () => {
     await renderAt('/student-portals-info')
     expect(screen.queryByTestId('install-modal')).not.toBeNull()
