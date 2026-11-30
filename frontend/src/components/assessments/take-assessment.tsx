@@ -530,7 +530,7 @@ function TakeAssessmentBody({ assessmentId, mode, accessKey, studentId, lang = '
                 <li key={q.id} className={`rounded-lg border p-4 ${r.status === 'incorrect' ? 'border-red-200 bg-red-50' : 'border-gray-200 bg-white'}`}>
                   <div className="flex items-start justify-between gap-3">
                     <p className="text-sm font-medium text-gray-900">
-                      <span className="me-2 text-gray-400 tabular-nums">{i + 1}.</span>{q.text}
+                      <span className="me-2 text-gray-500 tabular-nums">{i + 1}.</span>{q.text}
                     </p>
                     <div className="shrink-0">
                       {r.status === 'correct' && <CheckCircle2 className="h-5 w-5 text-green-600" aria-label={ar ? 'صحيحة' : 'Correct'} role="img" />}
@@ -585,7 +585,7 @@ function TakeAssessmentBody({ assessmentId, mode, accessKey, studentId, lang = '
         {/* Reference materials */}
         {(payload.assessment.referenceRecordingUrl || payload.assessment.presentationUrl) && (
           <div className="rounded-xl border border-gold-200 bg-gold-50/60 p-4">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gray-400">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gray-500">
               <Music className="h-4 w-4" /> {lang === 'ar' ? 'مراجع للمراجعة قبل التسليم' : 'Reference materials'}
             </div>
             <div className="mt-3 space-y-3">
@@ -627,7 +627,7 @@ function TakeAssessmentBody({ assessmentId, mode, accessKey, studentId, lang = '
         {/* Voice recording */}
         {showRecording && (
         <div className="rounded-xl border border-gray-200 bg-white p-4">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gray-400">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gray-500">
             <Mic className="h-4 w-4" />
             {recordingRequired
               ? (lang === 'ar' ? 'تسجيل صوتي (مطلوب)' : 'Voice recording (required)')
@@ -668,7 +668,7 @@ function TakeAssessmentBody({ assessmentId, mode, accessKey, studentId, lang = '
 
         {/* Notes */}
         <div className="rounded-xl border border-gray-200 bg-white p-4">
-          <label htmlFor="assessment-notes" className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gray-400">
+          <label htmlFor="assessment-notes" className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gray-500">
             <StickyNote className="h-4 w-4" /> {lang === 'ar' ? 'ملاحظات (اختياري)' : 'Notes (optional)'}
           </label>
           <textarea
@@ -683,7 +683,7 @@ function TakeAssessmentBody({ assessmentId, mode, accessKey, studentId, lang = '
 
         {payload.questions.map((q, i) => (
           <div key={q.id} className="rounded-xl border border-gray-200 bg-white p-4">
-            <p className="text-sm font-medium text-gray-900">{i + 1}. {q.text} <span className="text-xs font-normal text-gray-400">({q.points} pts)</span></p>
+            <p className="text-sm font-medium text-gray-900">{i + 1}. {q.text} <span className="text-xs font-normal text-gray-500">({q.points} pts)</span></p>
             {q.type === 'multiple_choice' && (
               <div className="mt-3 space-y-2">
                 {(q.options ?? []).map((opt) => (

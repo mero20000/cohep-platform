@@ -36,7 +36,7 @@ export function DashboardMainContent({
     <main id="main-content" className="px-4 pt-1 pb-4 sm:px-6 sm:pt-1.5 sm:pb-6 lg:px-8 lg:pt-2 lg:pb-8">
       <div className="flex items-center justify-between mb-0.5">
         <Breadcrumbs />
-        <div className="flex items-center gap-2 text-[11px] text-gray-400 shrink-0">
+        <div className="flex items-center gap-2 text-[11px] text-gray-500 shrink-0">
           {isRefreshing && <div className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />}
           <span>{language === 'ar' ? 'آخر تحديث' : 'Updated'} {timeAgo(lastUpdated)}</span>
           <Button

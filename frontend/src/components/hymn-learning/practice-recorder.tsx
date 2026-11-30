@@ -213,7 +213,7 @@ export function PracticeRecorder({ lessonId, lessonTitle, referenceAudioUrl, hym
     <div className="space-y-6">
       {/* Title */}
       <div className="text-center">
-        <p className="text-xs text-gray-400 mb-1">{t('Practising', 'تدريب على')}</p>
+        <p className="text-xs text-gray-500 mb-1">{t('Practising', 'تدريب على')}</p>
         <h3 className="text-base font-medium text-gray-900">{lessonTitle}</h3>
       </div>
 
@@ -297,8 +297,8 @@ export function PracticeRecorder({ lessonId, lessonTitle, referenceAudioUrl, hym
               {playingRec ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
               {playingRec ? t('Pause', 'إيقاف') : t('Play your recording', 'تشغيل تسجيلك')}
             </button>
-            <span className="text-xs text-gray-400">{fmtTime(elapsed)}</span>
-            <button onClick={reset} className="ml-auto rounded-lg p-1.5 text-gray-400 hover:text-gray-600" aria-label={t('Re-record', 'أعد التسجيل')}>
+            <span className="text-xs text-gray-500">{fmtTime(elapsed)}</span>
+            <button onClick={reset} className="ml-auto rounded-lg p-1.5 text-gray-500 hover:text-gray-600" aria-label={t('Re-record', 'أعد التسجيل')}>
               <RotateCcw className="h-4 w-4" />
             </button>
           </div>
@@ -312,7 +312,7 @@ export function PracticeRecorder({ lessonId, lessonTitle, referenceAudioUrl, hym
       {(stage === 'rating' || stage === 'submitting') && (
         <div className="rounded-xl border border-gray-200 p-5">
           <p className="text-sm font-medium text-gray-700 mb-1 text-center">{t('How confident are you?', 'ما مدى ثقتك؟')}</p>
-          <p className="text-xs text-gray-400 mb-4 text-center">{t('(optional)', '(اختياري)')}</p>
+          <p className="text-xs text-gray-500 mb-4 text-center">{t('(optional)', '(اختياري)')}</p>
           <div className="flex justify-center gap-3 mb-3">
             {STARS.map(s => (
               <button key={s} onClick={() => setRating(s)}
@@ -359,7 +359,7 @@ export function PracticeRecorder({ lessonId, lessonTitle, referenceAudioUrl, hym
         </div>
       )}
 
-      <button onClick={onCancel} className="w-full text-sm text-gray-400 hover:text-gray-600 py-1">
+      <button onClick={onCancel} className="w-full text-sm text-gray-500 hover:text-gray-600 py-1">
         {t('Cancel', 'إلغاء')}
       </button>
     </div>

@@ -169,7 +169,7 @@ export default function MyClassPage() {
             </Link>
           )}
         </div>
-        <span className="text-xs text-gray-400">{data.roster.length} {t('students', 'طالب')}</span>
+        <span className="text-xs text-gray-500">{data.roster.length} {t('students', 'طالب')}</span>
       </div>
 
       {data.todayLesson && (
@@ -212,7 +212,7 @@ export default function MyClassPage() {
               <h2 className="text-lg font-semibold text-gray-900">
                 {t('Send note to', 'إرسال ملاحظة لـ')} {noteModal.name}
               </h2>
-              <button onClick={() => { setNoteModal(null); setNoteText(''); }} className="text-gray-400 hover:text-gray-600">
+              <button onClick={() => { setNoteModal(null); setNoteText(''); }} className="text-gray-500 hover:text-gray-600">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -290,7 +290,7 @@ export default function MyClassPage() {
             ) : s.needsFollowUp && (
               <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-medium text-blue-700">{t('Follow up', 'متابعة')}</span>
             )}
-            <ChevronDown className={`h-4 w-4 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+            <ChevronDown className={`h-4 w-4 text-gray-500 transition-transform ${open ? 'rotate-180' : ''}`} />
           </div>
         </button>
         {open && (
@@ -324,7 +324,7 @@ export default function MyClassPage() {
                 ))}
               </ul>
             ) : (
-              <p className="mt-3 text-xs text-gray-400">{t('No notes.', 'لا توجد ملاحظات.')}</p>
+              <p className="mt-3 text-xs text-gray-500">{t('No notes.', 'لا توجد ملاحظات.')}</p>
             )}
             {(s.needsFollowUp || s.likelyAbsent || s.followUp) && (
               <FollowUpControl

@@ -102,7 +102,7 @@ export function PointSystemTab() {
             <div className="text-xs text-gray-500">{lang === 'ar' ? `تقييم السلوك (0-5) × ${rules.behaviorMultiplier} = 0-${5 * rules.behaviorMultiplier} نقاط` : `Behavior score (0-5) × ${rules.behaviorMultiplier} = 0-${5 * rules.behaviorMultiplier} points`}</div>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="text-xs text-gray-400">×</span>
+            <span className="text-xs text-gray-500">×</span>
             <input type="number" min={1} max={10} value={rules.behaviorMultiplier} onChange={e => setRules({ ...rules, behaviorMultiplier: Math.max(1, parseInt(e.target.value) || 1) })}
               className="w-20 rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-center focus:border-gold-500 focus:outline-hidden" />
           </div>
@@ -115,7 +115,7 @@ export function PointSystemTab() {
             <div className="text-xs text-gray-500">{lang === 'ar' ? `تقييم المشاركة (0-5) × ${rules.participationMultiplier} = 0-${5 * rules.participationMultiplier} نقاط` : `Participation score (0-5) × ${rules.participationMultiplier} = 0-${5 * rules.participationMultiplier} points`}</div>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="text-xs text-gray-400">×</span>
+            <span className="text-xs text-gray-500">×</span>
             <input type="number" min={1} max={10} value={rules.participationMultiplier} onChange={e => setRules({ ...rules, participationMultiplier: Math.max(1, parseInt(e.target.value) || 1) })}
               className="w-20 rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-center focus:border-gold-500 focus:outline-hidden" />
           </div>

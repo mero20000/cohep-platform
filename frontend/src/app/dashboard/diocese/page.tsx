@@ -48,7 +48,7 @@ function TrendPill({ value }: { value: number }) {
     </span>
   )
   return (
-    <span className="inline-flex items-center gap-0.5 rounded-full bg-gray-100 border border-gray-200 px-2 py-0.5 text-[10px] font-bold text-gray-400">
+    <span className="inline-flex items-center gap-0.5 rounded-full bg-gray-100 border border-gray-200 px-2 py-0.5 text-[10px] font-bold text-gray-500">
       <Minus className="h-2.5 w-2.5" />—
     </span>
   )
@@ -106,7 +106,7 @@ function SummaryBar({ data, lang }: { data: DioceseReport; lang: string }) {
         <div className="flex items-start gap-5">
           <div className="flex flex-col items-center gap-1 shrink-0">
             <HealthRing score={s.dioceseHealthScore} size={72} />
-            <span className="text-[10px] text-gray-400">{t('Diocese Health', 'صحة الأبرشية')}</span>
+            <span className="text-[10px] text-gray-500">{t('Diocese Health', 'صحة الأبرشية')}</span>
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">
@@ -127,7 +127,7 @@ function SummaryBar({ data, lang }: { data: DioceseReport; lang: string }) {
                     <Icon className={`h-4 w-4 shrink-0 ${stat.color}`} />
                     <div>
                       <div className="text-base font-black text-gray-900">{stat.value}</div>
-                      <div className="text-[10px] text-gray-400">{stat.label}</div>
+                      <div className="text-[10px] text-gray-500">{stat.label}</div>
                     </div>
                   </div>
                 )
@@ -150,7 +150,7 @@ function SummaryBar({ data, lang }: { data: DioceseReport; lang: string }) {
                 <HealthRing score={s.score} size={36} />
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-semibold text-gray-900">{s.schoolName}</p>
-                  <p className="text-[10px] text-gray-400">{s.churchName}</p>
+                  <p className="text-[10px] text-gray-500">{s.churchName}</p>
                 </div>
                 <div className="flex flex-wrap gap-1">
                   {s.signals.map((sig, j) => (
@@ -192,7 +192,7 @@ function SchoolCard({ school, lang }: { school: SchoolStat; lang: string }) {
         <HealthRing score={school.healthScore} size={52} />
         <div className="flex-1 min-w-0">
           <h3 className="text-sm font-bold text-gray-900 leading-tight truncate">{name}</h3>
-          <p className="text-[11px] text-gray-400 mt-0.5">{churchName}</p>
+          <p className="text-[11px] text-gray-500 mt-0.5">{churchName}</p>
           {school.signals.length > 0 && (
             <div className="flex flex-wrap gap-1 mt-1.5">
               {school.signals.map((sig, i) => (
@@ -224,7 +224,7 @@ function SchoolCard({ school, lang }: { school: SchoolStat; lang: string }) {
           </div>
           <div>
             <div className="text-sm font-bold text-gray-900">{school.totalStudents}</div>
-            <div className="text-[10px] text-gray-400">{t('students', 'طالب')}</div>
+            <div className="text-[10px] text-gray-500">{t('students', 'طالب')}</div>
           </div>
         </div>
 
@@ -235,7 +235,7 @@ function SchoolCard({ school, lang }: { school: SchoolStat; lang: string }) {
           </div>
           <div>
             <div className="text-sm font-bold text-gray-900">{school.totalServants}</div>
-            <div className="text-[10px] text-gray-400">{t('servants', 'خادم')}</div>
+            <div className="text-[10px] text-gray-500">{t('servants', 'خادم')}</div>
           </div>
         </div>
 
@@ -248,18 +248,18 @@ function SchoolCard({ school, lang }: { school: SchoolStat; lang: string }) {
           </div>
           <div>
             <div className={`text-sm font-bold ${school.studentsAtRisk > 0 ? 'text-red-600' : 'text-green-600'}`}>{school.studentsAtRisk}</div>
-            <div className="text-[10px] text-gray-400">{t('at risk', 'في خطر')}</div>
+            <div className="text-[10px] text-gray-500">{t('at risk', 'في خطر')}</div>
           </div>
         </div>
 
         {/* Pending grading */}
         <div className="flex items-center gap-2">
           <div className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${school.pendingGrading > 0 ? 'bg-amber-50' : 'bg-gray-50'}`}>
-            <BookOpen className={`h-3.5 w-3.5 ${school.pendingGrading > 0 ? 'text-amber-600' : 'text-gray-400'}`} />
+            <BookOpen className={`h-3.5 w-3.5 ${school.pendingGrading > 0 ? 'text-amber-600' : 'text-gray-500'}`} />
           </div>
           <div>
-            <div className={`text-sm font-bold ${school.pendingGrading > 0 ? 'text-amber-700' : 'text-gray-400'}`}>{school.pendingGrading}</div>
-            <div className="text-[10px] text-gray-400">{t('pending', 'معلق')}</div>
+            <div className={`text-sm font-bold ${school.pendingGrading > 0 ? 'text-amber-700' : 'text-gray-500'}`}>{school.pendingGrading}</div>
+            <div className="text-[10px] text-gray-500">{t('pending', 'معلق')}</div>
           </div>
         </div>
 
@@ -270,7 +270,7 @@ function SchoolCard({ school, lang }: { school: SchoolStat; lang: string }) {
           </div>
           <div>
             <div className="text-sm font-bold text-gray-900">{school.badgesThisWeek}</div>
-            <div className="text-[10px] text-gray-400">{t('badges', 'شارات')}</div>
+            <div className="text-[10px] text-gray-500">{t('badges', 'شارات')}</div>
           </div>
         </div>
       </div>
@@ -324,7 +324,7 @@ export default function DiocesePage() {
         </div>
         <div className="flex items-center gap-2">
           {data && (
-            <span className="text-[11px] text-gray-400">
+            <span className="text-[11px] text-gray-500">
               {t('Updated', 'تم التحديث')} {new Date(data.generatedAt).toLocaleTimeString(lang === 'ar' ? 'ar-EG' : 'en-GB', { hour: '2-digit', minute: '2-digit' })}
             </span>
           )}
@@ -340,7 +340,7 @@ export default function DiocesePage() {
 
       {loading && (
         <div className="py-20">
-          <p className="text-sm text-gray-400 mb-4">{t('Gathering diocese data...', 'جمع بيانات الأبرشية...')}</p>
+          <p className="text-sm text-gray-500 mb-4">{t('Gathering diocese data...', 'جمع بيانات الأبرشية...')}</p>
           <CardSkeleton count={4} />
         </div>
       )}
@@ -385,7 +385,7 @@ export default function DiocesePage() {
                 </button>
               ))}
             </div>
-            <span className="text-xs text-gray-400 shrink-0">
+            <span className="text-xs text-gray-500 shrink-0">
               {filtered.length} {t('schools', 'مدرسة')}
             </span>
           </div>
@@ -394,7 +394,7 @@ export default function DiocesePage() {
           {filtered.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-gray-200 bg-gray-50 p-12 text-center">
               <Church className="mx-auto h-10 w-10 text-gray-200 mb-3" />
-              <p className="text-sm text-gray-400">
+              <p className="text-sm text-gray-500">
                 {searchQ ? t('No schools match your search.', 'لا توجد مدارس تطابق بحثك.') : t('No schools registered yet.', 'لا توجد مدارس مسجلة بعد.')}
               </p>
             </div>
@@ -407,7 +407,7 @@ export default function DiocesePage() {
           )}
 
           {/* Footer note */}
-          <p className="text-center text-[11px] text-gray-400 italic pb-4">
+          <p className="text-center text-[11px] text-gray-500 italic pb-4">
             {t(
               'Health scores are calculated from attendance rate, pending grading, at-risk students, and family engagement.',
               'تُحسب نقاط الصحة من معدل الحضور والتقييمات المعلقة والطلاب في خطر ومشاركة الأسرة.'

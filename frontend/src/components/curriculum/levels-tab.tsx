@@ -84,7 +84,7 @@ export function LevelsTab({
     <div role="tabpanel" id="panel-levels" aria-labelledby="tab-levels" className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative flex-1 max-w-xs">
-          <Search className="absolute inset-s-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+          <Search className="absolute inset-s-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
           <input type="text" value={search} onChange={e => setSearch(e.target.value)} placeholder={lang === 'ar' ? 'البحث في التسبائح...' : 'Search hymns...'} aria-label={lang === 'ar' ? 'البحث في التسبائح' : 'Search hymns'}
             className="w-full rounded-lg border border-gray-300 ps-9 pe-3 py-2 text-sm focus:border-gold-500 focus:outline-hidden focus:ring-1 focus:ring-blue-500" />
         </div>
@@ -165,11 +165,11 @@ export function LevelsTab({
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <h3 className={`text-sm font-bold ${style.text}`}>{subject.name}</h3>
-                      {subject.nameAr && <span className="text-xs text-gray-400" dir="rtl">{subject.nameAr}</span>}
-                      <span className="text-[11px] text-gray-400 ms-auto">{subjectLessons.length} {lang === 'ar' ? 'تسبيحة' : 'hymns'}</span>
+                      {subject.nameAr && <span className="text-xs text-gray-500" dir="rtl">{subject.nameAr}</span>}
+                      <span className="text-[11px] text-gray-500 ms-auto">{subjectLessons.length} {lang === 'ar' ? 'تسبيحة' : 'hymns'}</span>
                     </div>
                   </div>
-                  <div className="shrink-0 text-gray-400">
+                  <div className="shrink-0 text-gray-500">
                     {isCollapsed ? <ChevronRight className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
                   </div>
                 </button>
@@ -178,7 +178,7 @@ export function LevelsTab({
                   <div className="border-t border-gray-100 divide-y divide-gray-50">
                     {subjectLessons.sort((a, b) => a.orderIndex - b.orderIndex).map((lesson, idx) => (
                       <div key={lesson.id} className={`px-5 py-3 flex items-center gap-3 ${style.hover} group`}>
-                        <span className="text-xs text-gray-400 font-mono w-5">{idx + 1}</span>
+                        <span className="text-xs text-gray-500 font-mono w-5">{idx + 1}</span>
                         <div className="flex-1 min-w-0">
                           <Link href={`/dashboard/curriculum/lesson/${lesson.id}`}
                             className="flex items-center gap-2 flex-wrap hover:opacity-80 transition-opacity">
@@ -201,14 +201,14 @@ export function LevelsTab({
                           {lesson.presentationData && (
                             <button onClick={() => setPresentingLesson(lesson)}
                               aria-label={lang === 'ar' ? `عرض ${lesson.titleCoptic || lesson.title}` : `Present ${lesson.titleCoptic || lesson.title}`}
-                              className="p-2 rounded hover:bg-gray-200 text-gray-400 hover:text-purple-600 min-h-[44px] min-w-[44px] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-purple-500" title={lang === 'ar' ? 'عرض التسبيحة' : 'Present Hymn'}>
+                              className="p-2 rounded hover:bg-gray-200 text-gray-500 hover:text-purple-600 min-h-[44px] min-w-[44px] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-purple-500" title={lang === 'ar' ? 'عرض التسبيحة' : 'Present Hymn'}>
                               <Presentation className="h-3.5 w-3.5" />
                             </button>
                           )}
                           <button onClick={() => setEditLesson(lesson)} aria-label={lang === 'ar' ? 'تعديل' : 'Edit'}
-                            className="p-2 rounded hover:bg-gray-200 text-gray-400 hover:text-blue-700 min-h-[44px] min-w-[44px] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500" title={lang === 'ar' ? 'تعديل' : 'Edit'}><Pencil className="h-3.5 w-3.5" /></button>
+                            className="p-2 rounded hover:bg-gray-200 text-gray-500 hover:text-blue-700 min-h-[44px] min-w-[44px] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500" title={lang === 'ar' ? 'تعديل' : 'Edit'}><Pencil className="h-3.5 w-3.5" /></button>
                           <button onClick={() => setDeleteLessonTarget(lesson)} aria-label={lang === 'ar' ? 'حذف' : 'Delete'}
-                            className="p-2 rounded hover:bg-red-100 text-gray-400 hover:text-red-500 min-h-[44px] min-w-[44px] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-400" title={lang === 'ar' ? 'حذف' : 'Delete'}><Trash2 className="h-3.5 w-3.5" /></button>
+                            className="p-2 rounded hover:bg-red-100 text-gray-500 hover:text-red-500 min-h-[44px] min-w-[44px] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-400" title={lang === 'ar' ? 'حذف' : 'Delete'}><Trash2 className="h-3.5 w-3.5" /></button>
                         </div>
                       </div>
                     ))}
@@ -221,7 +221,7 @@ export function LevelsTab({
             <div className="rounded-2xl border-2 border-dashed border-gray-200 bg-gray-50/50 p-10 text-center">
               <Music className="h-10 w-10 mx-auto text-gray-300 mb-3" />
               <p className="text-sm font-medium text-gray-700">{lang === 'ar' ? 'لا توجد تسبائح لهذا المستوى' : 'No hymns found for this level'}</p>
-              <p className="text-xs text-gray-400 mt-1">{lang === 'ar' ? 'أضف تسبائح باستخدام زر "إضافة تسبيحة"' : 'Add hymns using the "Add Hymn" button above'}</p>
+              <p className="text-xs text-gray-500 mt-1">{lang === 'ar' ? 'أضف تسبائح باستخدام زر "إضافة تسبيحة"' : 'Add hymns using the "Add Hymn" button above'}</p>
             </div>
           )}
         </div>
@@ -229,7 +229,7 @@ export function LevelsTab({
         <div className="rounded-2xl border-2 border-dashed border-gray-200 bg-gray-50/50 p-16 text-center">
           <BookOpen className="h-12 w-12 mx-auto text-gray-300 mb-3" />
           <p className="text-lg font-medium text-gray-700">{lang === 'ar' ? 'اختر مستوى لعرض المنهج' : 'Select a level to view curriculum'}</p>
-          <p className="text-sm text-gray-400 mt-1">{lang === 'ar' ? 'اختر علامة تبويب مستوى أعلاه لرؤية التسبائح المصنفة حسب الموضوع' : 'Choose a level tab above to see subject-grouped hymns'}</p>
+          <p className="text-sm text-gray-500 mt-1">{lang === 'ar' ? 'اختر علامة تبويب مستوى أعلاه لرؤية التسبائح المصنفة حسب الموضوع' : 'Choose a level tab above to see subject-grouped hymns'}</p>
         </div>
       )}
 
@@ -283,7 +283,7 @@ export function LevelsTab({
             <div key={s.id} className="flex items-center gap-3 rounded-lg border border-gray-200 p-3">
               <div className="flex-1">
                 <div className="text-sm font-medium text-gray-900">{s.name}</div>
-                {s.nameAr && <div className="text-xs text-gray-400">{s.nameAr}</div>}
+                {s.nameAr && <div className="text-xs text-gray-500">{s.nameAr}</div>}
               </div>
               <button onClick={() => { setEditSubject(s); setSubjectForm({ name: s.name, nameAr: s.nameAr || '', description: s.description || '' }) }}
                 className="rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 active:bg-gray-100">{lang === 'ar' ? 'تعديل' : 'Edit'}</button>
@@ -291,7 +291,7 @@ export function LevelsTab({
                 className="rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50">{lang === 'ar' ? 'حذف' : 'Delete'}</button>
             </div>
           ))}
-          {subjects.length === 0 && <div className="text-sm text-gray-400 text-center py-4">{lang === 'ar' ? 'لا توجد مواد مكونة' : 'No subjects configured'}</div>}
+          {subjects.length === 0 && <div className="text-sm text-gray-500 text-center py-4">{lang === 'ar' ? 'لا توجد مواد مكونة' : 'No subjects configured'}</div>}
         </div>
         <div className="mt-4 border-t border-gray-100 pt-4 space-y-3">
           <div className="text-sm font-medium text-gray-700">{lang === 'ar' ? (editSubject ? 'تعديل المادة' : 'إضافة مادة جديدة') : (editSubject ? 'Edit Subject' : 'Add New Subject')}</div>

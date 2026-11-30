@@ -220,10 +220,10 @@ function BirthdayRow({ b, signoff, lang, open, onToggle, onGreeted, params }: {
                 {b.greeted.by ? t(`Greeted by ${b.greeted.by}`, `هنأه ${b.greeted.by}`) : t('Greeted', 'تمت التهنئة')}
               </span>
             )}
-            {b.groupName && <span className="text-gray-400">{[b.levelName, b.groupName].filter(Boolean).join(' · ')}</span>}
+            {b.groupName && <span className="text-gray-500">{[b.levelName, b.groupName].filter(Boolean).join(' · ')}</span>}
           </div>
         </div>
-        <ChevronDown className={`h-4 w-4 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`h-4 w-4 text-gray-500 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
@@ -299,7 +299,7 @@ function BirthdayRow({ b, signoff, lang, open, onToggle, onGreeted, params }: {
               onClick={() => save({ done: !b.greeted, ...(note ? { note } : {}) })}
               className="flex min-h-[44px] w-full items-center gap-2 text-start text-sm font-medium text-gray-900 disabled:opacity-60"
             >
-              {saving ? <Loader2 className="h-5 w-5 animate-spin text-gray-400" /> : b.greeted ? <CheckCircle2 className="h-5 w-5 text-emerald-600" /> : <span className="h-5 w-5 rounded-full border-2 border-gray-300" />}
+              {saving ? <Loader2 className="h-5 w-5 animate-spin text-gray-500" /> : b.greeted ? <CheckCircle2 className="h-5 w-5 text-emerald-600" /> : <span className="h-5 w-5 rounded-full border-2 border-gray-300" />}
               {b.greeted ? t('Greeted', 'تمت التهنئة') : t('Mark as greeted', 'تمت التهنئة؟ علّم هنا')}
             </button>
             <label htmlFor={`bday-note-${b.studentId}`} className="mt-2 block text-xs text-gray-500">{t('Private note (optional)', 'ملاحظة خاصة (اختياري)')}</label>

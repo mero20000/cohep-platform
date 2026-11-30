@@ -181,7 +181,7 @@ export function ProfileTab() {
           </div>
           <div>
             <p className="text-sm font-medium text-gray-900">{profile?.email}</p>
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-gray-500">
               {lang === 'ar' ? 'عضو منذ' : 'Member since'} {profile?.createdAt
                 ? new Date(profile.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })
                 : '—'}

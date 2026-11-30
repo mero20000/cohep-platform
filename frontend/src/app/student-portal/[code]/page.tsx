@@ -564,7 +564,7 @@ export default function StudentDashboard() {
                           </svg>
                           <div className="absolute inset-0 flex flex-col items-center justify-center">
                             <span className="text-lg font-black text-gray-900 tabular-nums">{masteryPct}%</span>
-                            <span className="text-xs font-medium text-gray-400">{lang === 'ar' ? 'إتقان' : 'mastery'}</span>
+                            <span className="text-xs font-medium text-gray-500">{lang === 'ar' ? 'إتقان' : 'mastery'}</span>
                           </div>
                         </div>
                         <div className="min-w-0 flex-1">
@@ -658,7 +658,7 @@ export default function StudentDashboard() {
                               <p className="text-sm font-semibold text-gray-900 truncate">{lang === 'ar' && b.nameAr ? b.nameAr : b.name}</p>
                             </div>
                             {b.reason && <p className="text-xs text-gray-600 line-clamp-2 mb-1">{b.reason}</p>}
-                            <p className="text-xs text-gray-400">
+                            <p className="text-xs text-gray-500">
                               {lang === 'ar' ? 'من' : 'from'} {b.awardedBy}
                               {' · '}
                               {new Date(b.earnedAt).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short' })}
@@ -702,7 +702,7 @@ export default function StudentDashboard() {
                           <div className="min-w-0">
                             <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">{lang === 'ar' ? 'أحدث شارة' : 'Latest badge'}</p>
                             <p className="text-sm font-semibold text-gray-900 truncate">{lang === 'ar' && badges[0].nameAr ? badges[0].nameAr : badges[0].name}</p>
-                            {badges[0].awardedBy && <p className="text-xs text-gray-400">{lang === 'ar' ? 'من' : 'from'} {badges[0].awardedBy}</p>}
+                            {badges[0].awardedBy && <p className="text-xs text-gray-500">{lang === 'ar' ? 'من' : 'from'} {badges[0].awardedBy}</p>}
                           </div>
                         </div>
                       )}
@@ -823,7 +823,7 @@ export default function StudentDashboard() {
                   )
                 })}
                 {recentAttendance.length === 0 && (
-                  <div className="px-4 py-6 text-center text-sm text-gray-400">No attendance records yet</div>
+                  <div className="px-4 py-6 text-center text-sm text-gray-500">No attendance records yet</div>
                 )}
               </div>
             </section>
@@ -842,7 +842,7 @@ export default function StudentDashboard() {
                         <Star className="h-5 w-5 text-amber-500" />
                       </div>
                       <div className="text-sm font-medium text-gray-900 truncate" title={b.name || ''}>{b.name}</div>
-                      <div className="text-xs text-gray-400 mt-0.5">
+                      <div className="text-xs text-gray-500 mt-0.5">
                         {new Date(b.earnedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
                       </div>
                     </div>
@@ -1004,13 +1004,13 @@ export default function StudentDashboard() {
                       const lastDate = (lastPass as any)?.passedAt ?? (lastPass as any)?.date
                       return (
                         <div key={i.subjectItem.id} className="flex items-center gap-3 rounded-xl bg-gray-50 border border-gray-200 px-4 py-3 opacity-70">
-                          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gray-100 text-gray-400 shrink-0">
+                          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gray-100 text-gray-500 shrink-0">
                             <Music className="h-4 w-4" />
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="text-sm font-medium text-gray-500 line-through truncate">{name}</div>
                             {lastDate && (
-                              <div className="text-xs text-gray-400">
+                              <div className="text-xs text-gray-500">
                                 {lang === 'ar' ? 'اجتاز سابقاً في' : 'Previously passed'} {new Date(lastDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
                               </div>
                             )}
@@ -1415,7 +1415,7 @@ export default function StudentDashboard() {
               {/* Search & Filter */}
               <div className="flex gap-2 mb-3">
                 <div className="relative flex-1">
-                  <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
+                  <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-500" />
                   <input type="text" value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
                     placeholder="Search hymns..."
                     className="w-full rounded-xl border border-gray-200 bg-white ps-9 pe-3 py-2.5 text-base focus:border-gold-500 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[rgb(var(--gold-500))]" />
@@ -1432,7 +1432,7 @@ export default function StudentDashboard() {
               {hymnMapLoading ? (
                 <div className="flex items-center justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-gold-700" /></div>
               ) : Object.keys(groupedByLevel).length === 0 ? (
-                <div className="text-center py-8 text-sm text-gray-400">No hymns found</div>
+                <div className="text-center py-8 text-sm text-gray-500">No hymns found</div>
               ) : (
                 <div className="space-y-2">
                   {Object.entries(groupedByLevel).map(([level, hymns]) => {
@@ -1442,9 +1442,9 @@ export default function StudentDashboard() {
                         <button onClick={() => toggleLevel(level)}
                           className="flex items-center justify-between w-full px-4 py-3 text-start hover:bg-gray-50">
                           <div className="flex items-center gap-2">
-                            {isExpanded ? <ChevronDown className="h-4 w-4 text-gray-400" /> : <ChevronRight className="h-4 w-4 text-gray-400" />}
+                            {isExpanded ? <ChevronDown className="h-4 w-4 text-gray-500" /> : <ChevronRight className="h-4 w-4 text-gray-500" />}
                             <span className="text-sm font-medium text-gray-900">{level}</span>
-                            <span className="text-xs text-gray-400">({hymns.length})</span>
+                            <span className="text-xs text-gray-500">({hymns.length})</span>
                           </div>
                           <div className="flex -space-x-1">
                             {hymns.slice(0, 5).map(h => {
@@ -1528,20 +1528,20 @@ export default function StudentDashboard() {
                       <li key={i} className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 px-3 py-2.5">
                         <div className="min-w-0">
                           <p className="text-sm font-medium text-gray-900 truncate">{t.description || t.type}</p>
-                          <p className="text-xs text-gray-400">{new Date(t.date).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short' })}</p>
+                          <p className="text-xs text-gray-500">{new Date(t.date).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short' })}</p>
                         </div>
                         <div className="text-end shrink-0">
                           <span className={`text-sm font-bold tabular-nums ${t.amount >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                             {t.amount >= 0 ? '+' : ''}{t.amount} XP
                           </span>
                           {t.balanceAfter != null && (
-                            <p className="text-xs text-gray-400 tabular-nums">{lang === 'ar' ? 'الرصيد' : 'Balance'}: {t.balanceAfter}</p>
+                            <p className="text-xs text-gray-500 tabular-nums">{lang === 'ar' ? 'الرصيد' : 'Balance'}: {t.balanceAfter}</p>
                           )}
                         </div>
                       </li>
                     ))}
                   </ul>
-                : <p className="py-8 text-center text-sm text-gray-400">{lang === 'ar' ? 'لا توجد نقاط بعد — تدرّب لتبدأ!' : 'No XP yet — practice to start earning!'}</p>
+                : <p className="py-8 text-center text-sm text-gray-500">{lang === 'ar' ? 'لا توجد نقاط بعد — تدرّب لتبدأ!' : 'No XP yet — practice to start earning!'}</p>
             )}
 
             {drill === 'badges' && (
@@ -1553,11 +1553,11 @@ export default function StudentDashboard() {
                           ? <Image src={b.iconUrl.startsWith('http') ? b.iconUrl : `${API_ORIGIN}${b.iconUrl}`} alt="" width={40} height={40} className="mx-auto h-10 w-10 rounded-full object-cover mb-1.5" />
                           : <Award className="mx-auto h-8 w-8 text-blue-400 mb-1.5" />}
                         <p className="text-sm font-medium text-gray-900 truncate">{lang === 'ar' && b.nameAr ? b.nameAr : b.name}</p>
-                        {b.awardedBy && <p className="text-xs text-gray-400">{lang === 'ar' ? 'من' : 'from'} {b.awardedBy}</p>}
+                        {b.awardedBy && <p className="text-xs text-gray-500">{lang === 'ar' ? 'من' : 'from'} {b.awardedBy}</p>}
                       </li>
                     ))}
                   </ul>
-                : <p className="py-8 text-center text-sm text-gray-400">{lang === 'ar' ? 'لم تُمنح شارات بعد.' : 'No badges yet.'}</p>
+                : <p className="py-8 text-center text-sm text-gray-500">{lang === 'ar' ? 'لم تُمنح شارات بعد.' : 'No badges yet.'}</p>
             )}
 
             {drill === 'attendance' && (
@@ -1571,7 +1571,7 @@ export default function StudentDashboard() {
                           <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${color}`}><Icon className="h-4 w-4" /></div>
                           <div className="flex-1">
                             <p className="text-sm text-gray-900">{lang === 'ar' ? (STATUS_LABELS[r.status]?.ar ?? r.status) : (STATUS_LABELS[r.status]?.en ?? r.status)}</p>
-                            <p className="text-xs text-gray-400">{new Date(r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+                            <p className="text-xs text-gray-500">{new Date(r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
                           </div>
                           {r.homeworkStatus && r.homeworkStatus !== 'not_assigned' && (
                             <span className={`text-xs px-2 py-0.5 rounded-full ${HW_COLORS[r.homeworkStatus] || 'bg-gray-100 text-gray-600'}`}>{r.homeworkStatus.replace('_', ' ')}</span>
@@ -1580,7 +1580,7 @@ export default function StudentDashboard() {
                       )
                     })}
                   </ul>
-                : <p className="py-8 text-center text-sm text-gray-400">{lang === 'ar' ? 'لا توجد سجلات حضور بعد.' : 'No attendance records yet.'}</p>
+                : <p className="py-8 text-center text-sm text-gray-500">{lang === 'ar' ? 'لا توجد سجلات حضور بعد.' : 'No attendance records yet.'}</p>
             )}
 
             {drill === 'homework' && (
@@ -1593,7 +1593,7 @@ export default function StudentDashboard() {
                       </li>
                     ))}
                   </ul>
-                : <p className="py-8 text-center text-sm text-gray-400">{lang === 'ar' ? 'لا توجد واجبات بعد.' : 'No homework yet.'}</p>
+                : <p className="py-8 text-center text-sm text-gray-500">{lang === 'ar' ? 'لا توجد واجبات بعد.' : 'No homework yet.'}</p>
             )}
           </div>
         </div>

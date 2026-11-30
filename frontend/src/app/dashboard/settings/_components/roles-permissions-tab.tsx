@@ -160,14 +160,14 @@ export function RolesPermissionsTab() {
                         {Icon && <Icon className={`h-5 w-5 ${cc.icon}`} />}
                         <div className="text-start">
                           <span className="text-sm font-medium text-gray-900">{lang === 'ar' ? role.labelAr : role.label}</span>
-                          <span className="mx-2 text-xs text-gray-400">&middot;</span>
+                          <span className="mx-2 text-xs text-gray-500">&middot;</span>
                           <span className="text-xs text-gray-500">{role.value}</span>
                         </div>
                       </div>
                       <div className="flex items-center gap-3">
-                        <span className="text-xs text-gray-400">{perms.length}/{totalPerms} {t('perms', 'صلاحيات')}</span>
-                        <span className="text-xs text-gray-400">{count} {t('users', 'مستخدم')}</span>
-                        {isOpen ? <ChevronUp className="h-4 w-4 text-gray-400" /> : <ChevronDown className="h-4 w-4 text-gray-400" />}
+                        <span className="text-xs text-gray-500">{perms.length}/{totalPerms} {t('perms', 'صلاحيات')}</span>
+                        <span className="text-xs text-gray-500">{count} {t('users', 'مستخدم')}</span>
+                        {isOpen ? <ChevronUp className="h-4 w-4 text-gray-500" /> : <ChevronDown className="h-4 w-4 text-gray-500" />}
                       </div>
                     </button>
                     {isOpen && (
@@ -224,7 +224,7 @@ export function RolesPermissionsTab() {
                                         } ${
                                           enabled
                                             ? 'border-blue-200 bg-blue-50 text-blue-800'
-                                            : 'border-gray-200 bg-white text-gray-400'
+                                            : 'border-gray-200 bg-white text-gray-500'
                                         } ${isEditing ? 'hover:brightness-95' : ''}`}>
                                         {isEditing && (
                                           <span className={`h-1.5 w-1.5 rounded-full ${enabled ? 'bg-blue-500' : 'bg-gray-300'}`} />

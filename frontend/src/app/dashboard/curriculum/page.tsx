@@ -265,7 +265,7 @@ const groupOptions = useMemo(
           <h1 className="text-2xl font-bold text-gray-900">{lang === 'ar' ? 'المنهج الدراسي' : 'Curriculum'}</h1>
           <p className="text-sm text-gray-500 mt-1">{lang === 'ar' ? 'إدارة منهج التسبيح القبطي والتوزيع والجدولة' : 'Manage Coptic Hymns curriculum, allocation, and scheduling'}</p>
         </div>
-        <span className="text-xs text-gray-400">{lessons.length} {lang === 'ar' ? 'تسبيحة' : 'lessons'} &bull; {allocations.length} {lang === 'ar' ? 'توزيع' : 'allocations'}</span>
+        <span className="text-xs text-gray-500">{lessons.length} {lang === 'ar' ? 'تسبيحة' : 'lessons'} &bull; {allocations.length} {lang === 'ar' ? 'توزيع' : 'allocations'}</span>
       </div>
 
       <div className="border-b border-gray-200">

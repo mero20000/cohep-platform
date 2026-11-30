@@ -1585,7 +1585,7 @@ export default function GamificationPage() {
           <div>
             <label className="block text-sm font-semibold text-gray-700 mb-1.5">{t('Student', 'الطالب')} *</label>
             <div className="relative mb-2">
-              <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+              <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
               <input value={awardSearch} onChange={e => setAwardSearch(e.target.value)} placeholder={t('Search student...', 'ابحث عن طالب...')} className="w-full rounded-lg border border-gray-200 bg-white ps-9 pe-3 py-2 text-sm focus:border-gold-500 focus:outline-hidden" />
             </div>
             <div className="max-h-40 overflow-y-auto rounded-lg border border-gray-200 divide-y divide-gray-100 bg-white">

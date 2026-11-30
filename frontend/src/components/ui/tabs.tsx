@@ -24,7 +24,7 @@ export function Tabs({ tabs, activeTab, onChange }: TabsProps) {
           <button key={tab.id} role="tab" aria-selected={isActive} aria-controls={`panel-${tab.id}`}
             onClick={() => onChange(tab.id)}
             className={`flex items-center gap-2 -mb-px border-b-2 px-1 py-3 text-sm font-medium transition-colors whitespace-nowrap ${isActive ? 'border-gold-500 text-blue-700' : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'}`}>
-            {tab.icon && <tab.icon className={`h-4 w-4 ${isActive ? 'text-blue-700' : 'text-gray-400'}`} />}
+            {tab.icon && <tab.icon className={`h-4 w-4 ${isActive ? 'text-blue-700' : 'text-gray-500'}`} />}
             {tab.label}
             {tab.count !== undefined && (
               <span className={`ms-1 rounded-full px-2 py-0.5 text-xs font-medium ${isActive ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600'}`}>

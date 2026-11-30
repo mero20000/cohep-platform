@@ -252,7 +252,7 @@ export function CalendarTab() {
         </div>
         <div className="divide-y divide-gray-100">
           {years.length === 0 ? (
-            <div className="px-6 py-8 text-center text-sm text-gray-400">{lang === 'ar' ? 'لا توجد سنوات دراسية. أنشئ سنة للبدء.' : 'No academic years. Create one to get started.'}</div>
+            <div className="px-6 py-8 text-center text-sm text-gray-500">{lang === 'ar' ? 'لا توجد سنوات دراسية. أنشئ سنة للبدء.' : 'No academic years. Create one to get started.'}</div>
           ) : years.map((year: AcademicYear) => (
             <div key={year.id}
               className={`px-6 py-3.5 flex items-center justify-between cursor-pointer transition-colors ${selectedYearId === year.id ? 'bg-blue-50/50' : 'hover:bg-gray-50 active:bg-gray-100'}`}
@@ -262,7 +262,7 @@ export function CalendarTab() {
                 <div>
                   <span className="text-sm font-medium text-gray-900">{year.name}</span>
                   {year.isCurrent && <span className="ms-2 text-xs font-medium text-green-600 bg-green-50 px-1.5 py-0.5 rounded">{lang === 'ar' ? 'الحالي' : 'Current'}</span>}
-                  <div className="text-xs text-gray-400 mt-0.5">
+                  <div className="text-xs text-gray-500 mt-0.5">
                     {new Date(year.startDate).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })}
                     {' — '}
                     {new Date(year.endDate).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })}
@@ -271,11 +271,11 @@ export function CalendarTab() {
               </div>
               <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
                 <Button variant="ghost" size="icon" onClick={() => openEditYear(year)} aria-label={`Edit ${year.name}`} title="Edit"
-                  className="rounded-lg p-1.5 text-gray-400 hover:bg-amber-50 hover:text-amber-600">
+                  className="rounded-lg p-1.5 text-gray-500 hover:bg-amber-50 hover:text-amber-600">
                   <Pencil className="h-4 w-4" />
                 </Button>
                 <Button variant="ghost" size="icon" onClick={() => { setDeletingYear(year); setShowYearDelete(true) }} aria-label={`Delete ${year.name}`} title="Delete"
-                  className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600">
+                  className="rounded-lg p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600">
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </div>
@@ -330,7 +330,7 @@ export function CalendarTab() {
                 className="text-xs border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700">
                 {lang === 'ar' ? 'تعيين السبت والأحد نشطين وجميع الأسابيع متاحة' : 'Set Sat/Sun Active & Mark All Available'}
               </Button>
-              <p className="text-xs text-gray-400">
+              <p className="text-xs text-gray-500">
                 {lang === 'ar' ? 'يختار السبت والأحد تلقائياً ويجعل جميع الأسابيع متاحة' : 'Auto-selects Saturday and Sunday, and marks all weeks as available'}
               </p>
             </div>
@@ -362,7 +362,7 @@ export function CalendarTab() {
           {loadingWeeks ? (
             <div className="px-4 py-12"><TableSkeleton rows={5} cols={4} /></div>
           ) : weeks.length === 0 ? (
-            <div className="px-6 py-8 text-center text-sm text-gray-400">{lang === 'ar' ? 'لا توجد أسابيع لهذه السنة.' : 'No weeks for this year.'}</div>
+            <div className="px-6 py-8 text-center text-sm text-gray-500">{lang === 'ar' ? 'لا توجد أسابيع لهذه السنة.' : 'No weeks for this year.'}</div>
           ) : (
             <div className="p-4 space-y-4">
               {[1, 2, 3].map(term => {
@@ -378,11 +378,11 @@ export function CalendarTab() {
                           T{term}
                         </span>
                         <span className="text-sm font-medium text-gray-800">{TERM_LABELS[term]}</span>
-                        <span className="text-xs text-gray-400">
+                        <span className="text-xs text-gray-500">
                           ({termWeeks.filter((w: AcademicWeek) => w.isAvailable).length}/{termWeeks.length} available)
                         </span>
                       </div>
-                      {isExpanded ? <ChevronDown className="h-4 w-4 text-gray-400" /> : <ChevronRight className="h-4 w-4 text-gray-400" />}
+                      {isExpanded ? <ChevronDown className="h-4 w-4 text-gray-500" /> : <ChevronRight className="h-4 w-4 text-gray-500" />}
                     </button>
                     {isExpanded && (
                       <div className="divide-y divide-gray-100">
@@ -400,7 +400,7 @@ export function CalendarTab() {
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center gap-2">
                                 <span className="text-sm font-medium text-gray-800">Week {week.weekNumber}</span>
-                                <span className="text-xs text-gray-400">
+                                <span className="text-xs text-gray-500">
                                   {new Date(week.startDate).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' })}
                                   {' — '}
                                   {new Date(week.endDate).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })}
@@ -410,7 +410,7 @@ export function CalendarTab() {
                                 )}
                               </div>
                               {week.reason && (
-                                <div className="text-xs text-gray-400 mt-0.5 flex items-center gap-1">
+                                <div className="text-xs text-gray-500 mt-0.5 flex items-center gap-1">
                                   <AlertTriangle className="h-3 w-3" /> {week.reason}
                                 </div>
                               )}
@@ -425,7 +425,7 @@ export function CalendarTab() {
                               ))}
                             </select>
                             <Button variant="ghost" size="icon" onClick={() => openEditWeek(week)} aria-label={`Edit week ${week.weekNumber}`} title="Edit week details"
-                              className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 shrink-0">
+                              className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-600 shrink-0">
                               <Pencil className="h-3.5 w-3.5" />
                             </Button>
                           </div>
@@ -534,7 +534,7 @@ export function CalendarTab() {
           {loadingEvents ? (
             <div className="px-4 py-12"><TableSkeleton rows={5} cols={4} /></div>
           ) : events.length === 0 ? (
-            <div className="px-6 py-8 text-center text-sm text-gray-400">{lang === 'ar' ? 'لم تتم إضافة أيام إضافية بعد.' : 'No additional days added yet.'}</div>
+            <div className="px-6 py-8 text-center text-sm text-gray-500">{lang === 'ar' ? 'لم تتم إضافة أيام إضافية بعد.' : 'No additional days added yet.'}</div>
           ) : (
             <div className="divide-y divide-gray-100">
               {events.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()).map(ev => {
@@ -543,7 +543,7 @@ export function CalendarTab() {
                   <div key={ev.id} className="px-6 py-3 flex items-center gap-4 hover:bg-gray-50 active:bg-gray-100">
                     <div className="shrink-0 w-16 text-center">
                       <div className="text-lg font-bold text-gray-900">{new Date(ev.date).getDate()}</div>
-                      <div className="text-[10px] text-gray-400 uppercase">{new Date(ev.date).toLocaleDateString('en-GB', { month: 'short' })}</div>
+                      <div className="text-[10px] text-gray-500 uppercase">{new Date(ev.date).toLocaleDateString('en-GB', { month: 'short' })}</div>
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
@@ -552,13 +552,13 @@ export function CalendarTab() {
                           {typeOption.label}
                         </span>
                       </div>
-                      {ev.description && <p className="text-xs text-gray-400 mt-0.5">{ev.description}</p>}
+                      {ev.description && <p className="text-xs text-gray-500 mt-0.5">{ev.description}</p>}
                     </div>
                       <div className="flex items-center gap-1">
-                      <Button variant="ghost" size="icon" onClick={() => openEditEvent(ev)} className="rounded p-1.5 text-gray-400 hover:bg-amber-50 hover:text-amber-600">
+                      <Button variant="ghost" size="icon" onClick={() => openEditEvent(ev)} className="rounded p-1.5 text-gray-500 hover:bg-amber-50 hover:text-amber-600">
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
-                      <Button variant="ghost" size="icon" onClick={() => { setDeletingEvent(ev); setShowDeleteEvent(true) }} className="rounded p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600">
+                      <Button variant="ghost" size="icon" onClick={() => { setDeletingEvent(ev); setShowDeleteEvent(true) }} className="rounded p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600">
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     </div>

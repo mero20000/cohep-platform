@@ -130,14 +130,14 @@ function SettingsContent() {
       <div>
         <h1 className="text-2xl font-bold text-gray-900">{lang === 'ar' ? 'الإعدادات' : 'Settings'}</h1>
         <p className="text-sm text-gray-500">{lang === 'ar' ? 'إدارة حسابك والكنائس وتفضيلات المنصة' : 'Manage your account, churches, and platform preferences'}</p>
-        <p className="mt-1 text-xs text-gray-400" data-testid="build-fingerprint">Build {BUILD_LABEL}</p>
+        <p className="mt-1 text-xs text-gray-500" data-testid="build-fingerprint">Build {BUILD_LABEL}</p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-4">
         {/* Sidebar */}
         <div className="lg:col-span-1">
           <div className="relative mb-3">
-            <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+            <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
             <input
               type="search"
               value={query}
@@ -170,7 +170,7 @@ function SettingsContent() {
                           className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                             activeTab === item.id ? 'bg-blue-50 text-blue-700' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
                           }`}>
-                          <item.icon className={`h-4 w-4 shrink-0 ${activeTab === item.id ? 'text-blue-700' : 'text-gray-400'}`} />
+                          <item.icon className={`h-4 w-4 shrink-0 ${activeTab === item.id ? 'text-blue-700' : 'text-gray-500'}`} />
                           {item.name}
                         </button>
                       ))}

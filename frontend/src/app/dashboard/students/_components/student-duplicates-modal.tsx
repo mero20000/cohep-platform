@@ -65,7 +65,7 @@ export function StudentDuplicatesModal({ onClose, onChanged, lang }: Props) {
         </div>
         <div className="px-6 py-5 overflow-y-auto flex-1 space-y-4">
           {loading ? (
-            <div className="flex items-center justify-center py-10"><Loader2 className="h-5 w-5 animate-spin text-gray-400" /></div>
+            <div className="flex items-center justify-center py-10"><Loader2 className="h-5 w-5 animate-spin text-gray-500" /></div>
           ) : visibleGroups.length === 0 ? (
             <div className="py-10 text-center">
               <CheckCircle2 className="h-10 w-10 text-green-400 mx-auto mb-2" />

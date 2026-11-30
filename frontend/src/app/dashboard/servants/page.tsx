@@ -967,7 +967,7 @@ export default function ServantsPage() {
                         {s.school ? (
                           <div className="flex flex-col">
                             {s.school.church?.name && <span>{s.school.church.name}</span>}
-                            <span className="text-xs text-gray-400">{s.school.name}</span>
+                            <span className="text-xs text-gray-500">{s.school.name}</span>
                           </div>
                         ) : '—'}
                       </td>
@@ -985,12 +985,12 @@ export default function ServantsPage() {
                                   </span>
                                 )
                               })
-                            : <span className="text-sm text-gray-400">—</span>}
+                            : <span className="text-sm text-gray-500">—</span>}
                         </div>
                       </td>
                       <td data-label="Contact" className="px-6 py-3.5 hidden lg:table-cell">
                         <div className="text-sm text-gray-600">
-                          {s.phone ? <PhoneLink phone={s.phone} lang={lang} /> : <span className="text-sm text-gray-400">&mdash;</span>}
+                          {s.phone ? <PhoneLink phone={s.phone} lang={lang} /> : <span className="text-sm text-gray-500">&mdash;</span>}
                         </div>
                       </td>
                        {(canEdit || canDelete || canCreate) && (
@@ -1113,7 +1113,7 @@ export default function ServantsPage() {
                         )
                       })}
                       {(meta.teachingSubjects!.length > 2) && (
-                        <span className="text-xs text-gray-400">+{meta.teachingSubjects!.length - 2}</span>
+                        <span className="text-xs text-gray-500">+{meta.teachingSubjects!.length - 2}</span>
                       )}
                     </div>
                   )}
@@ -1122,7 +1122,7 @@ export default function ServantsPage() {
                     {s.phone ? (
                       <PhoneLink phone={s.phone} lang={lang} />
                     ) : (
-                      <span className="text-sm text-gray-400">{lang === 'ar' ? 'لا يوجد رقم' : 'No phone'}</span>
+                      <span className="text-sm text-gray-500">{lang === 'ar' ? 'لا يوجد رقم' : 'No phone'}</span>
                     )}
                   </div>
                 </div>
@@ -1310,7 +1310,7 @@ export default function ServantsPage() {
               {schoolIdentity?.churchName && <p>🏛️ {schoolIdentity.churchName}</p>}
               {schoolIdentity?.name && <p>🏫 {schoolIdentity.name}</p>}
             </div>
-            <p className="mt-1 text-xs text-gray-400">{lang === 'ar' ? 'يتم تعيين الخادم تلقائيًا لكنيسته ومدرسته' : 'Servant is automatically linked to their church and school'}</p>
+            <p className="mt-1 text-xs text-gray-500">{lang === 'ar' ? 'يتم تعيين الخادم تلقائيًا لكنيسته ومدرسته' : 'Servant is automatically linked to their church and school'}</p>
           </div>
         </div>
       </Modal>

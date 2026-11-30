@@ -17,7 +17,19 @@ const STAFF_ROUTES = [
   '/dashboard/hymn-review', '/dashboard/subscribers', '/dashboard/feedback',
 ]
 
-async function overflowers(page: Page) {
+async function overflowers(page: Page, attempt = 0): Promise<{ docWidth: number; vw: number; out: string[] }> {
+  // Some routes redirect (e.g. /dashboard/attendance); measure only once navigation has settled.
+  try {
+    return await measure(page)
+  } catch (e) {
+    if (attempt >= 3 || !/context was destroyed|navigation|reading 'querySelectorAll'/i.test(String(e))) throw e
+    await page.waitForLoadState('load').catch(() => {})
+    await page.waitForLoadState('networkidle').catch(() => {})
+    return overflowers(page, attempt + 1)
+  }
+}
+
+async function measure(page: Page) {
   return page.evaluate(() => {
     const vw = window.innerWidth
     const out: string[] = []
@@ -51,6 +63,7 @@ for (const lang of ['en', 'ar'] as const) {
           const api = await mockApi(page, role)
           await page.goto(route)
           await page.waitForLoadState('networkidle').catch(() => {})
+          await page.waitForTimeout(400) // let client-side redirects land
           const { docWidth, vw, out } = await overflowers(page)
           info.annotations.push({ type: 'overflow', description: `doc ${docWidth} / viewport ${vw}; ${out.join(' | ') || 'none'}` })
           if (api.errors.length) info.annotations.push({ type: 'runtime errors (mock data)', description: api.errors.slice(0, 2).join(' | ') })

@@ -196,7 +196,7 @@ export function HymnReader({
               verses.length > 0 ? (
                 <div className="space-y-4" style={{ fontSize: `${fs}rem` }}>
                   {(titleCoptic || title) && (
-                    <p className="text-center text-xs text-gray-400" style={{ fontSize: '0.75rem' }}>{[toDisplayCoptic(titleCoptic), title].filter(Boolean).join(' · ')}</p>
+                    <p className="text-center text-xs text-gray-500" style={{ fontSize: '0.75rem' }}>{[toDisplayCoptic(titleCoptic), title].filter(Boolean).join(' · ')}</p>
                   )}
                   {verses.map((v, i) => (
                     <div key={i} className="space-y-1 border-b border-gray-100 pb-3 last:border-0">

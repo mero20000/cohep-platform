@@ -62,7 +62,7 @@ export default function LessonDetailPage() {
 
   return (
     <div className="flex items-center justify-center min-h-[60vh]">
-      <div className="text-center text-gray-400">
+      <div className="text-center text-gray-500">
         <Music className="h-12 w-12 mx-auto mb-3 opacity-40" />
         <p className="text-sm">No presentation content for this hymn</p>
         <Button variant="link" onClick={() => router.push('/dashboard/curriculum')}

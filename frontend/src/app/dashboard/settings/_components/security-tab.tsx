@@ -51,7 +51,7 @@ export function SecurityTab() {
               onChange={e => setForm({ ...form, currentPassword: e.target.value })}
               className="block w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 pe-10 text-sm focus:border-gold-500 focus:outline-hidden focus:ring-1 focus:ring-blue-500" />
             <Button type="button" variant="ghost" size="icon" onClick={() => setShowCurrent(!showCurrent)} aria-label={showCurrent ? 'Hide current password' : 'Show current password'}
-              className="absolute end-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+              className="absolute end-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-600">
               {showCurrent ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </Button>
           </div>
@@ -63,11 +63,11 @@ export function SecurityTab() {
               onChange={e => setForm({ ...form, newPassword: e.target.value })}
               className="block w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 pe-10 text-sm focus:border-gold-500 focus:outline-hidden focus:ring-1 focus:ring-blue-500" />
             <Button type="button" variant="ghost" size="icon" onClick={() => setShowNew(!showNew)} aria-label={showNew ? 'Hide new password' : 'Show new password'}
-              className="absolute end-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+              className="absolute end-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-600">
               {showNew ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </Button>
           </div>
-          <p className="text-xs text-gray-400 mt-1">Minimum 8 characters</p>
+          <p className="text-xs text-gray-500 mt-1">Minimum 8 characters</p>
         </div>
         <FormField label="Confirm New Password" type="password" value={form.confirmPassword}
           onChange={e => setForm({ ...form, confirmPassword: e.target.value })} />

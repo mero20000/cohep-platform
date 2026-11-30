@@ -113,7 +113,7 @@ export function NotificationBell({
 
           <div className="max-h-80 overflow-y-auto">
             {isLoading ? (
-              <p className="px-4 py-6 text-center text-xs text-gray-400">{t('Loading…', 'جارٍ التحميل…')}</p>
+              <p className="px-4 py-6 text-center text-xs text-gray-500">{t('Loading…', 'جارٍ التحميل…')}</p>
             ) : !notifications || notifications.length === 0 ? (
               <p className="px-4 py-8 text-center text-sm text-gray-500">
                 {t('Nothing yet. This is where you will hear about reviews, marks and badges.',
@@ -132,11 +132,11 @@ export function NotificationBell({
                         onClick={() => handleClick(n)}
                         className={`flex w-full items-start gap-2.5 px-4 py-3 text-start transition-colors hover:bg-gray-50 ${n.read ? '' : 'bg-blue-50/60'}`}
                       >
-                        <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${n.read ? 'text-gray-400' : 'text-blue-600'}`} aria-hidden="true" />
+                        <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${n.read ? 'text-gray-500' : 'text-blue-600'}`} aria-hidden="true" />
                         <span className="min-w-0 flex-1">
                           <span className={`block text-sm ${n.read ? 'text-gray-700' : 'font-bold text-gray-900'}`}>{title}</span>
                           {body && <span className="mt-0.5 block text-xs text-gray-500">{body}</span>}
-                          <span className="mt-0.5 block text-[10px] text-gray-400">
+                          <span className="mt-0.5 block text-[10px] text-gray-500">
                             {new Date(n.createdAt).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB')}
                           </span>
                         </span>

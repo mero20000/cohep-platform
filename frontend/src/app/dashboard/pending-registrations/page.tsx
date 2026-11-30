@@ -183,7 +183,7 @@ function StudentsPanel() {
           <div className="rounded-2xl border border-dashed border-gray-200 bg-white p-12 text-center">
             <Baby className="mx-auto h-10 w-10 text-gray-300 mb-3" />
             <p className="text-sm text-gray-500">{t('No student applications', 'لا توجد طلبات طلاب')}</p>
-            <p className="text-xs text-gray-400 mt-1">{t('Share the registration link with parents — applications land here', 'شارك رابط التسجيل مع أولياء الأمور — ستظهر الطلبات هنا')}</p>
+            <p className="text-xs text-gray-500 mt-1">{t('Share the registration link with parents — applications land here', 'شارك رابط التسجيل مع أولياء الأمور — ستظهر الطلبات هنا')}</p>
           </div>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
@@ -193,7 +193,7 @@ function StudentsPanel() {
                 <div key={app.id} className={`rounded-2xl border bg-white p-5 hover:shadow-md transition-shadow ${app.status === 'approved' ? 'border-green-200' : app.status === 'rejected' ? 'border-red-200' : 'border-gray-200'}`}>
                   <div className="flex items-start gap-4">
                     <div className="relative h-14 w-14 rounded-full bg-gray-100 overflow-hidden shrink-0">
-                      <div className="absolute inset-0 flex items-center justify-center text-gray-400 font-bold">{(sd.name || '?')[0]}</div>
+                      <div className="absolute inset-0 flex items-center justify-center text-gray-500 font-bold">{(sd.name || '?')[0]}</div>
                       {sd.photoUrl ? <div role="button" tabIndex={0} onClick={() => setPreviewPhoto(assetUrl(sd.photoUrl))} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPreviewPhoto(assetUrl(sd.photoUrl)) } }} aria-label={t('View photo', 'عرض الصورة')} title={t('View larger', 'عرض بحجم أكبر')} className="absolute inset-0 cursor-zoom-in group/thumb touch-manipulation">{/* eslint-disable-line @next/next/no-img-element -- thumb uses raw img to avoid optimizer rejection of future storage hosts */}<img src={assetUrl(sd.photoUrl)} alt="" className="h-full w-full object-cover" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none' }} /><span className="absolute bottom-0 inset-e-0 rounded-ss-lg bg-black/50 p-0.5 opacity-0 group-hover/thumb:opacity-100 transition-opacity"><ZoomIn className="h-3 w-3 text-white" /></span></div> : null}
                     </div>
                     <div className="flex-1 min-w-0">
@@ -204,7 +204,7 @@ function StudentsPanel() {
                         <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${app.hymnChoice === 'amen_be_mawteka' ? 'bg-blue-50 text-blue-700' : app.hymnChoice === 'both' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-purple-50 text-purple-700'}`}>
                           <Music className="h-3 w-3" />{HYMN_LABEL[app.hymnChoice] || app.hymnChoice}
                         </span>
-                        <span className="text-xs text-gray-400 flex items-center gap-1"><Clock className="h-3 w-3" />{new Date(app.createdAt).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB')}</span>
+                        <span className="text-xs text-gray-500 flex items-center gap-1"><Clock className="h-3 w-3" />{new Date(app.createdAt).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB')}</span>
                       </div>
                     </div>
                   </div>
@@ -289,7 +289,7 @@ function StudentsPanel() {
               return (
                 <div className="flex items-center gap-3">
                   <div className="relative h-20 w-20 rounded-full bg-gray-100 overflow-hidden shrink-0">
-                    <div className="absolute inset-0 flex items-center justify-center text-xl font-bold text-gray-400">{initial}</div>
+                    <div className="absolute inset-0 flex items-center justify-center text-xl font-bold text-gray-500">{initial}</div>
                     {sd.photoUrl ? (
                       <button
                         type="button"
@@ -564,32 +564,32 @@ function ChurchesPanel() {
                   <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-4">
                     {reg.users[0] && (
                       <div className="flex items-center gap-2 text-sm text-gray-600">
-                        <User className="h-4 w-4 text-gray-400" />
+                        <User className="h-4 w-4 text-gray-500" />
                         <span>{reg.users[0].firstName} {reg.users[0].lastName}</span>
                       </div>
                     )}
                     {reg.users[0]?.email && (
                       <div className="flex items-center gap-2 text-sm text-gray-600">
-                        <Mail className="h-4 w-4 text-gray-400" />
+                        <Mail className="h-4 w-4 text-gray-500" />
                         <span className="truncate">{reg.users[0].email}</span>
                       </div>
                     )}
                     {reg.country && (
                       <div className="flex items-center gap-2 text-sm text-gray-600">
-                        <MapPin className="h-4 w-4 text-gray-400" />
+                        <MapPin className="h-4 w-4 text-gray-500" />
                         <span>{reg.city ? `${reg.city}, ` : ''}{reg.country}</span>
                       </div>
                     )}
                     {reg.users[0]?.phone && (
                       <div className="flex items-center gap-2 text-sm text-gray-600">
-                        <Phone className="h-4 w-4 shrink-0 text-gray-400" />
+                        <Phone className="h-4 w-4 shrink-0 text-gray-500" />
                         <PhoneLink phone={reg.users[0].phone} lang={lang} />
                       </div>
                     )}
                   </div>
 
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-gray-100">
-                    <p className="text-xs text-gray-400">
+                    <p className="text-xs text-gray-500">
                       {t('Submitted: ', 'تم التقديم: ')}
                       {new Date(reg.createdAt).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { year: 'numeric', month: 'long', day: 'numeric' })}
                     </p>

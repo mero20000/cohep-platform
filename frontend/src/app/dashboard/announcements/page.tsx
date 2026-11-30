@@ -138,7 +138,7 @@ export default function AnnouncementsPage() {
                         <span className={`h-2 w-2 rounded-full shrink-0 ${ps.dot}`} />
                         <div className="min-w-0">
                           <div className="text-sm font-medium text-gray-900 truncate">{lang === 'ar' ? (a.titleAr || a.title) : a.title}</div>
-                          <div className="text-xs text-gray-400 truncate max-w-[200px]">{lang === 'ar' ? (a.bodyAr || a.body) : a.body}</div>
+                          <div className="text-xs text-gray-500 truncate max-w-[200px]">{lang === 'ar' ? (a.bodyAr || a.body) : a.body}</div>
                         </div>
                       </div>
                     </td>
@@ -149,7 +149,7 @@ export default function AnnouncementsPage() {
                     </td>
                     <td className="hidden md:table-cell px-4 py-3 text-xs text-gray-600">
                       {a.targetRoles.length === 0 && !a.targetSubscribers ? (
-                        <span className="text-gray-400">{t('Everyone', 'الكل')}</span>
+                        <span className="text-gray-500">{t('Everyone', 'الكل')}</span>
                       ) : (
                         <div className="flex flex-wrap gap-1">
                           {a.targetSubscribers && (
@@ -173,17 +173,17 @@ export default function AnnouncementsPage() {
                     <td className="px-4 py-3 text-end">
                       <div className="flex items-center justify-end gap-1">
                         <Button variant="ghost" size="icon" onClick={() => { setEditing(a); setShowForm(true) }}
-                          className="text-gray-400 hover:bg-amber-50 hover:text-amber-600">
+                          className="text-gray-500 hover:bg-amber-50 hover:text-amber-600">
                           <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
                         </Button>
                         {!a.publishedAt && (
                           <Button variant="ghost" size="icon" onClick={() => handlePublish(a.id)}
-                            className="text-gray-400 hover:bg-green-50 hover:text-green-600">
+                            className="text-gray-500 hover:bg-green-50 hover:text-green-600">
                             <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19V5m0 0l-7 7m7-7l7 7" /></svg>
                           </Button>
                         )}
                         <Button variant="ghost" size="icon" onClick={() => setPendingDelete(a.id)}
-                          className="text-gray-400 hover:bg-red-50 hover:text-red-600">
+                          className="text-gray-500 hover:bg-red-50 hover:text-red-600">
                           <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
                         </Button>
                       </div>

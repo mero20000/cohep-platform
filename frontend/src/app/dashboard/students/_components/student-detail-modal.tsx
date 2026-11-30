@@ -154,7 +154,7 @@ export function StudentDetailModal({ student:s, onClose, onEdit, onPreviewPhoto,
         <div className="px-4 sm:px-6 py-5 overflow-y-auto overscroll-contain flex-1 space-y-2">
           {/* Header: Photo, Name, Code */}
           <div className="flex items-center gap-4 mb-6">
-            {s.photoUrl && !photoBroken?<Button type="button" variant="ghost" size="icon" onClick={()=>onPreviewPhoto(photoSrc(s.photoUrl))} className="shrink-0 relative"><div className={`absolute inset-0 rounded-full bg-gray-200 animate-pulse flex items-center justify-center ${photoLoading?'':'hidden'}`}><Loader2 className="h-4 w-4 text-gray-400 animate-spin" /></div><Image src={photoSrc(s.photoUrl)} alt={`${s.firstName} ${s.lastName} profile photo`} width={64} height={64} onLoadingComplete={()=>setPhotoLoading(false)} onError={()=>{setPhotoBroken(true);setPhotoLoading(false)}} className="h-16 w-16 rounded-full object-cover border border-gray-200 cursor-pointer hover:ring-2 hover:ring-gold-400" priority /></Button>
+            {s.photoUrl && !photoBroken?<Button type="button" variant="ghost" size="icon" onClick={()=>onPreviewPhoto(photoSrc(s.photoUrl))} className="shrink-0 relative"><div className={`absolute inset-0 rounded-full bg-gray-200 animate-pulse flex items-center justify-center ${photoLoading?'':'hidden'}`}><Loader2 className="h-4 w-4 text-gray-500 animate-spin" /></div><Image src={photoSrc(s.photoUrl)} alt={`${s.firstName} ${s.lastName} profile photo`} width={64} height={64} onLoadingComplete={()=>setPhotoLoading(false)} onError={()=>{setPhotoBroken(true);setPhotoLoading(false)}} className="h-16 w-16 rounded-full object-cover border border-gray-200 cursor-pointer hover:ring-2 hover:ring-gold-400" priority /></Button>
             :<div className={`flex h-16 w-16 items-center justify-center rounded-full text-xl font-bold shrink-0 ${s.gender==='female'?'bg-semantic-gender-female-bg text-semantic-gender-female':'bg-semantic-gender-male-bg text-semantic-gender-male'}`}>{s.firstName[0]}{s.lastName[0]}</div>}
             <div className="flex-1">
               <h3 className="text-xl font-bold text-gray-900 wrap-break-word">{s.firstName} {s.lastName}</h3>
@@ -174,18 +174,18 @@ export function StudentDetailModal({ student:s, onClose, onEdit, onPreviewPhoto,
               {/* Basic Info Grid (2 columns) */}
               <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
                 <div className="flex items-start gap-3 rounded-lg border border-gray-100 p-3">
-                  <Phone className="h-4 w-4 text-gray-400 mt-0.5 shrink-0" />
+                  <Phone className="h-4 w-4 text-gray-500 mt-0.5 shrink-0" />
                   <div className="min-w-0"><div className="text-xs text-gray-500">{t('Parent Phone','هاتف ولي الأمر')}</div><div className="text-sm font-medium text-gray-900 wrap-break-word"><PhoneLink phone={s.metadata?.phone||''} lang={lang} share={{firstName:s.firstName,portalKey:s.portalAccessKey}} /></div></div>
                 </div>
                 {s.metadata?.studentPhone && (
                   <div className="flex items-start gap-3 rounded-lg border border-gray-100 p-3">
-                    <Phone className="h-4 w-4 text-gray-400 mt-0.5 shrink-0" />
+                    <Phone className="h-4 w-4 text-gray-500 mt-0.5 shrink-0" />
                     <div className="min-w-0"><div className="text-xs text-gray-500">{t('Student Phone','هاتف الطالب')}</div><div className="text-sm font-medium text-gray-900 wrap-break-word"><PhoneLink phone={s.metadata.studentPhone} lang={lang} /></div></div>
                   </div>
                 )}
                 {details.slice(0, 6).map(item=>(
                   <div key={item.label} className="flex items-start gap-3 rounded-lg border border-gray-100 p-3">
-                    <item.icon className="h-4 w-4 text-gray-400 mt-0.5 shrink-0" />
+                    <item.icon className="h-4 w-4 text-gray-500 mt-0.5 shrink-0" />
                     <div className="min-w-0"><div className="text-xs text-gray-500">{item.label}</div><div className="text-sm font-medium text-gray-900 wrap-break-word">{item.value}</div></div>
                   </div>
                 ))}
@@ -269,11 +269,11 @@ export function StudentDetailModal({ student:s, onClose, onEdit, onPreviewPhoto,
                   <div className="flex items-center gap-2">
                     <code className="flex-1 text-xs font-mono text-gray-700 bg-gray-50 rounded px-2 py-1.5 truncate">{s.portalAccessKey}</code>
                     <button onClick={() => { navigator.clipboard.writeText(s.portalAccessKey!); setCopied(true); setTimeout(() => setCopied(false), 2000) }}
-                      className="shrink-0 p-1.5 rounded hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition-colors" title={t('Copy','نسخ')}>
+                      className="shrink-0 p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-gray-600 transition-colors" title={t('Copy','نسخ')}>
                       {copied ? <Check className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
                     </button>
                     <button onClick={() => setShowQr(true)}
-                      className="shrink-0 p-1.5 rounded hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition-colors" title={t('Show QR Code','عرض رمز QR')}>
+                      className="shrink-0 p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-gray-600 transition-colors" title={t('Show QR Code','عرض رمز QR')}>
                       <QrCode className="h-4 w-4" />
                     </button>
                   </div>
@@ -300,25 +300,25 @@ export function StudentDetailModal({ student:s, onClose, onEdit, onPreviewPhoto,
                 {(['all','CREATE','UPDATE','DELETE'] as const).map(f=>{
                   const flabel=f==='all'?t('All','الكل'):f==='CREATE'?t('Created','إنشاء'):f==='UPDATE'?t('Updated','تحديث'):t('Deleted','حذف')
                   return <button key={f} onClick={()=>setActivityFilter(f)}
-                    className={`px-2 py-0.5 rounded-full text-[11px] font-medium transition-colors ${activityFilter===f?'bg-blue-100 text-blue-700':'text-gray-400 hover:bg-gray-100'}`}>
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-medium transition-colors ${activityFilter===f?'bg-blue-100 text-blue-700':'text-gray-500 hover:bg-gray-100'}`}>
                     {flabel}
                   </button>
                 })}
               </div>
 
               {/* Activity Log */}
-              {logLoading?<div className="flex items-center justify-center py-4"><Loader2 className="h-4 w-4 animate-spin text-gray-400" /></div>
+              {logLoading?<div className="flex items-center justify-center py-4"><Loader2 className="h-4 w-4 animate-spin text-gray-500" /></div>
               :(()=>{
                 const filtered = activityFilter==='all' ? log : log.filter(e=>e.action===activityFilter)
                 const displayed = filtered.slice(0, activityDisplayCount)
                 const hasMore = filtered.length > activityDisplayCount
-                return filtered.length===0?<p className="text-xs text-gray-400 py-2">{t('No activity recorded','لا يوجد نشاط مسجل')}</p>
+                return filtered.length===0?<p className="text-xs text-gray-500 py-2">{t('No activity recorded','لا يوجد نشاط مسجل')}</p>
                 :<div className="space-y-2">
                   <div className="max-h-48 overflow-y-auto space-y-2">
                     {displayed.map(entry=>{
                       const label=entry.action==='CREATE'?t('create','إنشاء'):entry.action==='UPDATE'?t('update','تحديث'):entry.action==='DELETE'?t('delete','حذف'):entry.action.toLowerCase()
                       const dotColor=entry.action==='CREATE'?'hsl(var(--semantic-activity-create))':entry.action==='UPDATE'?'hsl(var(--semantic-activity-update))':entry.action==='DELETE'?'hsl(var(--semantic-activity-delete))':'hsl(var(--muted-foreground))'
-                      return <div key={entry.id} className="flex items-start gap-2 text-xs"><div className="mt-1 h-2 w-2 rounded-full shrink-0" style={{backgroundColor: dotColor}}/><div className="flex-1 min-w-0"><span className="font-medium text-gray-700">{label}</span>{entry.user&&<span className="text-gray-500"> {t('by','بواسطة')} {entry.user.firstName} {entry.user.lastName}</span>}<span className="text-gray-400 ms-1" title={entry.createdAt?new Date(entry.createdAt).toLocaleString(lang==='ar'?'ar-EG':'en-GB'):''}>{entry.createdAt?formatRelativeTime(entry.createdAt,lang):''}</span></div></div>
+                      return <div key={entry.id} className="flex items-start gap-2 text-xs"><div className="mt-1 h-2 w-2 rounded-full shrink-0" style={{backgroundColor: dotColor}}/><div className="flex-1 min-w-0"><span className="font-medium text-gray-700">{label}</span>{entry.user&&<span className="text-gray-500"> {t('by','بواسطة')} {entry.user.firstName} {entry.user.lastName}</span>}<span className="text-gray-500 ms-1" title={entry.createdAt?new Date(entry.createdAt).toLocaleString(lang==='ar'?'ar-EG':'en-GB'):''}>{entry.createdAt?formatRelativeTime(entry.createdAt,lang):''}</span></div></div>
                     })}
                   </div>
                   {hasMore && (
@@ -381,7 +381,7 @@ export function StudentDetailModal({ student:s, onClose, onEdit, onPreviewPhoto,
                             <MessageCircle className="h-4 w-4" />
                           </a>
                         ) : (
-                          <span aria-label="WhatsApp unavailable" title={t('Add a country code (e.g. +20) to enable WhatsApp', 'أضف رمز الدولة (مثل ٢٠+) لتفعيل واتساب')} className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-lg bg-gray-100 text-gray-400 cursor-not-allowed">
+                          <span aria-label="WhatsApp unavailable" title={t('Add a country code (e.g. +20) to enable WhatsApp', 'أضف رمز الدولة (مثل ٢٠+) لتفعيل واتساب')} className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-lg bg-gray-100 text-gray-500 cursor-not-allowed">
                             <MessageCircle className="h-4 w-4" />
                           </span>
                         )

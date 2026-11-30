@@ -223,7 +223,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
         <div className="flex h-[80px] items-center gap-3 border-b border-gray-200 px-5">
           <Image src="/cohep-logo.png" alt="COHEP" width={64} height={64} className="h-16 w-16 rounded-lg object-contain" />
           <span className="text-lg font-bold tracking-tight text-gray-900">{t('Parent Portal', 'بوابة أولياء الأمور')}</span>
-          <Button onClick={() => setSidebarOpen(false)} variant="ghost" size="icon" aria-label={t('Close menu', 'إغلاق القائمة')} className="lg:hidden ms-auto text-gray-400 hover:text-gray-600">
+          <Button onClick={() => setSidebarOpen(false)} variant="ghost" size="icon" aria-label={t('Close menu', 'إغلاق القائمة')} className="lg:hidden ms-auto text-gray-500 hover:text-gray-600">
             <X className="h-5 w-5" />
           </Button>
         </div>
@@ -236,7 +236,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
             return (
               <Link key={item.label} href={item.href} onClick={() => setSidebarOpen(false)}
                 className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all ${isActive ? 'bg-blue-50 text-blue-700 border-e-2 border-gold-500' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 border-e-2 border-transparent'}`}>
-                <item.icon className={`h-5 w-5 ${isActive ? 'text-blue-700' : 'text-gray-400'}`} />
+                <item.icon className={`h-5 w-5 ${isActive ? 'text-blue-700' : 'text-gray-500'}`} />
                 {t(item.label, item.labelAr)}
               </Link>
             )
@@ -286,7 +286,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                 {notiLoading ? (
                   <div className="flex items-center justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-gold-700" /></div>
                 ) : notifications.length === 0 ? (
-                  <div className="px-4 py-8 text-center text-xs text-gray-400">{t('No new notifications', 'لا توجد إشعارات جديدة')}</div>
+                  <div className="px-4 py-8 text-center text-xs text-gray-500">{t('No new notifications', 'لا توجد إشعارات جديدة')}</div>
                 ) : (
                   <div className="max-h-80 overflow-y-auto divide-y divide-gray-50">
                     {notifications.map(n => {
@@ -311,7 +311,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                                   <AudioPlayer src={`${API_ORIGIN}${n.data.audioUrl}`} compact />
                                 </div>
                               )}
-                              <time className="text-[10px] text-gray-400 mt-1 block">{relativeTime(n.createdAt)}</time>
+                              <time className="text-[10px] text-gray-500 mt-1 block">{relativeTime(n.createdAt)}</time>
                             </div>
                             {!n.isRead && <span className="h-2 w-2 rounded-full bg-blue-500 shrink-0 mt-2" />}
                           </div>
@@ -342,7 +342,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                 {initials}
               </div>
               <span className="text-sm font-medium text-gray-900 hidden sm:block">{displayName}</span>
-              <ChevronDown className="h-4 w-4 text-gray-400" />
+              <ChevronDown className="h-4 w-4 text-gray-500" />
             </Button>
 
             {showMenu && (

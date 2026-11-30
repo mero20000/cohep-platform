@@ -68,7 +68,7 @@ export function DetailDrawer({ open, onClose, title, subtitle, children, footer 
                 {subtitle && <p className="mt-0.5 text-sm text-gray-500 truncate">{subtitle}</p>}
               </div>
               <button onClick={onClose} aria-label={lang === 'ar' ? 'إغلاق' : 'Close'}
-                className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors shrink-0">
+                className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-600 transition-colors shrink-0">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -94,7 +94,7 @@ export function DetailDrawer({ open, onClose, title, subtitle, children, footer 
 export function DetailSection({ label, children }: { label?: string; children: React.ReactNode }) {
   return (
     <div>
-      {label && <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">{label}</h3>}
+      {label && <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">{label}</h3>}
       {children}
     </div>
   )

@@ -309,11 +309,11 @@ export function GradesTab() {
                       <td className="px-6 py-3.5 text-end" data-label={t('Actions', 'الإجراءات')}>
                         <div className="flex items-center justify-end gap-1">
                           <Button variant="ghost" size="icon" onClick={() => openEdit(grade)} aria-label={`${t('Edit', 'تعديل')} ${grade.name}`} title={t('Edit', 'تعديل')}
-                            className="rounded-lg p-1.5 text-gray-400 hover:bg-amber-50 hover:text-amber-600">
+                            className="rounded-lg p-1.5 text-gray-500 hover:bg-amber-50 hover:text-amber-600">
                             <Pencil className="h-4 w-4" />
                           </Button>
                           <Button variant="ghost" size="icon" onClick={() => setPendingDelete(grade)} aria-label={`${t('Delete', 'حذف')} ${grade.name}`} title={t('Delete', 'حذف')}
-                            className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600">
+                            className="rounded-lg p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600">
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         </div>

@@ -186,7 +186,7 @@ export function InsightsClient() {
           <ChevronLeft className="h-4 w-4 rtl-flip" />
         </Button>
         <div className="flex items-center gap-2 text-sm font-medium text-gray-900">
-          <Calendar className="h-4 w-4 text-gray-400" />
+          <Calendar className="h-4 w-4 text-gray-500" />
           {weekLabel}
           {weekOffset !== 0 && (
             <button type="button" onClick={() => setWeekOffset(0)} className="rounded text-xs text-blue-700 underline hover:text-blue-900">
@@ -230,7 +230,7 @@ export function InsightsClient() {
           <h3 className="font-semibold text-gray-900 mb-1">{lang === 'ar' ? 'الغائبون هذا الأسبوع' : 'Absent this week'}</h3>
           <p className="text-xs text-gray-500 mb-4">{lang === 'ar' ? 'مرتبون حسب عدد مرات الغياب خلال الفترة المحددة' : 'Sorted by number of absences in the selected range'}</p>
           {absentees.length === 0 ? (
-            <p className="text-sm text-gray-400">{lang === 'ar' ? 'لا يوجد غياب مسجل في هذا الأسبوع' : 'No absences recorded this week'}</p>
+            <p className="text-sm text-gray-500">{lang === 'ar' ? 'لا يوجد غياب مسجل في هذا الأسبوع' : 'No absences recorded this week'}</p>
           ) : (
             <div className="divide-y divide-gray-100">
               {absentees.map(a => (

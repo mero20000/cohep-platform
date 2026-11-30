@@ -21,7 +21,7 @@ const WHEN_COLORS: Record<string, { bg: string; text: string }> = {
 }
 
 const STATUS_META: Record<ItemStatus, { icon: typeof Circle; label: string; labelAr: string; color: string; bg: string; border: string }> = {
-  pending: { icon: Circle, label: 'Pending', labelAr: 'معلق', color: 'text-gray-400', bg: 'bg-gray-50', border: 'border-gray-200' },
+  pending: { icon: Circle, label: 'Pending', labelAr: 'معلق', color: 'text-gray-500', bg: 'bg-gray-50', border: 'border-gray-200' },
   allocated: { icon: CalendarCheck, label: 'Allocated', labelAr: 'مخصص', color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-300' },
   in_progress: { icon: Clock, label: 'In Progress', labelAr: 'قيد التنفيذ', color: 'text-amber-600', bg: 'bg-amber-50', border: 'border-amber-300' },
   completed: { icon: CheckCircle2, label: 'Completed', labelAr: 'مكتمل', color: 'text-emerald-600', bg: 'bg-emerald-50', border: 'border-emerald-300' },
@@ -276,7 +276,7 @@ export function TeachingView({ items, subjects, levels, lessons = [], allocation
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
                   <h3 className="text-sm font-bold text-gray-900">{lang === 'ar' ? (meta?.nameAr || meta?.name || 'Subject') : (meta?.name || 'Subject')}</h3>
-                  <span className="text-[11px] text-gray-400">{subjectItems.length} {lang === 'ar' ? 'عناصر' : 'items'}</span>
+                  <span className="text-[11px] text-gray-500">{subjectItems.length} {lang === 'ar' ? 'عناصر' : 'items'}</span>
                 </div>
                 {/* Mini progress bar */}
                 <div className="flex items-center gap-2 mt-1.5">
@@ -286,7 +286,7 @@ export function TeachingView({ items, subjects, levels, lessons = [], allocation
                   <span className="text-[10px] font-medium text-gray-500 tabular-nums">{completedCount}/{subjectItems.length}</span>
                 </div>
               </div>
-              <div className="shrink-0 text-gray-400">
+              <div className="shrink-0 text-gray-500">
                 {isCollapsed ? <ChevronRight className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
               </div>
             </button>
@@ -317,7 +317,7 @@ export function TeachingView({ items, subjects, levels, lessons = [], allocation
                                 return <option key={st} value={st}>{lang === 'ar' ? m.labelAr : m.label}</option>
                               })}
                             </select>
-                            <p className={`font-medium truncate coptic-text ${isCompleted ? 'line-through text-gray-400' : 'text-gray-900'}`}>{item.name}</p>
+                            <p className={`font-medium truncate coptic-text ${isCompleted ? 'line-through text-gray-500' : 'text-gray-900'}`}>{item.name}</p>
                             <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded-md border border-blue-200">{lang === 'ar' ? 'مخصص' : 'Alloc'} G{selectedGroup} ✓</span>
                           </div>
                           {item.whenLabel && (
@@ -349,7 +349,7 @@ export function TeachingView({ items, subjects, levels, lessons = [], allocation
           <p className="text-sm font-medium text-gray-700">
             {lang === 'ar' ? 'لا توجد عناصر مخصصة لهذه المجموعة' : 'No allocated items for this group'}
           </p>
-          <p className="text-xs text-gray-400 mt-1">
+          <p className="text-xs text-gray-500 mt-1">
             {lang === 'ar' ? 'قم بتخصيص دروس في تبويب "توزيع السنة والفصل" أولاً' : 'Allocate lessons in the "Year & Term Allocation" tab first'}
           </p>
         </div>

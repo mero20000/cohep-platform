@@ -53,7 +53,7 @@ export function RequirePermission({ roles, permission, children }: RequirePermis
   return (
     <div className="flex flex-col items-center justify-center py-20 text-center" dir={ar ? 'rtl' : 'ltr'}>
       <div role="alert" className="max-w-sm rounded-xl border border-gray-200 bg-white p-8 shadow-xs">
-        <ShieldAlert className="mx-auto h-10 w-10 text-gray-400" aria-hidden="true" />
+        <ShieldAlert className="mx-auto h-10 w-10 text-gray-500" aria-hidden="true" />
         <h2 className="mt-4 text-lg font-semibold text-gray-900">
           {ar ? 'ليس لديك صلاحية الوصول إلى هذه الصفحة' : "You don't have access to this page"}
         </h2>

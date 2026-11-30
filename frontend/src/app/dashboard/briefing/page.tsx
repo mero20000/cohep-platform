@@ -192,7 +192,7 @@ export default function BriefingPage() {
       {data?.nextSession && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-5">
           <div>
-            <div className="text-xs font-semibold uppercase tracking-wider text-gray-400">{t('Next session', 'الجلسة القادمة')}</div>
+            <div className="text-xs font-semibold uppercase tracking-wider text-gray-500">{t('Next session', 'الجلسة القادمة')}</div>
             <div className="mt-1 text-sm text-gray-900">
               {data.nextSession.groupName} · {data.nextSession.levelName} ·{' '}
               {new Date(data.nextSession.scheduledDate).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', {
@@ -216,7 +216,7 @@ export default function BriefingPage() {
       )}
 
       <div className="mt-4 rounded-xl border border-gray-200 bg-white p-5">
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gray-400">
+        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gray-500">
           <BookOpen className="h-4 w-4" />
           {t('Prepare this lesson', 'حضّر هذا الدرس')}
         </div>
@@ -357,7 +357,7 @@ export default function BriefingPage() {
                       {s.followUp?.done && <FollowUpDoneBadge lang={lang} />}
                     </div>
                   </div>
-                  <ChevronDown className={`h-4 w-4 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+                  <ChevronDown className={`h-4 w-4 text-gray-500 transition-transform ${open ? 'rotate-180' : ''}`} />
                 </button>
                 {open && (
                   <div className="border-t border-gray-100 px-3 py-3">
@@ -370,7 +370,7 @@ export default function BriefingPage() {
                         ))}
                       </ul>
                     ) : (
-                      <p className="text-xs text-gray-400">{t('No notes.', 'لا توجد ملاحظات.')}</p>
+                      <p className="text-xs text-gray-500">{t('No notes.', 'لا توجد ملاحظات.')}</p>
                     )}
                     <FollowUpControl
                       studentId={s.studentId}

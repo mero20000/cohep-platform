@@ -162,7 +162,7 @@ export default function HymnReviewPage() {
         </div>
 
         <div className="relative flex-1">
-          <Search className="absolute inset-s-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+          <Search className="absolute inset-s-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
           <input
             type="text"
             placeholder={t('Search by student or hymn...', 'البحث بالطالب أو الترنيمة...')}
@@ -211,9 +211,9 @@ export default function HymnReviewPage() {
                   </div>
                   <div className="mt-0.5 truncate text-sm text-gray-600">
                     {item.lesson.title}
-                    {item.lesson.titleCoptic ? <span className="text-gray-400 coptic"> · {item.lesson.titleCoptic}</span> : null}
+                    {item.lesson.titleCoptic ? <span className="text-gray-500 coptic"> · {item.lesson.titleCoptic}</span> : null}
                   </div>
-                  <div className="mt-0.5 text-xs text-gray-400">
+                  <div className="mt-0.5 text-xs text-gray-500">
                     {t('Submitted', 'أُرسل')} {new Date(item.submittedAt).toLocaleString('en-GB')}
                     {item.durationSec ? ` · ${Math.round(item.durationSec)}s` : ''}
                   </div>
@@ -276,9 +276,9 @@ export default function HymnReviewPage() {
                     </div>
                     <div className="mt-0.5 truncate text-sm text-gray-600">
                       {item.lesson.title}
-                      {item.lesson.titleCoptic ? <span className="text-gray-400 coptic"> · {item.lesson.titleCoptic}</span> : null}
+                      {item.lesson.titleCoptic ? <span className="text-gray-500 coptic"> · {item.lesson.titleCoptic}</span> : null}
                     </div>
-                    <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-gray-400">
+                    <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-gray-500">
                       <span>{t('Self', 'ذاتي')}: {item.selfRating}/5</span>
                       <span>{t('Reviewed', 'مُراجع')}: {new Date(item.servantReviewedAt).toLocaleString('en-GB')}</span>
                       {item.reviewer && <span>{t('By', 'بواسطة')}: {item.reviewer.firstName} {item.reviewer.lastName}</span>}

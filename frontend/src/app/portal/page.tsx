@@ -212,7 +212,7 @@ export default function PortalPage() {
         <p className="text-xs text-blue-700/80 mb-3">{t("Enter the student code from your child's enrollment card and their date of birth to connect their account.", 'أدخل كود الطالب الموجود ببطاقة التسجيل مع تاريخ ميلاده لربط حسابه.')}</p>
         <div className="flex flex-col gap-3 sm:flex-row">
           <div className="relative flex-1">
-            <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
             <input
               value={studentCode}
               onChange={e => setStudentCode(e.target.value)}
@@ -253,7 +253,7 @@ export default function PortalPage() {
       {children.length === 0 ? (
         <div className="rounded-xl border border-gray-200 bg-white p-12 text-center">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-gray-100">
-            <Users className="h-7 w-7 text-gray-400" />
+            <Users className="h-7 w-7 text-gray-500" />
           </div>
           <h3 className="text-lg font-semibold text-gray-900 mb-1">{t('No children linked', 'لا يوجد أبناء مرتبطون')}</h3>
           <p className="text-sm text-gray-500">{t('Your account is not linked to any students. Contact the school administrator.', 'حسابك غير مرتبط بأي طلاب. تواصل مع إدارة المدرسة.')}</p>
@@ -285,7 +285,7 @@ export default function PortalPage() {
                     <div className="flex items-center gap-2">
                       <h3 className="text-lg font-bold text-gray-900 truncate">{primaryName}</h3>
                       {secondaryName && (
-                        <span className="text-sm text-gray-400 font-medium truncate">{secondaryName}</span>
+                        <span className="text-sm text-gray-500 font-medium truncate">{secondaryName}</span>
                       )}
                       <ChevronRight className="h-4 w-4 text-gray-300 group-hover:text-gold-700 transition-colors ms-auto shrink-0 rtl:rotate-180" />
                     </div>
@@ -374,7 +374,7 @@ export default function PortalPage() {
                   variant="ghost"
                   size="sm"
                   onClick={(e) => { e.preventDefault(); setUnlinkConfirm({ id: s.id, name: primaryName }) }}
-                  className="text-xs text-gray-400 hover:text-red-600 shrink-0"
+                  className="text-xs text-gray-500 hover:text-red-600 shrink-0"
                 >
                   <Trash2 className="h-3 w-3" />
                 </Button>

@@ -110,13 +110,13 @@ export function StudentTable({ students, loading, fetchError, selectedIds, allSe
       {hasActiveFilters ? (
         <>
           <p className="mt-3 text-sm font-medium text-gray-700">{t('No students match your filters','لا يوجد طلاب يطابقون الفلتر')}</p>
-          <p className="mt-1 text-xs text-gray-400">{t('Try adjusting your search or filter criteria','حاول تعديل معايير البحث أو الفلتر')}</p>
+          <p className="mt-1 text-xs text-gray-500">{t('Try adjusting your search or filter criteria','حاول تعديل معايير البحث أو الفلتر')}</p>
           <Button onClick={onClearFilters} className="mt-4 inline-flex items-center gap-1.5">{t('Clear filters','مسح الفلتر')}</Button>
         </>
       ) : (
         <>
           <p className="mt-3 text-sm font-medium text-gray-700">{t('No students enrolled yet','لا يوجد طلاب مسجلين بعد')}</p>
-          <p className="mt-1 text-xs text-gray-400">{t('Start by adding your first student to get going','ابدأ بإضافة أول طالب للمتابعة')}</p>
+          <p className="mt-1 text-xs text-gray-500">{t('Start by adding your first student to get going','ابدأ بإضافة أول طالب للمتابعة')}</p>
           <Button onClick={onOpenCreate} className="mt-4 inline-flex items-center gap-1.5">{t('Add first student','إضافة أول طالب')}</Button>
         </>
       )}
@@ -201,7 +201,7 @@ export function StudentTable({ students, loading, fetchError, selectedIds, allSe
                 {(s.metadata?.tags?.length ?? 0) > 0 && (
                   <div className="mt-1 flex flex-wrap items-center gap-1">
                     {s.metadata!.tags!.slice(0,3).map(tag => <TagBadge key={tag} tag={tag} size="xs" />)}
-                    {s.metadata!.tags!.length > 3 && <span className="text-[11px] text-gray-400">+{s.metadata!.tags!.length - 3}</span>}
+                    {s.metadata!.tags!.length > 3 && <span className="text-[11px] text-gray-500">+{s.metadata!.tags!.length - 3}</span>}
                   </div>
                 )}
               </div>
@@ -257,11 +257,11 @@ export function StudentTable({ students, loading, fetchError, selectedIds, allSe
                         <span className="text-sm font-medium text-gray-900 truncate">{s.firstName} {s.lastName}</span>
                         <CompletenessIndicator student={s} lang={lang} />
                       </div>
-                      {s.firstNameAr && <div className="text-xs text-gray-400 truncate">{s.firstNameAr} {s.lastNameAr}</div>}
+                      {s.firstNameAr && <div className="text-xs text-gray-500 truncate">{s.firstNameAr} {s.lastNameAr}</div>}
                       {(s.metadata?.tags?.length ?? 0) > 0 && (
                         <div className="flex items-center gap-1 mt-1 flex-wrap">
                           {s.metadata!.tags!.slice(0,3).map(tag => <TagBadge key={tag} tag={tag} size="xs" />)}
-                          {s.metadata!.tags!.length > 3 && <span className="text-[10px] text-gray-400">+{s.metadata!.tags!.length - 3}</span>}
+                          {s.metadata!.tags!.length > 3 && <span className="text-[10px] text-gray-500">+{s.metadata!.tags!.length - 3}</span>}
                         </div>
                       )}
                     </div>
@@ -280,7 +280,7 @@ export function StudentTable({ students, loading, fetchError, selectedIds, allSe
                   <div className="flex items-center justify-end gap-1">
                     {onToggleFavorite && (
                       <button onClick={() => onToggleFavorite(s.id)} aria-label={favorites.includes(s.id) ? (lang === 'ar' ? 'إزالة من المفضلة' : 'Remove from favorites') : (lang === 'ar' ? 'إضافة للمفضلة' : 'Add to favorites')} className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
-                        <Star className={`h-4 w-4 ${favorites.includes(s.id) ? 'fill-amber-500 text-amber-500' : 'text-gray-400'}`} />
+                        <Star className={`h-4 w-4 ${favorites.includes(s.id) ? 'fill-amber-500 text-amber-500' : 'text-gray-500'}`} />
                       </button>
                     )}
                     <Actions s={s} onView={onView} onEdit={onEdit} onDelete={onDelete} lang={lang} />
@@ -300,7 +300,7 @@ export function StudentTable({ students, loading, fetchError, selectedIds, allSe
 function AvatarCell({ s, size, onPreview, lang }: { s: Student; size: number; onPreview: (u: string) => void; lang: 'en'|'ar' }) {
   const [photoLoading, setPhotoLoading] = useState(true)
   const [photoBroken, setPhotoBroken] = useState(false)
-  if (s.photoUrl && !photoBroken) return <Button type="button" variant="ghost" size="icon" onClick={() => onPreview(photoSrc(s.photoUrl))} aria-label={`${lang==='ar'?'عرض صورة':'View photo'} ${s.firstName} ${s.lastName}`} className="shrink-0 relative" style={{width:size+8,height:size+8}}><div className={`absolute inset-0 rounded-full bg-gray-200 animate-pulse flex items-center justify-center ${photoLoading?'':'hidden'}`}><Loader2 className="h-3 w-3 text-gray-400 animate-spin" /></div><Image src={photoSrc(s.photoUrl)} alt={`${s.firstName} ${s.lastName} profile photo`} width={size} height={size} onLoadingComplete={()=>setPhotoLoading(false)} onError={()=>{setPhotoBroken(true);setPhotoLoading(false)}} className="rounded-full object-cover border border-gray-200 cursor-pointer hover:ring-2 hover:ring-gold-400" style={{width:size,height:size}} /></Button>
+  if (s.photoUrl && !photoBroken) return <Button type="button" variant="ghost" size="icon" onClick={() => onPreview(photoSrc(s.photoUrl))} aria-label={`${lang==='ar'?'عرض صورة':'View photo'} ${s.firstName} ${s.lastName}`} className="shrink-0 relative" style={{width:size+8,height:size+8}}><div className={`absolute inset-0 rounded-full bg-gray-200 animate-pulse flex items-center justify-center ${photoLoading?'':'hidden'}`}><Loader2 className="h-3 w-3 text-gray-500 animate-spin" /></div><Image src={photoSrc(s.photoUrl)} alt={`${s.firstName} ${s.lastName} profile photo`} width={size} height={size} onLoadingComplete={()=>setPhotoLoading(false)} onError={()=>{setPhotoBroken(true);setPhotoLoading(false)}} className="rounded-full object-cover border border-gray-200 cursor-pointer hover:ring-2 hover:ring-gold-400" style={{width:size,height:size}} /></Button>
   return <div className={`flex items-center justify-center rounded-full text-sm font-bold shrink-0 ${s.gender==='female'?'bg-semantic-gender-female-bg text-semantic-gender-female':'bg-semantic-gender-male-bg text-semantic-gender-male'}`} style={{width:size,height:size}}>{s.firstName[0]}{s.lastName?.[0]??''}</div>
 }
 function RowCheckbox({ checked, onChange, ariaLabel }: { checked: boolean; onChange: (e: React.ChangeEvent<HTMLInputElement>) => void; ariaLabel: string }) {

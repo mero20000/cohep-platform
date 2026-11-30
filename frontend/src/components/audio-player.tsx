@@ -165,7 +165,7 @@ export function AudioPlayer({ src, duration, compact, className = '', autoPlay }
             style={{ width: `${pct}%` }}
           />
         </div>
-        <div className="flex items-center justify-between text-[10px] text-gray-400">
+        <div className="flex items-center justify-between text-[10px] text-gray-500">
           <span>{fmt(currentTime)}</span>
           <span>{dur > 0 ? fmt(dur) : '--:--'}</span>
         </div>

@@ -404,7 +404,7 @@ export default function PendingReviewPage() {
                           <div key={a.questionId} className="text-sm">
                             <div className="font-medium text-gray-900">{n + 1}. {a.questionText}</div>
                             <div className="mt-0.5 whitespace-pre-wrap text-gray-700">
-                              {a.answer ?? <span className="text-gray-400">{t('No answer', 'لا توجد إجابة')}</span>}
+                              {a.answer ?? <span className="text-gray-500">{t('No answer', 'لا توجد إجابة')}</span>}
                             </div>
                             <div className="mt-0.5 text-xs text-gray-500">
                               {a.correctAnswer ? `${t('Expected', 'المتوقع')}: ${a.correctAnswer} · ` : ''}

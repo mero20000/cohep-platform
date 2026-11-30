@@ -12,7 +12,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
  * to the learner. Backend: GET /student-portal/:code/history/:lessonId.
  */
 function Stars({ value, max = 5, tone }: { value: number | null; max?: number; tone: 'self' | 'servant' }) {
-  if (!value) return <span className="text-xs text-gray-400">—</span>
+  if (!value) return <span className="text-xs text-gray-500">—</span>
   const color = tone === 'servant' ? 'text-gold-600 fill-gold-500' : 'text-blue-500 fill-blue-400'
   return (
     <span className="inline-flex" aria-label={`${value} of ${max} stars`}>
@@ -48,7 +48,7 @@ export function PracticeHistory({ code, lessonId, lang = 'en', onResubmit }: { c
 
   if (isLoading) {
     return (
-      <div className="flex items-center gap-2 py-4 text-sm text-gray-400" role="status">
+      <div className="flex items-center gap-2 py-4 text-sm text-gray-500" role="status">
         <Loader2 className="h-4 w-4 animate-spin" /> {t('Loading your practice story…', 'جارٍ تحميل رحلة تدريبك…')}
       </div>
     )

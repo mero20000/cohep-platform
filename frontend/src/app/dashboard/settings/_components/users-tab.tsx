@@ -158,7 +158,7 @@ export function UsersTab() {
         </div>
         <div className="px-6 py-3 border-b border-gray-100 flex items-center gap-3">
           <div className="relative flex-1 max-w-xs">
-            <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
             <input type="text" placeholder={lang === 'ar' ? 'البحث عن المستخدمين...' : 'Search users...'} value={search} onChange={e => setSearch(e.target.value)}
               className="w-full rounded-lg border border-gray-300 ps-9 pe-3 py-2 text-sm focus:border-gold-500 focus:outline-hidden focus:ring-1 focus:ring-blue-500" />
           </div>
@@ -171,7 +171,7 @@ export function UsersTab() {
         {loading ? (
           <div className="px-6 py-12"><TableSkeleton rows={5} cols={4} /></div>
         ) : users.length === 0 ? (
-          <div className="px-6 py-8 text-center text-sm text-gray-400">{lang === 'ar' ? 'لم يتم العثور على مستخدمين.' : 'No users found.'}</div>
+          <div className="px-6 py-8 text-center text-sm text-gray-500">{lang === 'ar' ? 'لم يتم العثور على مستخدمين.' : 'No users found.'}</div>
         ) : (
           <div className="overflow-x-auto table-to-cards">
             <table className="w-full">
@@ -195,7 +195,7 @@ export function UsersTab() {
                         </div>
                         <div>
                           <div className="text-sm font-medium text-gray-900">{u.firstName} {u.lastName}</div>
-                          <div className="text-xs text-gray-400">{u.email}</div>
+                          <div className="text-xs text-gray-500">{u.email}</div>
                         </div>
                       </div>
                     </td>
@@ -218,15 +218,15 @@ export function UsersTab() {
                     <td className="px-6 py-3.5 text-end" data-label="Actions">
                       <div className="flex items-center justify-end gap-1">
                         <Button variant="ghost" size="icon" onClick={() => openEdit(u)} aria-label={lang === 'ar' ? `تعديل ${u.firstName} ${u.lastName}` : `Edit ${u.firstName} ${u.lastName}`} title={lang === 'ar' ? 'تعديل' : 'Edit'}
-                          className="rounded-lg p-1.5 text-gray-400 hover:bg-amber-50 hover:text-amber-600">
+                          className="rounded-lg p-1.5 text-gray-500 hover:bg-amber-50 hover:text-amber-600">
                           <Pencil className="h-4 w-4" />
                         </Button>
                         <Button variant="ghost" size="icon" onClick={() => handleToggleActive(u)} aria-label={u.isActive ? (lang === 'ar' ? `إلغاء تفعيل ${u.firstName}` : `Deactivate ${u.firstName}`) : (lang === 'ar' ? `تفعيل ${u.firstName}` : `Activate ${u.firstName}`)} title={u.isActive ? (lang === 'ar' ? 'إلغاء التفعيل' : 'Deactivate') : (lang === 'ar' ? 'تفعيل' : 'Activate')}
-                          className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100">
+                          className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100">
                           {u.isActive ? <PowerOff className="h-4 w-4" /> : <Power className="h-4 w-4 text-green-500" />}
                         </Button>
                         <Button variant="ghost" size="icon" onClick={() => { setDeleting(u); setShowDelete(true) }} aria-label={lang === 'ar' ? `حذف ${u.firstName} ${u.lastName}` : `Delete ${u.firstName} ${u.lastName}`} title={lang === 'ar' ? 'حذف' : 'Delete'}
-                          className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600">
+                          className="rounded-lg p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600">
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>

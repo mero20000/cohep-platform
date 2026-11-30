@@ -50,7 +50,7 @@ export function FollowUpControl({ studentId, followUp, lang, onChange }: FollowU
         onClick={() => save({ done: !done })}
         className="flex min-h-[44px] w-full items-center gap-2 text-start text-sm font-medium text-gray-900 disabled:opacity-60"
       >
-        {saving ? <Loader2 className="h-5 w-5 animate-spin text-gray-400" /> : done ? <CheckCircle2 className="h-5 w-5 text-emerald-600" /> : <Circle className="h-5 w-5 text-gray-400" />}
+        {saving ? <Loader2 className="h-5 w-5 animate-spin text-gray-500" /> : done ? <CheckCircle2 className="h-5 w-5 text-emerald-600" /> : <Circle className="h-5 w-5 text-gray-500" />}
         {done ? t('Followed up', 'تمت المتابعة') : t('Mark as followed up', 'تمت المتابعة؟ علّم هنا')}
       </button>
       <label className="mt-2 block text-xs text-gray-500" htmlFor={`follow-up-note-${studentId}`}>

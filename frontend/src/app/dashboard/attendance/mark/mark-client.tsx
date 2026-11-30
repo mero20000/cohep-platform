@@ -705,7 +705,7 @@ export function MarkClient() {
         {/* NOTE: no `mode` query param is read here on purpose — verified dead in legacy
             too (git show 70582fe:…/attendance-client.tsx has no `mode` search-param read;
             only generateMode/marking/completed identifier matches). */}
-        {subjectItemId && <p className="text-xs text-gray-400">{lang === 'ar' ? 'عنصر المنهج مرتبط' : 'Lesson item linked'}</p>}
+        {subjectItemId && <p className="text-xs text-gray-500">{lang === 'ar' ? 'عنصر المنهج مرتبط' : 'Lesson item linked'}</p>}
         {isCompleted && (
           <p role="note" className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
             {lang === 'ar'
@@ -758,7 +758,7 @@ export function MarkClient() {
         {!readOnly && (
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
-              <Search className="pointer-events-none absolute inset-s-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" aria-hidden="true" />
+              <Search className="pointer-events-none absolute inset-s-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" aria-hidden="true" />
               <input
                 type="search"
                 value={query}
@@ -772,7 +772,7 @@ export function MarkClient() {
                   type="button"
                   onClick={() => setQuery('')}
                   aria-label={lang === 'ar' ? 'مسح البحث' : 'Clear search'}
-                  className="absolute inset-e-1 top-1/2 flex min-h-[44px] min-w-[44px] -translate-y-1/2 items-center justify-center rounded-lg text-gray-400 hover:text-gray-600 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-500"
+                  className="absolute inset-e-1 top-1/2 flex min-h-[44px] min-w-[44px] -translate-y-1/2 items-center justify-center rounded-lg text-gray-500 hover:text-gray-600 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-500"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>

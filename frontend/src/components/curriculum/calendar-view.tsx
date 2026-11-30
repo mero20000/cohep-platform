@@ -644,7 +644,7 @@ export function CalendarView({
                 return (
                   <tr key={week.id}
                     className={`${isInactive ? 'bg-gray-50 opacity-60' : 'hover:bg-gray-50/50'} border-b border-gray-100 transition-colors`}>
-                    <td className={`px-3 py-3 border-e border-gray-100 align-top ${isInactive ? 'text-gray-400' : 'text-gray-700'}`}>
+                    <td className={`px-3 py-3 border-e border-gray-100 align-top ${isInactive ? 'text-gray-500' : 'text-gray-700'}`}>
                       <div className="text-sm font-semibold">W{week.weekNumber}</div>
                       <div className="text-[11px] text-gray-500 mt-0.5">
                         {lang === 'ar' ? 'سبت' : 'Sat'}: {formatDate(satDate)}
@@ -909,7 +909,7 @@ export function CalendarView({
       {termWeeks.length === 0 ? (
         <div className="flex-1 bg-white rounded-xl border border-gray-200 flex flex-col items-center justify-center gap-3 px-6 py-16 text-center min-h-[60vh] lg:min-h-0">
           <div className="rounded-full bg-gray-100 p-3">
-            <CalendarDays className="h-6 w-6 text-gray-400" />
+            <CalendarDays className="h-6 w-6 text-gray-500" />
           </div>
           <p className="text-sm font-medium text-gray-700">
             {lang === 'ar' ? `لا توجد أسابيع للفصل ${selectedTerm} في هذه السنة الدراسية` : `No weeks for Term ${selectedTerm} in this academic year`}

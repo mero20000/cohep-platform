@@ -113,7 +113,7 @@ export default function SubscribersPage() {
                   </td>
                   <td className="px-4 py-3 text-end">
                     <Button variant="ghost" size="icon" onClick={() => setPendingRemove(s.email)}
-                      className="text-gray-400 hover:bg-red-50 hover:text-red-600">
+                      className="text-gray-500 hover:bg-red-50 hover:text-red-600">
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </td>

@@ -62,6 +62,8 @@ for (const lang of ['en', 'ar'] as const) {
       test(key, async ({ page }, info) => {
         await page.addInitScript((l) => localStorage.setItem('niangelos_language', l), lang)
         await mockApi(page, ROLES.find((r) => r.key === (screen.role === 'student' ? 'servant' : screen.role))!)
+        // Entrance animations fade content in; axe must not sample colours mid-fade (this made the gate flaky).
+        await page.emulateMedia({ reducedMotion: 'reduce' })
         await page.goto(screen.path)
         await settle(page)
         if (screen.open) { await screen.open(page, lang); await settle(page) }

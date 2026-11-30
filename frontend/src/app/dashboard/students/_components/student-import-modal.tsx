@@ -169,8 +169,8 @@ export function StudentImportModal({ onClose, onSuccess, levelNameMap, lang }: P
                   <td data-label={t('Last','الأخير')} className="px-3 py-1.5 text-gray-900">{r.lastname}</td>
                   <td data-label={t('DOB','تاريخ الميلاد')} className="px-3 py-1.5 text-gray-600">{r.dateofbirth}</td>
                   <td data-label={t('Gender','الجنس')} className="px-3 py-1.5 text-gray-600">{r.gender}</td>
-                  <td data-label={t('Level','المستوى')} className="px-3 py-1.5 text-gray-900">{levelNameMap[r.levelid]||<span className="text-gray-400 font-mono">{r.levelid?.slice(0,8)}…</span>}</td>
-                  <td data-label={t('Grade','المرحلة')} className="px-3 py-1.5 text-gray-900">{r.grade||<span className="text-gray-400">—</span>}</td>
+                  <td data-label={t('Level','المستوى')} className="px-3 py-1.5 text-gray-900">{levelNameMap[r.levelid]||<span className="text-gray-500 font-mono">{r.levelid?.slice(0,8)}…</span>}</td>
+                  <td data-label={t('Grade','المرحلة')} className="px-3 py-1.5 text-gray-900">{r.grade||<span className="text-gray-500">—</span>}</td>
                 </tr>
               })}</tbody>
               </table></div>

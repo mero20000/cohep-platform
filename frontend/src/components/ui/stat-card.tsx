@@ -54,7 +54,7 @@ export function StatCard({ label, value, icon: Icon, iconColor = 'text-blue-700'
           <p className={`mt-0.5 font-bold text-gray-900 ${compact ? 'text-xl' : 'text-2xl'}`}>
             {isNumeric ? <AnimatedNumber value={value} /> : value}
           </p>
-          {subtitle && <p className="mt-0.5 text-xs text-gray-400">{subtitle}</p>}
+          {subtitle && <p className="mt-0.5 text-xs text-gray-500">{subtitle}</p>}
           {trend && (
             <p className={`mt-1 text-xs font-medium ${trend.positive ? 'text-green-600' : 'text-red-600'}`}>
               {trend.positive ? '↑' : '↓'} {Math.abs(trend.value)}%

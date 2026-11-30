@@ -91,7 +91,7 @@ function ChildAssessments({ studentId, lang }: { studentId: string; lang: string
 
   if (assessments.length === 0) {
     return (
-      <p className="text-sm text-gray-400 py-2">{t('No assessment results yet', 'لا توجد نتائج تقييم بعد')}</p>
+      <p className="text-sm text-gray-500 py-2">{t('No assessment results yet', 'لا توجد نتائج تقييم بعد')}</p>
     )
   }
 
@@ -257,7 +257,7 @@ export default function ParentsPage() {
         </div>
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
-            <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
             <input
               value={code}
               onChange={(e) => setCode(e.target.value)}
@@ -366,7 +366,7 @@ export default function ParentsPage() {
                           <span className="text-sm text-gray-500">{lang === 'ar' ? `من ${s.totalStudents}` : `/ ${s.totalStudents}`}</span>
                         </div>
                       ) : (
-                        <div className="text-xs text-gray-400 mb-2">{lang === 'ar' ? 'غير متاح' : 'Unavailable'}</div>
+                        <div className="text-xs text-gray-500 mb-2">{lang === 'ar' ? 'غير متاح' : 'Unavailable'}</div>
                       )}
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between text-xs">

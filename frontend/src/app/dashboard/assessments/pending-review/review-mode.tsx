@@ -183,7 +183,7 @@ export function ReviewMode({ open, items, startIndex, onClose, onMarked, onRetur
               </div>
             </div>
             <div className="mt-2 whitespace-pre-wrap rounded bg-gray-50 p-2 text-sm text-gray-800">
-              {a.answer ?? <span className="text-gray-400">{t('No answer', 'لا توجد إجابة')}</span>}
+              {a.answer ?? <span className="text-gray-500">{t('No answer', 'لا توجد إجابة')}</span>}
             </div>
             {a.correctAnswer && (
               <div className="mt-1 text-xs text-gray-500">{t('Expected', 'المتوقع')}: {a.correctAnswer}</div>

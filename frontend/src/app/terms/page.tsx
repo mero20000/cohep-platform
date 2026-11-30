@@ -79,7 +79,7 @@ export default function TermsPage() {
           </section>
         </div>
 
-        <div className="mt-12 text-center text-xs text-gray-400">
+        <div className="mt-12 text-center text-xs text-gray-500">
           &copy; {new Date().getFullYear()} Coptic Orthodox Hymn Education Platform (COHEP). {isAr ? 'جميع الحقوق محفوظة.' : 'All rights reserved.'}
         </div>
       </div>
