@@ -189,8 +189,13 @@ jobs:
           --to-schema-datamodel prisma/schema.prisma
           --shadow-database-url "postgresql://postgres:postgres@localhost:5432/shadow?schema=public"
           --exit-code
+      # The e2e specs log in as admin@niangelos.app. The seed no longer creates known credentials by default (a deliberate
+      # hardening), so supply them here, for this throwaway CI database only.
       - name: Seed
         run: npm run seed
+        env:
+          SUPER_ADMIN_EMAIL: admin@niangelos.app
+          SUPER_ADMIN_PASSWORD: Admin123!
       - name: e2e tests
         run: npm run test:e2e -- --runInBand
 
