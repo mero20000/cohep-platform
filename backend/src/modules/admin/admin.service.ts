@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { MailService } from '../mail/mail.service';
+import { AuditService } from '../audit/audit.service';
 import { emailTemplate, emailParagraph, escapeHtml } from '../mail/email-template';
 
 export interface RegistrationListItem {
@@ -20,7 +21,27 @@ export class AdminService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly mailService: MailService,
+    private readonly audit: AuditService,
   ) {}
+
+  /** Audit trail is best-effort: a logging failure must not undo or block the admin action. */
+  async record(
+    actorId: string | undefined,
+    action: string,
+    schoolId: string | undefined,
+    extra: { entityType?: string; entityId?: string; oldValues?: Record<string, unknown>; newValues?: Record<string, unknown>; metadata?: Record<string, unknown> } = {},
+  ) {
+    try {
+      await this.audit.log({
+        schoolId, userId: actorId, action,
+        entityType: extra.entityType ?? 'school',
+        entityId: extra.entityId ?? schoolId,
+        oldValues: extra.oldValues, newValues: extra.newValues, metadata: extra.metadata,
+      });
+    } catch {
+      // swallow
+    }
+  }
 
   async listAllRegistrations(status?: string): Promise<RegistrationListItem[]> {
     const where: any = { deletedAt: null };
@@ -57,7 +78,7 @@ export class AdminService {
     return school;
   }
 
-  async updateRegistration(id: string, data: UpdateRegistrationInput): Promise<RegistrationListItem> {
+  async updateRegistration(id: string, data: UpdateRegistrationInput, actorId?: string): Promise<RegistrationListItem> {
     const school = await this.getSchoolOrFail(id);
 
     await this.prisma.$transaction(async (tx: any) => {
@@ -103,6 +124,8 @@ export class AdminService {
       where: { id },
       include: { church: true, users: { where: { deletedAt: null }, take: 1, orderBy: { createdAt: 'asc' as const } } },
     });
+    // Field names only: the new admin contact details are personal data and stay out of the log.
+    await this.record(actorId, 'registration.update', id, { metadata: { fields: Object.keys(data), adminFields: Object.keys(data.admin ?? {}) } });
     return this.toListItem(updated);
   }
 
@@ -116,7 +139,7 @@ export class AdminService {
     };
   }
 
-  async approveRegistration(id: string) {
+  async approveRegistration(id: string, actorId?: string) {
     const school = await this.getSchoolOrFail(id);
     await this.prisma.school.update({ where: { id }, data: { registrationStatus: 'approved', isActive: true } });
 
@@ -135,10 +158,11 @@ export class AdminService {
         await this.mailService.sendMail(user.email, 'Your account has been approved', html);
       } catch {}
     }
+    await this.record(actorId, 'registration.approve', id, { oldValues: { registrationStatus: school.registrationStatus }, newValues: { registrationStatus: 'approved' } });
     return { message: 'Registration approved' };
   }
 
-  async rejectRegistration(id: string) {
+  async rejectRegistration(id: string, actorId?: string) {
     const school = await this.getSchoolOrFail(id);
     await this.prisma.school.update({ where: { id }, data: { registrationStatus: 'rejected', isActive: false } });
 
@@ -157,10 +181,11 @@ export class AdminService {
         await this.mailService.sendMail(user.email, 'Your registration request', html);
       } catch {}
     }
+    await this.record(actorId, 'registration.reject', id, { oldValues: { registrationStatus: school.registrationStatus }, newValues: { registrationStatus: 'rejected' } });
     return { message: 'Registration rejected' };
   }
 
-  async softDeleteRegistration(id: string) {
+  async softDeleteRegistration(id: string, actorId?: string) {
     const school = await this.getSchoolOrFail(id);
     await this.prisma.$transaction(async (tx: any) => {
       const now = new Date();
@@ -168,6 +193,7 @@ export class AdminService {
       await tx.school.update({ where: { id }, data: { deletedAt: now } });
       await tx.user.updateMany({ where: { schoolId: id, deletedAt: null }, data: { deletedAt: now } });
     });
+    await this.record(actorId, 'registration.delete', id, { metadata: { schoolName: school.name } });
     return { message: 'Registration deleted' };
   }
 }

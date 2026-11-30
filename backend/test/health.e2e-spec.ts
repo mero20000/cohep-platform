@@ -43,7 +43,7 @@ describe('AppController (e2e)', () => {
 
     it('GET /api/students without token returns 401', () => {
       return request(app.getHttpServer())
-        .get('/api/students')
+        .get('/api/students?schoolId=niangelos-main')
         .expect(401);
     });
 
@@ -54,7 +54,7 @@ describe('AppController (e2e)', () => {
         .expect(200);
 
       return request(app.getHttpServer())
-        .get('/api/students?limit=1')
+        .get('/api/students?schoolId=niangelos-main&limit=1')
         .set('Authorization', `Bearer ${loginRes.body.accessToken}`)
         .expect(200)
         .expect(res => {

@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 
@@ -18,7 +18,6 @@ describe('Students (e2e)', () => {
     dateOfBirth: '2015-06-15',
     gender: 'male',
     churchName: 'E2E Test Church',
-    schoolGrade: 'Grade 5',
   };
 
   beforeAll(async () => {
@@ -28,6 +27,8 @@ describe('Students (e2e)', () => {
 
     app = moduleFixture.createNestApplication();
     app.setGlobalPrefix('api');
+    // Mirror src/main.ts, otherwise DTO validation (400s) is not exercised.
+    app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true, transformOptions: { enableImplicitConversion: true } }));
     await app.init();
 
     // Login to get auth token
@@ -39,7 +40,7 @@ describe('Students (e2e)', () => {
 
     // Get a level and group for our test student
     const levelsRes = await request(app.getHttpServer())
-      .get('/api/students/levels/all')
+      .get('/api/students/levels/all?schoolId=niangelos-main')
       .set('Authorization', `Bearer ${authToken}`);
 
     if (levelsRes.body.length > 0) {
@@ -48,10 +49,10 @@ describe('Students (e2e)', () => {
 
     // Get groups
     const groupsRes = await request(app.getHttpServer())
-      .get('/api/students/groups/all')
+      .get('/api/students/groups/all?schoolId=niangelos-main')
       .set('Authorization', `Bearer ${authToken}`);
 
-    const allGroups = groupsRes.body.flatMap(l => l.groups || []);
+    const allGroups: any[] = Array.isArray(groupsRes.body) ? groupsRes.body : [];
     if (allGroups.length > 0) {
       createdGroupId = allGroups[0].id;
     }
@@ -62,7 +63,7 @@ describe('Students (e2e)', () => {
     if (createdStudentId) {
       try {
         await request(app.getHttpServer())
-          .delete(`/api/students/${createdStudentId}`)
+          .delete(`/api/students/${createdStudentId}?schoolId=niangelos-main`)
           .set('Authorization', `Bearer ${authToken}`);
       } catch {}
     }
@@ -74,7 +75,7 @@ describe('Students (e2e)', () => {
   describe('GET /api/students', () => {
     it('returns paginated students list', () => {
       return request(app.getHttpServer())
-        .get('/api/students')
+        .get('/api/students?schoolId=niangelos-main')
         .set('Authorization', `Bearer ${authToken}`)
         .expect(200)
         .expect(res => {
@@ -88,7 +89,7 @@ describe('Students (e2e)', () => {
 
     it('supports search by name', () => {
       return request(app.getHttpServer())
-        .get('/api/students?search=Test')
+        .get('/api/students?schoolId=niangelos-main&search=Test')
         .set('Authorization', `Bearer ${authToken}`)
         .expect(200)
         .expect(res => {
@@ -99,7 +100,7 @@ describe('Students (e2e)', () => {
 
     it('accepts level and group filters', () => {
       return request(app.getHttpServer())
-        .get('/api/students?levelId=00000000-0000-0000-0000-000000000000')
+        .get('/api/students?schoolId=niangelos-main&levelId=00000000-0000-0000-0000-000000000000')
         .set('Authorization', `Bearer ${authToken}`)
         .expect(200)
         .expect(res => {
@@ -109,7 +110,7 @@ describe('Students (e2e)', () => {
 
     it('respects pagination params', () => {
       return request(app.getHttpServer())
-        .get('/api/students?page=1&limit=5')
+        .get('/api/students?schoolId=niangelos-main&page=1&limit=5')
         .set('Authorization', `Bearer ${authToken}`)
         .expect(200)
         .expect(res => {
@@ -122,7 +123,7 @@ describe('Students (e2e)', () => {
   describe('GET /api/students/levels/all', () => {
     it('returns levels array', () => {
       return request(app.getHttpServer())
-        .get('/api/students/levels/all')
+        .get('/api/students/levels/all?schoolId=niangelos-main')
         .set('Authorization', `Bearer ${authToken}`)
         .expect(200)
         .expect(res => {
@@ -135,13 +136,13 @@ describe('Students (e2e)', () => {
   describe('GET /api/students/groups/all', () => {
     it('returns groups by level', () => {
       return request(app.getHttpServer())
-        .get('/api/students/groups/all')
+        .get('/api/students/groups/all?schoolId=niangelos-main')
         .set('Authorization', `Bearer ${authToken}`)
         .expect(200)
         .expect(res => {
           expect(Array.isArray(res.body)).toBe(true);
           if (res.body.length > 0) {
-            expect(res.body[0].groups).toBeDefined();
+            expect(res.body[0].name).toBeDefined();
           }
         });
     });
@@ -155,7 +156,7 @@ describe('Students (e2e)', () => {
       }
 
       const res = await request(app.getHttpServer())
-        .post('/api/students')
+        .post('/api/students?schoolId=niangelos-main')
         .set('Authorization', `Bearer ${authToken}`)
         .send({ ...testStudent, levelId: createdLevelId, groupId: createdGroupId })
         .expect(201);
@@ -171,7 +172,7 @@ describe('Students (e2e)', () => {
 
     it('rejects missing required fields (no firstName)', () => {
       return request(app.getHttpServer())
-        .post('/api/students')
+        .post('/api/students?schoolId=niangelos-main')
         .set('Authorization', `Bearer ${authToken}`)
         .send({ lastName: 'OnlyLast' })
         .expect(400);
@@ -179,7 +180,7 @@ describe('Students (e2e)', () => {
 
     it('rejects invalid gender value', () => {
       return request(app.getHttpServer())
-        .post('/api/students')
+        .post('/api/students?schoolId=niangelos-main')
         .set('Authorization', `Bearer ${authToken}`)
         .send({
           firstName: 'Bad',
@@ -194,7 +195,7 @@ describe('Students (e2e)', () => {
 
     it('rejects invalid date format', () => {
       return request(app.getHttpServer())
-        .post('/api/students')
+        .post('/api/students?schoolId=niangelos-main')
         .set('Authorization', `Bearer ${authToken}`)
         .send({
           firstName: 'Bad',
@@ -214,7 +215,7 @@ describe('Students (e2e)', () => {
       if (!createdStudentId) return;
 
       const res = await request(app.getHttpServer())
-        .put(`/api/students/${createdStudentId}`)
+        .put(`/api/students/${createdStudentId}?schoolId=niangelos-main`)
         .set('Authorization', `Bearer ${authToken}`)
         .send({ firstName: 'UpdatedE2E', churchName: 'Updated Church' })
         .expect(200);
@@ -227,7 +228,7 @@ describe('Students (e2e)', () => {
       if (!createdStudentId) return;
 
       const res = await request(app.getHttpServer())
-        .put(`/api/students/${createdStudentId}`)
+        .put(`/api/students/${createdStudentId}?schoolId=niangelos-main`)
         .set('Authorization', `Bearer ${authToken}`)
         .send({ status: 'graduated' })
         .expect(200);
@@ -237,7 +238,7 @@ describe('Students (e2e)', () => {
 
     it('returns 404 for nonexistent student', () => {
       return request(app.getHttpServer())
-        .put('/api/students/00000000-0000-0000-0000-000000000000')
+        .put('/api/students/00000000-0000-0000-0000-000000000000?schoolId=niangelos-main')
         .set('Authorization', `Bearer ${authToken}`)
         .send({ firstName: 'Ghost' })
         .expect(404);
@@ -250,7 +251,7 @@ describe('Students (e2e)', () => {
       if (!createdStudentId) return;
 
       const res = await request(app.getHttpServer())
-        .get(`/api/students/${createdStudentId}`)
+        .get(`/api/students/${createdStudentId}?schoolId=niangelos-main`)
         .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
 
@@ -259,7 +260,7 @@ describe('Students (e2e)', () => {
 
     it('returns 404 for nonexistent student', () => {
       return request(app.getHttpServer())
-        .get('/api/students/00000000-0000-0000-0000-000000000000')
+        .get('/api/students/00000000-0000-0000-0000-000000000000?schoolId=niangelos-main')
         .set('Authorization', `Bearer ${authToken}`)
         .expect(404);
     });
@@ -271,7 +272,7 @@ describe('Students (e2e)', () => {
       if (!createdStudentId) return;
 
       const res = await request(app.getHttpServer())
-        .delete(`/api/students/${createdStudentId}`)
+        .delete(`/api/students/${createdStudentId}?schoolId=niangelos-main`)
         .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
 
@@ -282,7 +283,7 @@ describe('Students (e2e)', () => {
       if (!createdStudentId) return;
 
       return request(app.getHttpServer())
-        .delete(`/api/students/${createdStudentId}`)
+        .delete(`/api/students/${createdStudentId}?schoolId=niangelos-main`)
         .set('Authorization', `Bearer ${authToken}`)
         .expect(404);
     });
@@ -292,7 +293,7 @@ describe('Students (e2e)', () => {
   describe('POST /api/students/groups', () => {
     it('creates a new group', async () => {
       const res = await request(app.getHttpServer())
-        .post('/api/students/groups')
+        .post('/api/students/groups?schoolId=niangelos-main')
         .set('Authorization', `Bearer ${authToken}`)
         .send({ name: 'E2E Test Group', nameAr: 'مجموعة اختبار' })
         .expect(201);
@@ -309,7 +310,7 @@ describe('Students (e2e)', () => {
       if (!createdGroupId) return;
 
       const res = await request(app.getHttpServer())
-        .patch(`/api/students/groups/${createdGroupId}`)
+        .patch(`/api/students/groups/${createdGroupId}?schoolId=niangelos-main`)
         .set('Authorization', `Bearer ${authToken}`)
         .send({ name: 'Updated E2E Group', status: 'inactive' })
         .expect(200);

@@ -3,6 +3,7 @@ import { NotFoundException } from '@nestjs/common';
 import { AdminService } from './admin.service';
 import { PrismaService } from '../../database/prisma.service';
 import { MailService } from '../mail/mail.service';
+import { AuditService } from '../audit/audit.service';
 
 describe('AdminService', () => {
   let service: AdminService;
@@ -22,6 +23,8 @@ describe('AdminService', () => {
     registrationStatus: 'pending', isActive: false, createdAt: schoolRow.createdAt,
     users: [{ id: 'u1', firstName: 'John', lastName: 'Doe', email: 'a@b.com', phone: '+20', isActive: false }],
   };
+
+  const auditMock = { log: jest.fn().mockResolvedValue(undefined) };
 
   const prismaMock = {
     school: {
@@ -47,6 +50,7 @@ describe('AdminService', () => {
         AdminService,
         { provide: PrismaService, useValue: prismaMock },
         { provide: MailService, useValue: { sendMail: jest.fn().mockResolvedValue(undefined) } },
+        { provide: AuditService, useValue: auditMock },
       ],
     }).compile();
     service = module.get<AdminService>(AdminService);
@@ -156,5 +160,34 @@ describe('AdminService', () => {
   it('soft delete raises NotFoundException for unknown school', async () => {
     prisma.school.findUnique.mockResolvedValue(null);
     await expect(service.softDeleteRegistration('nope')).rejects.toThrow(NotFoundException);
+  });
+
+  describe('audit trail', () => {
+    beforeEach(() => {
+      prisma.school.findUnique.mockResolvedValue(schoolRow);
+      prisma.school.update.mockResolvedValue(schoolRow);
+      prisma.user.findFirst.mockResolvedValue(null);
+      prisma.$transaction.mockImplementation(async (fn: any) => fn(prismaMock));
+    });
+
+    it('records who approved a registration', async () => {
+      await service.approveRegistration('school-1', 'admin-9');
+      expect(auditMock.log).toHaveBeenCalledWith(expect.objectContaining({
+        action: 'registration.approve', userId: 'admin-9', schoolId: 'school-1',
+        oldValues: { registrationStatus: 'pending' }, newValues: { registrationStatus: 'approved' },
+      }));
+    });
+
+    it('records rejection and deletion', async () => {
+      await service.rejectRegistration('school-1', 'admin-9');
+      await service.softDeleteRegistration('school-1', 'admin-9');
+      const actions = auditMock.log.mock.calls.map((c: any[]) => c[0].action);
+      expect(actions).toEqual(['registration.reject', 'registration.delete']);
+    });
+
+    it('still completes the action when the audit write fails', async () => {
+      auditMock.log.mockRejectedValueOnce(new Error('db down'));
+      await expect(service.approveRegistration('school-1', 'admin-9')).resolves.toEqual({ message: 'Registration approved' });
+    });
   });
 });

@@ -1584,7 +1584,7 @@ model StudentLiturgyAppeal {
 
 model AuditLog {
   id         String   @id @default(uuid())
-  schoolId   String   @map("school_id")
+  schoolId   String?  @map("school_id")
   userId     String?  @map("user_id")
   action     String
   entityType String   @map("entity_type")
@@ -1596,7 +1596,7 @@ model AuditLog {
   metadata   Json?
   createdAt  DateTime @default(now()) @map("created_at")
 
-  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  school School? @relation(fields: [schoolId], references: [id], onDelete: Restrict)
   user   User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([schoolId, entityType, entityId])
