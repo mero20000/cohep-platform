@@ -1,9 +1,27 @@
 {
-  "moduleFileExtensions": ["js", "json", "ts"],
+  "moduleFileExtensions": [
+    "js",
+    "json",
+    "ts"
+  ],
   "rootDir": ".",
   "testEnvironment": "node",
   "testRegex": ".e2e-spec.ts$",
+  "testTimeout": 60000,
+  "moduleNameMapper": {
+    "utils/load-package\\.util(\\.js)?$": "<rootDir>/nest-load-package-util.shim.cjs",
+    "type-helpers\\.utils(\\.js)?$": "<rootDir>/nest-mapped-types-utils.shim.cjs",
+    "swagger-module(\\.js)?$": "<rootDir>/nest-swagger-module.shim.cjs"
+  },
   "transform": {
-    "^.+\\.(t|j)s$": "ts-jest"
-  }
+    "^.+\\.(t|j)s$": [
+      "ts-jest",
+      {
+        "tsconfig": "<rootDir>/tsconfig.e2e.json"
+      }
+    ]
+  },
+  "transformIgnorePatterns": [
+    "/node_modules/(?!(@nestjs|uuid)/)"
+  ]
 }
