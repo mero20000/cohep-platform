@@ -8,6 +8,7 @@ import { useLanguage } from '@/lib/use-language'
 import { useFormValidation } from '@/hooks/use-form-validation'
 import { email, matches, mobile, password, required, type Schema } from '@/lib/validation'
 import { Button } from '@/components/ui/button'
+import { Turnstile, isTurnstileEnabled } from '@/components/ui/turnstile'
 import {
   Eye, EyeOff, Loader2, CheckCircle2, XCircle, ArrowRight,
   BookOpen, Trophy, Calendar, Users, Music, Globe,
@@ -107,6 +108,8 @@ export default function RegisterPage() {
   const [submitted, setSubmitted] = useState(false)
   const [passwordFocused, setPasswordFocused] = useState(false)
   const [regStep, setRegStep] = useState<1|2|3>(1)
+  const [captchaToken, setCaptchaToken] = useState('')
+  const [captchaReset, setCaptchaReset] = useState(0)
 
 
   const errorRef = useRef<HTMLDivElement>(null)
@@ -170,6 +173,11 @@ export default function RegisterPage() {
     // Validates every field in the schema and focuses the first invalid one.
     if (!validate()) return
 
+    if (isTurnstileEnabled && !captchaToken) {
+      setError(isAr ? 'يرجى إكمال التحقق الأمني أولاً.' : 'Please complete the security check first.')
+      return
+    }
+
     setLoading(true)
 
     try {
@@ -187,12 +195,16 @@ export default function RegisterPage() {
           city: form.city,
           educationLanguage: form.educationLanguage,
           mobileNumber: form.mobileNumber,
+          turnstileToken: captchaToken || undefined,
         }),
       })
 
       const data = await res.json()
 
       if (!res.ok) {
+        // Turnstile tokens are single-use: ask for a fresh challenge before the next try.
+        setCaptchaToken('')
+        setCaptchaReset(n => n + 1)
         const msg = data.message
         if (typeof msg === 'string') {
           if (msg.toLowerCase().includes('email')) setServerError('email', msg)
@@ -481,9 +493,15 @@ export default function RegisterPage() {
                   <ChevronDown className="absolute inset-e-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
                 </div>
               </div>
+              <div className="rounded-lg border border-gold-500/20 bg-gold-50 px-4 py-3 text-xs leading-relaxed text-gray-700">
+                {isAr
+                  ? 'يراجع فريق COHEP كل طلب تسجيل لكنيسة يدويًا. تتم معظم الموافقات خلال 48 ساعة، وسنراسلك على بريدك الإلكتروني.'
+                  : 'A COHEP admin reviews every church registration. Most are approved within 48 hours, and we will email you.'}
+              </div>
+              <Turnstile onToken={setCaptchaToken} resetKey={captchaReset} language={isAr ? 'ar' : 'en'} />
               <div className="flex gap-3">
                 <button type="button" onClick={()=>setRegStep(2)} className="flex-1 rounded-lg border border-gray-200 py-3 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors">{isAr?'← رجوع':'← Back'}</button>
-                <button type="submit" disabled={loading} className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-linear-to-r from-gold-500 to-gold-600 py-3 text-sm font-semibold text-gray-950 shadow-lg shadow-gold-200 hover:from-gold-400 hover:to-gold-500 disabled:opacity-60 transition-all">
+                <button type="submit" disabled={loading || (isTurnstileEnabled && !captchaToken)} className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-linear-to-r from-gold-500 to-gold-600 py-3 text-sm font-semibold text-gray-950 shadow-lg shadow-gold-200 hover:from-gold-400 hover:to-gold-500 disabled:opacity-60 transition-all">
                   {loading?<Loader2 className="h-4 w-4 animate-spin"/>:<><Building2 className="h-4 w-4"/>{isAr?'إنشاء حساب':'Create Account'}</>}
                 </button>
               </div>

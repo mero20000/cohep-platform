@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Patch, Body, UseGuards, Request, HttpCode, HttpStatus, Res, Query } from '@nestjs/common';
+import { Controller, Post, Get, Patch, Body, UseGuards, Request, HttpCode, HttpStatus, Res, Query, BadRequestException } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
@@ -11,11 +11,15 @@ import { ResetPasswordDto } from './dto/reset-password.dto';
 import { UpdateProfileDto, ChangePasswordDto } from '../users/dto/users.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { Public } from '../../common/decorators/public.decorator';
+import { TurnstileService } from '../../common/captcha/turnstile.service';
 
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly turnstile: TurnstileService,
+  ) {}
 
   private readonly cookieOptions: {
     httpOnly: boolean;
@@ -39,20 +43,21 @@ export class AuthController {
     res.clearCookie('refreshToken', this.cookieOptions);
   }
 
+  // New-church sign-up only: it creates a pending school that a super admin must approve, and
+  // never signs anyone in. Public and abusable, so it has a captcha and a tight per-IP limit.
   @Post('register')
   @Public()
-  @Throttle({ default: { limit: 5, ttl: 60000 } })
-  @ApiOperation({ summary: 'Register a new user' })
-  @ApiResponse({ status: 201, description: 'User registered successfully' })
+  @Throttle({ default: { limit: 5, ttl: 10 * 60 * 1000 } })
+  @ApiOperation({ summary: 'Request registration of a new church (pending super-admin approval)' })
+  @ApiResponse({ status: 201, description: 'Registration submitted for review' })
+  @ApiResponse({ status: 400, description: 'Captcha verification failed' })
   @ApiResponse({ status: 409, description: 'User already exists' })
-  async register(@Body() registerDto: RegisterDto, @Res({ passthrough: true }) res: Response) {
-    const result = await this.authService.register(registerDto);
-    if ('accessToken' in result && 'refreshToken' in result) {
-      this.setAuthCookies(res, result);
-      const { accessToken, refreshToken, ...body } = result;
-      return body;
+  async register(@Body() registerDto: RegisterDto) {
+    const { turnstileToken, ...details } = registerDto;
+    if (!(await this.turnstile.verify(turnstileToken))) {
+      throw new BadRequestException('Captcha verification failed');
     }
-    return result;
+    return this.authService.register(details as RegisterDto);
   }
 
   @Post('login')
@@ -165,8 +170,8 @@ export class AuthController {
 
   @Get('schools/search')
   @Public()
-  @Throttle({ default: { limit: 60, ttl: 60000 } })
-  @ApiOperation({ summary: 'Public — search schools by name for login autocomplete' })
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
+  @ApiOperation({ summary: 'Public — search schools by name for login autocomplete (3+ characters)' })
   async searchSchools(@Query('q') q: string = '') {
     return this.authService.searchSchoolsPublic(q);
   }

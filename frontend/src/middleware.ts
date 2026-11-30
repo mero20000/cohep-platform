@@ -15,14 +15,16 @@ function buildCsp(nonce: string): string {
   const dev = process.env.NODE_ENV !== 'production'
   return [
     `default-src 'self'`,
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://challenges.cloudflare.com${dev ? " 'unsafe-eval'" : ''}`,
     // Next.js injects inline <style> tags; per-style hashes are impractical.
     // Google Fonts is loaded via <link> stylesheets in the root layout.
     `style-src 'self' 'unsafe-inline' https://fonts.googleapis.com`,
     `img-src 'self' data: blob: https:`,
     `media-src 'self' https: blob:`,
     `font-src 'self' data: https://fonts.gstatic.com`,
-    `connect-src 'self' https://niangelos-backend.onrender.com https://*.r2.dev https://fonts.googleapis.com https://res.cloudinary.com${dev ? ' http://localhost:3001' : ''}`,
+    `connect-src 'self' https://niangelos-backend.onrender.com https://*.r2.dev https://fonts.googleapis.com https://res.cloudinary.com https://challenges.cloudflare.com${dev ? ' http://localhost:3001' : ''}`,
+    // Cloudflare Turnstile renders its challenge in an iframe.
+    `frame-src https://challenges.cloudflare.com`,
     `worker-src 'self' blob:`,
     `object-src 'none'`,
     `base-uri 'self'`,

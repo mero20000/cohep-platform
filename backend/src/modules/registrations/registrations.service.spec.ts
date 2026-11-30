@@ -5,6 +5,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { MailService } from '../mail/mail.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ConfigService } from '@nestjs/config';
+import { TurnstileService } from '../../common/captcha/turnstile.service';
 import { uploadRecording } from '../../common/storage/r2';
 
 jest.mock('../../common/storage/r2', () => ({
@@ -56,6 +57,7 @@ describe('RegistrationsService', () => {
         { provide: MailService, useValue: { sendMail: jest.fn().mockResolvedValue(undefined) } },
         { provide: NotificationsService, useValue: { createNotification: jest.fn().mockResolvedValue(undefined) } },
         { provide: ConfigService, useValue: { get: jest.fn().mockReturnValue(undefined) } },
+        TurnstileService,
       ],
     }).compile();
 
