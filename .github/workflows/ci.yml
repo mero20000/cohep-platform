@@ -22,6 +22,12 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - name: Install dependencies
         run: npm ci
+      # `npm run lint` had no ESLint config until now, so CI never linted the backend. Errors block; warnings do not.
+      - name: Lint
+        run: npm run lint:check
+      # Runtime dependencies only; fails on high/critical advisories.
+      - name: Dependency audit
+        run: npm audit --omit=dev --audit-level=high
       # The build uses SWC, which strips types without checking them, so type errors only
       # show up here.
       - name: Type-check
@@ -46,6 +52,11 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install dependencies
         run: npm ci
+      # Report-only for now: `xlsx` has high-severity advisories with no upstream fix and `exceljs` pulls in `tmp`.
+      # Next.js itself is clean. Make this blocking once those two are replaced.
+      - name: Dependency audit (report only)
+        run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true
       - name: Type-check
         run: npm run type-check
       - name: Lint
@@ -124,3 +135,82 @@ jobs:
           name: lighthouse-reports
           path: frontend/.lighthouseci
           if-no-files-found: ignore
+
+  # Applies every migration to an EMPTY database, checks the schema matches the migrations, then runs the e2e specs.
+  # Added after the migration history needed hand-patching in production (resolve-migration.js, "fix_schema_drift"
+  # migrations). Non-blocking until it has run green in CI at least once; then remove `continue-on-error`.
+  backend-integration:
+    name: Backend (migrations on empty DB + e2e)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: niangelos
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/niangelos?schema=public
+      JWT_SECRET: ci-only-secret-not-used-anywhere-else-0123456789abcdef
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Apply migrations to an empty database
+        run: npx prisma migrate deploy
+      - name: Create shadow database
+        run: PGPASSWORD=postgres psql -h localhost -U postgres -c 'CREATE DATABASE shadow'
+        working-directory: .
+      # Fails if schema.prisma has changes that no migration creates (drift).
+      - name: Schema matches migrations
+        run: >-
+          npx prisma migrate diff
+          --from-migrations prisma/migrations
+          --to-schema-datamodel prisma/schema.prisma
+          --shadow-database-url "postgresql://postgres:postgres@localhost:5432/shadow?schema=public"
+          --exit-code
+      - name: Seed
+        run: npm run seed
+      - name: e2e tests
+        run: npm run test:e2e -- --runInBand
+
+  mobile:
+    name: Mobile app (type-check + test + lint)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+      - name: Type-check
+        run: npx tsc --noEmit
+      - name: Test
+        run: npm test
+      # Three react-hooks "set state in effect" errors exist today (the web app treats the same rule as a warning).
+      # Report-only until they are fixed.
+      - name: Lint (report only)
+        run: npm run lint
+        continue-on-error: true
