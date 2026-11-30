@@ -7,6 +7,15 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
     include: ['**/*.test.{ts,tsx}', '**/*.spec.{ts,tsx}'],
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['**/*.test.*', '**/__tests__/**', 'src/test/**'],
+      reporter: ['text-summary', 'json-summary'],
+      // A ratchet, not a goal: set just below the level measured on 2026-11-30 (35% lines, 65% branches,
+      // 47% functions) so coverage cannot silently drop. Raise these as tests are added.
+      thresholds: { lines: 33, statements: 33, branches: 62, functions: 45 },
+    },
   },
   esbuild: {
     jsx: 'automatic',

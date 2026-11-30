@@ -58,13 +58,20 @@ describe('http-client token refresh', () => {
 
   const realLocation = window.location
   let hrefSet: string[]
+  let here = { pathname: '/dashboard', search: '' }
 
   beforeEach(() => {
     hrefSet = []
+    here = { pathname: '/dashboard', search: '' }
     // jsdom cannot navigate; record assignments so a redirect to login is observable.
     Object.defineProperty(window, 'location', {
       configurable: true,
-      value: { get href() { return 'http://localhost/dashboard' }, set href(v: string) { hrefSet.push(v) } },
+      value: {
+        get href() { return `http://localhost${here.pathname}${here.search}` },
+        set href(v: string) { hrefSet.push(v) },
+        get pathname() { return here.pathname },
+        get search() { return here.search },
+      },
     })
     localStorage.setItem('user', '{"id":"u1"}')
     localStorage.setItem('niangelos_refresh_token', 'r1')
@@ -151,8 +158,43 @@ describe('http-client token refresh', () => {
 
     await expect(http.get('/students')).rejects.toThrow()
 
-    expect(hrefSet).toEqual(['/auth/login'])
+    expect(hrefSet).toEqual(['/auth/login?next=%2Fdashboard'])
     expect(localStorage.getItem('user')).toBeNull()
     expect(localStorage.getItem('niangelos_refresh_token')).toBeNull()
+  })
+
+  it('sends a signed-out user back to the page they were on after they sign in again', async () => {
+    here = { pathname: '/dashboard/attendance/mark', search: '?sessionId=abc' }
+    mockFetch(async (url: any) =>
+      String(url).includes('/auth/refresh') ? json(401, { message: 'Invalid refresh token' }) : json(401),
+    )
+
+    await expect(http.get('/attendance/sessions/abc')).rejects.toThrow()
+
+    expect(hrefSet).toEqual(['/auth/login?next=%2Fdashboard%2Fattendance%2Fmark%3FsessionId%3Dabc'])
+  })
+
+  it('does not carry a next= for pages we would not return to', async () => {
+    here = { pathname: '/some/other/place', search: '?x=1' }
+    mockFetch(async (url: any) =>
+      String(url).includes('/auth/refresh') ? json(401, { message: 'Invalid refresh token' }) : json(401),
+    )
+
+    await expect(http.get('/students')).rejects.toThrow()
+
+    expect(hrefSet).toEqual(['/auth/login'])
+  })
+
+  it('an expired demo session goes to the explained login state, not a plain one', async () => {
+    here = { pathname: '/dashboard/students', search: '' }
+    localStorage.setItem('demo', '1')
+    mockFetch(async (url: any) =>
+      String(url).includes('/auth/refresh') ? json(401, { message: 'Invalid refresh token' }) : json(401),
+    )
+
+    await expect(http.get('/students')).rejects.toThrow()
+
+    expect(hrefSet).toEqual(['/auth/login?demoExpired=1'])
+    expect(localStorage.getItem('demo')).toBeNull()
   })
 })
