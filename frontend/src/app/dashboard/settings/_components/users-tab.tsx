@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
-import { Pencil, Trash2, Loader2, Search, UserPlus, Power, PowerOff } from 'lucide-react'
+import { Pencil, Trash2, Loader2, Search, UserPlus, Power, PowerOff, KeyRound } from 'lucide-react'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { Modal } from '@/components/ui/modal'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -10,6 +10,7 @@ import { FormField } from '@/components/ui/form-field'
 import { getSchoolId } from '@/lib/school'
 import { http } from '@/lib/http-client'
 import { useLanguage } from '@/lib/use-language'
+import { useToast } from '@/components/ui/toast'
 
 interface Role { id: string; name: string; displayName: string }
 interface School { id: string; name: string; nameAr?: string; churchId: string }
@@ -32,6 +33,9 @@ export function UsersTab() {
   const [churches, setChurches] = useState<Church[]>([])
   const [currentUserRoles, setCurrentUserRoles] = useState<string[]>([])
   const lang = useLanguage()
+  const { toast } = useToast()
+  const [resetTarget, setResetTarget] = useState<AppUser | null>(null)
+  const [sendingReset, setSendingReset] = useState(false)
 
   const isSuperAdmin = currentUserRoles.includes('super_admin')
 
@@ -137,6 +141,19 @@ export function UsersTab() {
     fetchUsers()
   }
 
+  const handleSendReset = async () => {
+    if (!resetTarget) return
+    setSendingReset(true)
+    try {
+      const res = await http.post<{ message: string }>(`/admin/users/${resetTarget.id}/send-password-reset`, {})
+      toast('success', lang === 'ar' ? 'تم إرسال رابط إعادة تعيين كلمة المرور' : 'Password reset link sent', res?.message || '')
+    } catch (e: any) {
+      toast('error', lang === 'ar' ? 'تعذّر إرسال الرابط' : 'Could not send reset link', e?.message || '')
+    }
+    setSendingReset(false)
+    setResetTarget(null)
+  }
+
   const handleDelete = async () => {
     if (!deleting) return
     await http.delete(`/users/${deleting.id}`)
@@ -225,6 +242,12 @@ export function UsersTab() {
                           className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100">
                           {u.isActive ? <PowerOff className="h-4 w-4" /> : <Power className="h-4 w-4 text-green-500" />}
                         </Button>
+                        {isSuperAdmin && u.isActive && (
+                          <Button variant="ghost" size="icon" onClick={() => setResetTarget(u)} aria-label={lang === 'ar' ? `إرسال رابط إعادة تعيين كلمة المرور إلى ${u.firstName} ${u.lastName}` : `Send password reset link to ${u.firstName} ${u.lastName}`} title={lang === 'ar' ? 'إرسال رابط إعادة تعيين كلمة المرور' : 'Send password reset link'}
+                            className="rounded-lg p-1.5 text-gray-500 hover:bg-blue-50 hover:text-blue-600">
+                            <KeyRound className="h-4 w-4" />
+                          </Button>
+                        )}
                         <Button variant="ghost" size="icon" onClick={() => { setDeleting(u); setShowDelete(true) }} aria-label={lang === 'ar' ? `حذف ${u.firstName} ${u.lastName}` : `Delete ${u.firstName} ${u.lastName}`} title={lang === 'ar' ? 'حذف' : 'Delete'}
                           className="rounded-lg p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600">
                           <Trash2 className="h-4 w-4" />
@@ -281,6 +304,18 @@ export function UsersTab() {
           </Button>
         </div>
       </Modal>
+
+      {/* Send password reset link (super admin) */}
+      <ConfirmDialog
+        open={resetTarget !== null}
+        onClose={() => { if (!sendingReset) setResetTarget(null) }}
+        onConfirm={() => { void handleSendReset() }}
+        title={lang === 'ar' ? 'إرسال رابط إعادة تعيين كلمة المرور' : 'Send password reset link'}
+        message={resetTarget ? (lang === 'ar' ? `سيتم إرسال رابط صالح لمدة ساعة إلى ${resetTarget.email}. لن تتمكن من رؤية كلمة المرور الجديدة.` : `A one-hour reset link will be emailed to ${resetTarget.email}. You will not see or set the new password.`) : ''}
+        confirmLabel={lang === 'ar' ? 'إرسال' : 'Send link'}
+        cancelLabel={lang === 'ar' ? 'إلغاء' : 'Cancel'}
+        loading={sendingReset}
+      />
 
       {/* Delete Confirmation */}
       <ConfirmDialog

@@ -5,6 +5,7 @@ import { UsersService } from './users.service';
 import { CreateUserDto, UpdateUserDto, CreateSchoolDto, UpdateSchoolDto, SetSystemConfigDto, BulkImportUsersDto } from './dto/users.dto';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Audited } from '../../common/decorators/audited.decorator';
 
 @ApiTags('users')
 @Controller('users')
@@ -48,6 +49,7 @@ export class UsersController {
     return this.usersService.listSchools(user);
   }
 
+  @Audited({ action: 'school.create', entityType: 'school', entityId: 'result:id' })
   @Roles('super_admin', 'admin')
   @Post('schools')
   @ApiOperation({ summary: 'Create a new school' })
@@ -73,6 +75,7 @@ export class UsersController {
     return this.usersService.getSchool(id, user);
   }
 
+  @Audited({ action: 'school.update', entityType: 'school', entityId: 'param:id', bodyKeys: true })
   @Roles('super_admin', 'admin')
   @Patch('schools/:id')
   @ApiOperation({ summary: 'Update a school' })
@@ -80,6 +83,7 @@ export class UsersController {
     return this.usersService.updateSchool(id, dto, user);
   }
 
+  @Audited({ action: 'school.delete', entityType: 'school', entityId: 'param:id' })
   @Roles('super_admin', 'admin')
   @Delete('schools/:id')
   @ApiOperation({ summary: 'Delete a school (soft delete)' })
@@ -94,6 +98,7 @@ export class UsersController {
     return this.usersService.getSystemConfig(schoolId, key, user);
   }
 
+  @Audited({ action: 'school.config_update', entityType: 'school', entityId: 'param:id', captureBody: ['key'] })
   @Roles('super_admin', 'admin')
   @Post('schools/:id/config')
   @ApiOperation({ summary: 'Set system config for a school' })
@@ -101,6 +106,7 @@ export class UsersController {
     return this.usersService.setSystemConfig(schoolId, dto.key, dto.value, dto.description, user);
   }
 
+  @Audited({ action: 'user.create', entityType: 'user', entityId: 'result:id' })
   @Roles('super_admin', 'admin')
   @Throttle({ default: { limit: 10, ttl: 60000 } })
   @Post()
@@ -132,6 +138,7 @@ export class UsersController {
     return this.usersService.getUser(id, user);
   }
 
+  @Audited({ action: 'user.update', entityType: 'user', entityId: 'param:id', bodyKeys: true })
   @Roles('super_admin', 'admin')
   @Patch(':id')
   @ApiOperation({ summary: 'Update a user' })
@@ -139,6 +146,7 @@ export class UsersController {
     return this.usersService.updateUser(id, dto, user);
   }
 
+  @Audited({ action: 'user.delete', entityType: 'user', entityId: 'param:id' })
   @Roles('super_admin', 'admin')
   @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Delete(':id')
@@ -147,6 +155,7 @@ export class UsersController {
     return this.usersService.deleteUser(id, user);
   }
 
+  @Audited({ action: 'user.bulk_delete', entityType: 'user', captureBody: ['ids'] })
   @Roles('super_admin', 'admin')
   @Throttle({ default: { limit: 3, ttl: 60000 } })
   @Post('bulk-delete')
@@ -155,6 +164,7 @@ export class UsersController {
     return this.usersService.bulkDeleteUsers(dto.ids || [], user);
   }
 
+  @Audited({ action: 'user.bulk_deactivate', entityType: 'user', captureBody: ['ids'] })
   @Roles('super_admin', 'admin', 'principal')
   @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post('bulk-deactivate')
@@ -163,6 +173,7 @@ export class UsersController {
     return this.usersService.bulkDeactivateUsers(dto.ids || [], user);
   }
 
+  @Audited({ action: 'user.bulk_activate', entityType: 'user', captureBody: ['ids'] })
   @Roles('super_admin', 'admin', 'principal')
   @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post('bulk-activate')
@@ -171,6 +182,7 @@ export class UsersController {
     return this.usersService.bulkActivateUsers(dto.ids || [], user);
   }
 
+  @Audited({ action: 'user.role_assign', entityType: 'user', entityId: 'param:id', captureParams: true })
   @Roles('super_admin', 'admin')
   @Post(':id/roles/:roleName')
   @ApiOperation({ summary: 'Assign a role to a user' })
@@ -178,6 +190,7 @@ export class UsersController {
     return this.usersService.assignRole(userId, roleName, user);
   }
 
+  @Audited({ action: 'user.role_remove', entityType: 'user', entityId: 'param:id', captureParams: true })
   @Roles('super_admin', 'admin')
   @Delete(':id/roles/:roleName')
   @ApiOperation({ summary: 'Remove a role from a user' })

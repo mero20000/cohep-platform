@@ -6,6 +6,7 @@ import { ChurchesService } from './churches.service';
 import { CreateChurchDto } from './dto/create-church.dto';
 import { UpdateChurchDto } from './dto/update-church.dto';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { Audited } from '../../common/decorators/audited.decorator';
 
 
 @ApiTags('churches')
@@ -27,6 +28,7 @@ export class ChurchesController {
     return this.churchesService.findOne(id);
   }
 
+  @Audited({ action: 'church.create', entityType: 'church', entityId: 'result:id' })
   @Roles('super_admin')
   @Post()
   @ApiOperation({ summary: 'Create a church' })
@@ -34,6 +36,7 @@ export class ChurchesController {
     return this.churchesService.create(dto);
   }
 
+  @Audited({ action: 'church.update', entityType: 'church', entityId: 'param:id', bodyKeys: true })
   @Roles('super_admin')
   @Patch(':id')
   @ApiOperation({ summary: 'Update a church' })
@@ -41,6 +44,7 @@ export class ChurchesController {
     return this.churchesService.update(id, dto);
   }
 
+  @Audited({ action: 'church.delete', entityType: 'church', entityId: 'param:id' })
   @Roles('super_admin')
   @Delete(':id')
   @ApiOperation({ summary: 'Delete a church (soft delete)' })
