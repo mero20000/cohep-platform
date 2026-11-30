@@ -8,7 +8,9 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: '*',
         allow: '/',
-        disallow: ['/dashboard', '/portal', '/student-portal', '/api', '/_next'],
+        // `/_next` is deliberately NOT disallowed: crawlers need the JS/CSS bundles
+        // under /_next/static to render the page. Only app/auth areas are blocked.
+        disallow: ['/dashboard', '/portal', '/student-portal', '/api'],
       },
     ],
     sitemap: `${BASE_URL}/sitemap.xml`,

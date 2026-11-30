@@ -30,7 +30,7 @@ const content = {
       curriculum: 'Curriculum',
       openSource: 'Open Source',
       community: 'Features',
-      signIn: 'Sign In',
+      signIn: 'Church sign in',
       getStarted: 'Register Your Church',
     },
     hero: {
@@ -242,7 +242,7 @@ const content = {
       curriculum: 'المنهج',
       openSource: 'مصدر مفتوح',
       community: 'المزايا',
-      signIn: 'تسجيل الدخول',
+      signIn: 'دخول الكنيسة',
       getStarted: 'سجّل كنيستك',
     },
     hero: {
@@ -843,7 +843,7 @@ export default function Home() {
             <span className="text-base sm:text-lg font-bold tracking-tight text-gray-900 hidden sm:block">COHEP</span>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-0.5" aria-label={isAr ? 'التنقل الرئيسي' : 'Main navigation'}>
+          <nav className="hidden min-[1140px]:flex items-center gap-0.5" aria-label={isAr ? 'التنقل الرئيسي' : 'Main navigation'}>
             {[
               { href: '#why', label: t.nav.whyMatters },
               { href: '#curriculum', label: t.nav.curriculum },
@@ -853,7 +853,7 @@ export default function Home() {
               const sectionId = item.href.replace('#', '')
               const isActive = activeSection === sectionId
               return (
-                <a key={item.href} href={item.href} className={`rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${isActive ? 'bg-gold-50 text-gold-700 font-semibold' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'}`}>
+                <a key={item.href} href={item.href} className={`whitespace-nowrap rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${isActive ? 'bg-gold-50 text-gold-700 font-semibold' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'}`}>
                   {item.label}
                   {isActive && <span className="ms-1.5 inline-block h-1 w-1 rounded-full bg-gold-500 align-middle" />}
                 </a>
@@ -869,11 +869,11 @@ export default function Home() {
             >
               {lang === 'en' ? 'عربي' : 'EN'}
             </button>
-            <Link href="/student-portal/login" className="hidden md:block">
-              <Button variant="ghost" size="lg" className="text-gray-600">{isAr ? 'دخول الطالب' : 'Student sign in'}</Button>
+            <Link href="/student-portal/login" className="hidden min-[1140px]:block">
+              <Button variant="ghost" size="lg" className="px-3 text-gray-600 whitespace-nowrap">{isAr ? 'دخول الطالب' : 'Student sign in'}</Button>
             </Link>
-            <Link href="/auth/login" className="hidden sm:block">
-              <Button variant="ghost" size="lg" className="text-gray-600">{t.nav.signIn}</Button>
+            <Link href="/auth/login" className="hidden md:block">
+              <Button variant="ghost" size="lg" className="px-3 text-gray-600 whitespace-nowrap">{t.nav.signIn}</Button>
             </Link>
             <Link href="/auth/register" className="hidden sm:block">
               <Button size="lg" className="bg-gold-500 text-gray-950 hover:bg-gold-400 shadow-lg shadow-gold-200/50">{t.nav.getStarted}</Button>
@@ -883,7 +883,7 @@ export default function Home() {
             </Link>
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="flex md:hidden h-11 w-11 items-center justify-center rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors"
+              className="flex min-[1140px]:hidden h-11 w-11 items-center justify-center rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors"
               aria-label={isAr ? 'فتح القائمة' : 'Open menu'}
               aria-expanded={mobileMenuOpen}
             >
@@ -894,7 +894,7 @@ export default function Home() {
           </div>
 
           {mobileMenuOpen && (
-            <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="absolute top-full left-0 right-0 border-b border-gray-200 bg-white shadow-lg md:hidden">
+            <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="absolute top-full left-0 right-0 border-b border-gray-200 bg-white shadow-lg min-[1140px]:hidden">
               <nav className="flex flex-col gap-1 p-4" aria-label={isAr ? 'التنقل الرئيسي' : 'Main navigation'}>
                 {[
                   { href: '#why', label: t.nav.whyMatters },
@@ -990,15 +990,15 @@ export default function Home() {
                   href="/auth/login?demo=1"
                   whileHover={reduce ? {} : { scale: 1.02 }}
                   whileTap={reduce ? {} : { scale: 0.98 }}
-                  className="flex items-center justify-center gap-2 px-6 sm:px-8 py-3 sm:py-3.5 bg-burgundy-500 hover:bg-burgundy-600 text-white font-semibold rounded-xl shadow-xl shadow-burgundy-500/25 transition-all text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-burgundy-500 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-950 h-12 sm:h-auto"
+                  className="flex items-center justify-center gap-2 px-6 sm:px-8 py-3 sm:py-3.5 border border-white/30 bg-white/5 hover:bg-white/10 hover:border-white/50 text-white font-semibold rounded-xl transition-all text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-950 h-12 sm:h-auto"
                 >
-                  🎵 {t.hero.cta2}
+                  <PlayCircle className="h-4 w-4" aria-hidden="true" /> {t.hero.cta2}
                 </motion.a>
                 <motion.a
                   href="#platform-preview"
                   whileHover={reduce ? {} : { scale: 1.02 }}
                   whileTap={reduce ? {} : { scale: 0.98 }}
-                  className="flex items-center justify-center gap-2 px-6 sm:px-8 py-3 sm:py-3.5 border border-white/15 text-white/70 hover:text-white hover:border-white/30 font-medium rounded-xl transition-all text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-950 h-12 sm:h-auto"
+                  className="flex items-center justify-center gap-2 px-4 sm:px-5 py-3 sm:py-3.5 text-white/80 hover:text-white underline-offset-4 hover:underline font-medium rounded-xl transition-colors text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-950 h-12 sm:h-auto"
                 >
                   {t.hero.cta3} <ArrowRight className="h-4 w-4 rtl-flip" />
                 </motion.a>
@@ -1286,30 +1286,38 @@ export default function Home() {
         </section>
 
         {/* ── HOW IT WORKS ──────────────────────────────────────────────── */}
-        <section aria-labelledby="how-heading" className="py-20 sm:py-28 bg-gray-100">
+        <section aria-labelledby="how-heading" className="py-16 sm:py-20 bg-gray-100">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <FadeIn className="mx-auto max-w-2xl text-center mb-16" variant="up">
-              <h2 id="how-heading" className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900">{t.howItWorks.headline}</h2>
+            <FadeIn className="mx-auto max-w-2xl text-center mb-12" variant="up">
+              <h2 id="how-heading" className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900 text-balance">{t.howItWorks.headline}</h2>
               <p className="mt-3 text-base text-gray-600">{isAr ? 'أربع خطوات تفصل كنيستك عن التعلم الحي.' : 'Four steps stand between your church and living, lasting learning.'}</p>
             </FadeIn>
-            <div className="relative mx-auto max-w-2xl">
+            {/* Compact stepper: vertical rail on mobile, horizontal on md+. Order is the information, so it stays an <ol>. */}
+            <ol role="list" className="relative mx-auto grid max-w-5xl gap-8 md:grid-cols-4 md:gap-6">
+              <span
+                aria-hidden="true"
+                className="absolute start-6 top-6 bottom-6 w-px bg-gold-700/25 md:bottom-auto md:end-6 md:h-px md:w-auto"
+              />
               {t.howItWorks.steps.map((step, i) => (
-                <div key={step.num} className="sticky top-4 sm:top-8 mb-5 sm:mb-8">
-                  <div className="relative overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-[0_18px_40px_-18px_rgba(0,0,0,0.18)]">
-                    <span className="pointer-events-none absolute -end-1 -top-7 select-none text-[7rem] font-bold leading-none text-gold-700/10" aria-hidden="true">
-                      {step.num}
-                    </span>
-                    <div className="relative flex min-h-[48dvh] sm:min-h-[55dvh] flex-col justify-center p-8 sm:p-12">
-                      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-linear-to-br from-gold-400 to-gold-600 text-white shadow-lg shadow-gold-200/50">
-                        <step.icon className="h-7 w-7" />
-                      </div>
-                      <h3 className="mt-6 text-2xl sm:text-3xl font-bold tracking-tight text-gray-900">{step.title}</h3>
-                      <p className="mt-3 max-w-md text-base sm:text-lg leading-relaxed text-gray-600">{step.desc}</p>
-                    </div>
+                <li
+                  key={step.num}
+                  className="reveal relative flex gap-4 md:flex-col md:gap-5"
+                  data-variant="up"
+                  style={i ? { transitionDelay: `${i * 0.08}s` } : undefined}
+                >
+                  <div className="relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-gold-400 to-gold-600 text-white shadow-md shadow-gold-200/50 ring-8 ring-gray-100">
+                    <step.icon className="h-6 w-6" aria-hidden="true" />
                   </div>
-                </div>
+                  <div className="min-w-0">
+                    <h3 className="text-lg font-bold tracking-tight text-gray-900">
+                      <span className="sr-only">{isAr ? `الخطوة ${i + 1}: ` : `Step ${i + 1}: `}</span>
+                      {step.title}
+                    </h3>
+                    <p className="mt-1.5 max-w-xs text-base leading-relaxed text-gray-600">{step.desc}</p>
+                  </div>
+                </li>
               ))}
-            </div>
+            </ol>
           </div>
         </section>
 
