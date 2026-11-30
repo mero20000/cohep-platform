@@ -196,11 +196,11 @@ export function GroupsTab() {
           <table className="w-full">
             <thead>
               <tr className="bg-gray-50 border-b border-gray-200">
-                <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الترتيب' : 'Order'}</th>
-                <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الاسم' : 'Name'}</th>
-                <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الوصف' : 'Description'}</th>
-                <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الحالة' : 'Status'}</th>
-                <th className="text-right px-4 py-2.5 text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الإجراءات' : 'Actions'}</th>
+                <th className="text-start px-4 py-2.5 text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الترتيب' : 'Order'}</th>
+                <th className="text-start px-4 py-2.5 text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الاسم' : 'Name'}</th>
+                <th className="text-start px-4 py-2.5 text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الوصف' : 'Description'}</th>
+                <th className="text-start px-4 py-2.5 text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الحالة' : 'Status'}</th>
+                <th className="text-end px-4 py-2.5 text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الإجراءات' : 'Actions'}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">

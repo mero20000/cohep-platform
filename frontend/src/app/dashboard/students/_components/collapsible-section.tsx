@@ -23,7 +23,7 @@ export function CollapsibleSection({ title, icon, children, defaultOpen = false,
           {icon && <div className="shrink-0 text-gray-400">{icon}</div>}
           <h4 className="text-sm font-semibold text-gray-900 truncate">{title}</h4>
           {badge !== undefined && (
-            <span className="text-xs text-gray-500 font-normal ml-1">
+            <span className="text-xs text-gray-500 font-normal ms-1">
               {typeof badge === 'number' ? `(${badge})` : `(${badge})`}
             </span>
           )}

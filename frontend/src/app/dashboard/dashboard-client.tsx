@@ -434,7 +434,7 @@ function HeroSection({ stats, churchLogo, churchName, loading }: { stats: Dashbo
         <Link href={`/dashboard/attendance?sessionId=${nextSession.id}`} className={`flex items-center justify-between gap-3 rounded-2xl bg-linear-to-r from-gold-500 to-amber-500 px-4 py-3 mb-3 shadow-lg shadow-black/15 hover:from-gold-400 hover:to-amber-400 active:scale-[0.99] transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/60 ${isRTL ? 'flex-row-reverse' : ''}`}>
           <span className={`flex items-center gap-2.5 min-w-0 ${isRTL ? 'flex-row-reverse' : ''}`}>
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 backdrop-blur-sm"><Calendar className="h-4 w-4 text-white" /></span>
-            <span className="text-left">
+            <span className="text-start">
               <span className="block text-xs font-semibold text-white/80 tracking-wide uppercase">{isRTL ? 'الجلسة القادمة' : 'Next session'}</span>
               <span className="block text-sm font-bold text-white truncate">{nextSession.level?.name || nextSession.level?.number ? `Level ${nextSession.level.number}` : ''}{nextSession.level?.name ? ` · ${nextLabel}` : nextLabel}</span>
             </span>
@@ -467,7 +467,7 @@ function ServantSection({ counts, loading }: { counts: ServantCounts | null; loa
      <h2 className="font-semibold text-gray-900">{lang === 'ar' ? 'الخدام' : 'Servants'}</h2>
     </div>
     <Link href="/dashboard/servants" className="text-xs text-blue-700 font-medium hover:text-blue-800 flex items-center gap-0.5 group">
-     {lang === 'ar' ? 'إدارة' : 'Manage'} <ChevronRight className="h-3 w-3 group-hover:translate-x-0.5 transition-transform" />
+     {lang === 'ar' ? 'إدارة' : 'Manage'} <ChevronRight className="h-3 w-3 group-hover:translate-x-0.5 transition-transform rtl-flip" />
     </Link>
    </div>
    <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-gray-100">
@@ -771,7 +771,7 @@ function LeaderboardSection({ stats, loading }: { stats: DashboardData | null; l
         <div className="text-sm font-semibold text-gray-900 truncate">{student.firstName} {student.lastName}</div>
         <div className="text-xs text-gray-500">{student.levelName || (lang === 'ar' ? `المستوى ${student.level}` : `Level ${student.level}`)} · <Star className="h-3 w-3 inline text-gold-400" /> {student.badgeCount} {lang === 'ar' ? 'شارات' : 'badges'}</div>
        </div>
-       <div className="text-right">
+       <div className="text-end">
         <div className="text-sm font-bold text-gray-900">{student.xp.toLocaleString('en-GB')}</div>
         <div className="text-xs text-gray-400 font-medium">{lang === 'ar' ? 'نقاط' : 'XP'}</div>
        </div>
@@ -945,7 +945,7 @@ function UpcomingSection({ stats, loading }: { stats: DashboardData | null; load
        <User className="h-3 w-3 inline" /> {sess.servant ? `${sess.servant.firstName} ${sess.servant.lastName}` : (lang === 'ar' ? 'غير معين' : 'Unassigned')} · {formatDate(sess.scheduledDate, lang === 'ar' ? 'ar-EG' : 'en-GB')} <span className="text-gold-700 font-medium">{formatTime(sess.scheduledDate, lang === 'ar' ? 'ar-EG' : 'en-GB')}</span>
       </div>
      </div>
-     <ChevronRight className="h-4 w-4 text-gray-300 group-hover:text-gold-700 group-hover:translate-x-0.5 transition-all" />
+     <ChevronRight className="h-4 w-4 text-gray-300 group-hover:text-gold-700 group-hover:translate-x-0.5 transition-all rtl-flip" />
     </motion.div>
      </Link>
    ))}
@@ -966,11 +966,11 @@ function RecentGradesSection({ stats, loading }: { stats: DashboardData | null; 
     <table className="min-w-full text-sm">
      <thead className="bg-gray-50/50 border-b border-(--hymn-border)">
       <tr>
-       <th className="px-5 py-2.5 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الطالب' : 'Student'}</th>
-       <th className="px-5 py-2.5 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'التقييم' : 'Assessment'}</th>
+       <th className="px-5 py-2.5 text-start text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الطالب' : 'Student'}</th>
+       <th className="px-5 py-2.5 text-start text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'التقييم' : 'Assessment'}</th>
        <th className="px-5 py-2.5 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الدرجة' : 'Score'}</th>
        <th className="px-5 py-2.5 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الحالة' : 'Status'}</th>
-       <th className="px-5 py-2.5 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'التاريخ' : 'Date'}</th>
+       <th className="px-5 py-2.5 text-end text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'التاريخ' : 'Date'}</th>
       </tr>
      </thead>
      <tbody className="divide-y divide-gray-100">
@@ -995,7 +995,7 @@ function RecentGradesSection({ stats, loading }: { stats: DashboardData | null; 
           {lang === 'ar' ? (g.passed ? 'ناجح' : 'راسب') : (g.passed ? 'Passed' : 'Failed')}
          </span>
         </td>
-        <td className="px-5 py-3 text-right text-xs text-gray-500">{formatDate(g.gradedAt, lang === 'ar' ? 'ar-EG' : 'en-GB')}</td>
+        <td className="px-5 py-3 text-end text-xs text-gray-500">{formatDate(g.gradedAt, lang === 'ar' ? 'ar-EG' : 'en-GB')}</td>
        </motion.tr>
       ))}
      </tbody>
@@ -1329,7 +1329,7 @@ export function TodaysSessionCard({ lang }: { lang: string }) {
           </button>
           <Link href={`/dashboard/attendance?sessionId=${session.id}&mode=exceptions`}
             className="text-sm font-medium text-emerald-600 hover:text-emerald-700 flex items-center gap-1">
-            {lang === 'ar' ? 'الحضور' : 'Attendance'} <ChevronRight className="h-4 w-4" />
+            {lang === 'ar' ? 'الحضور' : 'Attendance'} <ChevronRight className="h-4 w-4 rtl-flip" />
           </Link>
         </div>
       </div>
@@ -1422,7 +1422,7 @@ function WeekScheduleCard({ lang }: { lang: string }) {
           <h2 className="font-semibold text-gray-900">{lang === 'ar' ? 'جدول هذا الأسبوع' : 'This Week'}</h2>
         </div>
         <Link href="/dashboard/attendance" className="text-xs text-blue-700 font-medium hover:text-blue-800 flex items-center gap-0.5">
-          {lang === 'ar' ? 'الحضور' : 'Attendance'} <ChevronRight className="h-3 w-3" />
+          {lang === 'ar' ? 'الحضور' : 'Attendance'} <ChevronRight className="h-3 w-3 rtl-flip" />
         </Link>
       </div>
       <div className="p-4 overflow-x-auto">
@@ -1721,7 +1721,7 @@ function NextSessionHeader({ lang, dateLabel, scope }: { lang: string; dateLabel
           href="/dashboard/curriculum"
           className="text-xs text-blue-700 font-medium hover:text-blue-800 flex items-center gap-0.5"
         >
-          {lang === 'ar' ? 'المنهج' : 'Curriculum'} <ChevronRight className="h-3 w-3" />
+          {lang === 'ar' ? 'المنهج' : 'Curriculum'} <ChevronRight className="h-3 w-3 rtl-flip" />
         </Link>
       </div>
     </div>
@@ -2305,7 +2305,7 @@ function ServantWellbeingPanel({ lang, schoolId }: { lang: string; schoolId: str
                 <h3 className="text-sm font-semibold text-amber-800">
                   {t('Students to check in on', 'طلاب يستحقون متابعة')}
                 </h3>
-                <span className="ml-auto rounded-full bg-amber-200 px-2 py-0.5 text-xs font-bold text-amber-800">
+                <span className="ms-auto rounded-full bg-amber-200 px-2 py-0.5 text-xs font-bold text-amber-800">
                   {digest.absenceAlerts.length}
                 </span>
               </div>
@@ -2586,7 +2586,7 @@ export function MinistryDashboard({ data, loading, error, onRetry }: { data: any
         <div className="flex h-7 w-7 items-center justify-center rounded-full bg-(--hymn-surface-header) text-purple-600 ring-1 ring-purple-200/50"><Award className="h-4 w-4" /></div>
         <h2 className="font-semibold text-gray-900">{lang === 'ar' ? 'أحدث الدرجات' : 'Recent Grades'}</h2>
       </div>
-      <Link href="/dashboard/assessments" className="text-xs text-blue-700 font-medium hover:text-blue-800 flex items-center gap-0.5 group">{lang === 'ar' ? 'عرض الكل' : 'View all'}<ChevronRight className="h-3 w-3 group-hover:translate-x-0.5 transition-transform" /></Link>
+      <Link href="/dashboard/assessments" className="text-xs text-blue-700 font-medium hover:text-blue-800 flex items-center gap-0.5 group">{lang === 'ar' ? 'عرض الكل' : 'View all'}<ChevronRight className="h-3 w-3 group-hover:translate-x-0.5 transition-transform rtl-flip" /></Link>
      </div>
      <div className="divide-y divide-gray-100">
       {recentGrades.length === 0 ? (
@@ -2725,7 +2725,7 @@ function ServantDigestCard({ lang }: { lang: string }) {
               <span className="text-gray-600">
                 {data.nextSession.groupName} — {data.nextSession.levelName}
               </span>
-              <span className="text-xs text-gray-400 ml-auto">
+              <span className="text-xs text-gray-400 ms-auto">
                 {formatDate(data.nextSession.scheduledDate, lang === 'ar' ? 'ar-EG' : 'en-GB')}
               </span>
             </div>
@@ -2863,7 +2863,7 @@ function ChildCard({ child, lang }: { child: any; lang: string }) {
       </div>
      </div>
      {p && (
-      <div className="ml-auto">
+      <div className="ms-auto">
        <ProgressRing percent={p.progressPercent} />
       </div>
      )}
@@ -3313,7 +3313,7 @@ export default function DashboardPage() {
          <h2 className="font-semibold text-gray-900">{lang === 'ar' ? 'أفضل الطلاب' : 'Top Students'}</h2>
        </div>
        <Link href="/dashboard/gamification" className="text-xs text-blue-700 font-medium hover:text-blue-800 flex items-center gap-0.5 group">
-        {lang === 'ar' ? 'عرض الكل' : 'View all'} <ChevronRight className="h-3 w-3 group-hover:translate-x-0.5 transition-transform" />
+        {lang === 'ar' ? 'عرض الكل' : 'View all'} <ChevronRight className="h-3 w-3 group-hover:translate-x-0.5 transition-transform rtl-flip" />
        </Link>
       </div>
       <ErrorBoundary onRetry={handleRetry}>
@@ -3382,7 +3382,7 @@ export default function DashboardPage() {
          <h2 className="font-semibold text-gray-900">{lang === 'ar' ? 'الدرجات الأخيرة' : 'Recent Grades'}</h2>
        </div>
        <Link href="/dashboard/assessments" className="text-xs text-blue-700 font-medium hover:text-blue-800 flex items-center gap-0.5 group">
-        {lang === 'ar' ? 'عرض الكل' : 'View all'} <ChevronRight className="h-3 w-3 group-hover:translate-x-0.5 transition-transform" />
+        {lang === 'ar' ? 'عرض الكل' : 'View all'} <ChevronRight className="h-3 w-3 group-hover:translate-x-0.5 transition-transform rtl-flip" />
        </Link>
       </div>
       <RecentGradesSection stats={primary.data?.stats ?? null} loading={primary.loading} />

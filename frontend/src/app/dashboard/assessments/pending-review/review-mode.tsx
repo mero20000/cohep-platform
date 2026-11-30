@@ -128,11 +128,11 @@ export function ReviewMode({ open, items, startIndex, onClose, onMarked, onRetur
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1 text-xs text-gray-500">
             <Button size="icon" variant="ghost" onClick={() => step(-1)} disabled={index === 0} aria-label={t('Previous', 'السابق')}>
-              <ChevronLeft className="h-4 w-4" />
+              <ChevronLeft className="h-4 w-4 rtl-flip" />
             </Button>
             <span>{index + 1} / {items.length}</span>
             <Button size="icon" variant="ghost" onClick={() => step(1)} disabled={index >= items.length - 1} aria-label={t('Next', 'التالي')}>
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight className="h-4 w-4 rtl-flip" />
             </Button>
           </div>
           <div className="flex items-center gap-2">

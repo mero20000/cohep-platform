@@ -132,7 +132,7 @@ export default function SubmissionReview() {
       <div className="sticky top-0 z-10 bg-white border-b border-gray-200">
         <div className="max-w-4xl mx-auto px-4 py-4 flex items-center gap-3">
           <button onClick={() => router.back()} className="p-2 hover:bg-gray-100 rounded-lg">
-            <ArrowLeft className="h-5 w-5" />
+            <ArrowLeft className="h-5 w-5 rtl-flip" />
           </button>
           <div className="flex-1">
             <h1 className="text-lg font-bold text-gray-900">{assessment.titleAr || assessment.title}</h1>

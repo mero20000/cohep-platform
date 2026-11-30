@@ -261,7 +261,7 @@ export function CalendarTab() {
                 <div className={`h-2.5 w-2.5 rounded-full shrink-0 ${year.isCurrent ? 'bg-green-500' : 'bg-gray-300'}`} />
                 <div>
                   <span className="text-sm font-medium text-gray-900">{year.name}</span>
-                  {year.isCurrent && <span className="ml-2 text-xs font-medium text-green-600 bg-green-50 px-1.5 py-0.5 rounded">{lang === 'ar' ? 'الحالي' : 'Current'}</span>}
+                  {year.isCurrent && <span className="ms-2 text-xs font-medium text-green-600 bg-green-50 px-1.5 py-0.5 rounded">{lang === 'ar' ? 'الحالي' : 'Current'}</span>}
                   <div className="text-xs text-gray-400 mt-0.5">
                     {new Date(year.startDate).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })}
                     {' — '}
@@ -497,7 +497,7 @@ export function CalendarTab() {
                       const isAvailable = opt.value === 'available' || opt.value === 'revision'
                       setWeekForm({ ...weekForm, status: opt.value, isAvailable })
                     }}
-                    className={`px-3 py-2 rounded-lg border-2 text-sm font-medium transition-all text-left ${
+                    className={`px-3 py-2 rounded-lg border-2 text-sm font-medium transition-all text-start ${
                       weekForm.status === opt.value
                         ? `${opt.color} border-current shadow-xs`
                         : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'

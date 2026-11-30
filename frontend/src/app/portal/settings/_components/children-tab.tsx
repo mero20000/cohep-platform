@@ -128,7 +128,7 @@ export function ChildrenTab() {
         <div className="flex items-center gap-3 text-red-600">
           <AlertCircle className="h-5 w-5" />
           <p className="text-sm">{error}</p>
-          <Button onClick={load} variant="link" className="ml-auto text-sm text-blue-700">{t('Retry', 'إعادة المحاولة')}</Button>
+          <Button onClick={load} variant="link" className="ms-auto text-sm text-blue-700">{t('Retry', 'إعادة المحاولة')}</Button>
         </div>
       </div>
     )
@@ -144,13 +144,13 @@ export function ChildrenTab() {
         </div>
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
             <input
               value={linkCode}
               onChange={e => setLinkCode(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter') handleLink() }}
               placeholder={t('Student code (e.g. STU-0001)', 'كود الطالب (مثال STU-0001)')}
-              className="w-full rounded-lg border border-gray-300 bg-white pl-10 pr-3 py-2.5 text-sm focus:border-gold-400 focus:outline-hidden focus:ring-2 focus:ring-gold-200"
+              className="w-full rounded-lg border border-gray-300 bg-white ps-10 pe-3 py-2.5 text-sm focus:border-gold-400 focus:outline-hidden focus:ring-2 focus:ring-gold-200"
             />
           </div>
           <input

@@ -212,12 +212,12 @@ export default function PortalPage() {
         <p className="text-xs text-blue-700/80 mb-3">{t("Enter the student code from your child's enrollment card and their date of birth to connect their account.", 'أدخل كود الطالب الموجود ببطاقة التسجيل مع تاريخ ميلاده لربط حسابه.')}</p>
         <div className="flex flex-col gap-3 sm:flex-row">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
             <input
               value={studentCode}
               onChange={e => setStudentCode(e.target.value)}
               placeholder={t('Student code (e.g. STU-0001)', 'كود الطالب (مثال STU-0001)')}
-              className="w-full rounded-lg border border-gray-300 bg-white pl-10 pr-3 py-2.5 text-sm focus:border-gold-400 focus:outline-hidden focus:ring-2 focus:ring-gold-200"
+              className="w-full rounded-lg border border-gray-300 bg-white ps-10 pe-3 py-2.5 text-sm focus:border-gold-400 focus:outline-hidden focus:ring-2 focus:ring-gold-200"
             />
           </div>
           <input
@@ -287,7 +287,7 @@ export default function PortalPage() {
                       {secondaryName && (
                         <span className="text-sm text-gray-400 font-medium truncate">{secondaryName}</span>
                       )}
-                      <ChevronRight className="h-4 w-4 text-gray-300 group-hover:text-gold-700 transition-colors ml-auto shrink-0 rtl:rotate-180" />
+                      <ChevronRight className="h-4 w-4 text-gray-300 group-hover:text-gold-700 transition-colors ms-auto shrink-0 rtl:rotate-180" />
                     </div>
                     <div className="flex flex-wrap items-center gap-2 mt-1.5">
                       {relLabel && (

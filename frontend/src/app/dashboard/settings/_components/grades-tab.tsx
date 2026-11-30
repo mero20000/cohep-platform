@@ -271,12 +271,12 @@ export function GradesTab() {
               <table className="w-full">
                 <thead>
                   <tr className="border-b border-gray-100 bg-gray-50/50">
-                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">{t('Grade', 'الصف')}</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">{t('Weekday', 'اليوم')}</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">{t('Group', 'المجموعة')}</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">{t('Students', 'الطلاب')}</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">{t('Status', 'الحالة')}</th>
-                    <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500">{t('Actions', 'الإجراءات')}</th>
+                    <th className="px-6 py-3 text-start text-xs font-medium uppercase tracking-wider text-gray-500">{t('Grade', 'الصف')}</th>
+                    <th className="px-6 py-3 text-start text-xs font-medium uppercase tracking-wider text-gray-500">{t('Weekday', 'اليوم')}</th>
+                    <th className="px-6 py-3 text-start text-xs font-medium uppercase tracking-wider text-gray-500">{t('Group', 'المجموعة')}</th>
+                    <th className="px-6 py-3 text-start text-xs font-medium uppercase tracking-wider text-gray-500">{t('Students', 'الطلاب')}</th>
+                    <th className="px-6 py-3 text-start text-xs font-medium uppercase tracking-wider text-gray-500">{t('Status', 'الحالة')}</th>
+                    <th className="px-6 py-3 text-end text-xs font-medium uppercase tracking-wider text-gray-500">{t('Actions', 'الإجراءات')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -306,7 +306,7 @@ export function GradesTab() {
                           </Badge>
                         </button>
                       </td>
-                      <td className="px-6 py-3.5 text-right" data-label={t('Actions', 'الإجراءات')}>
+                      <td className="px-6 py-3.5 text-end" data-label={t('Actions', 'الإجراءات')}>
                         <div className="flex items-center justify-end gap-1">
                           <Button variant="ghost" size="icon" onClick={() => openEdit(grade)} aria-label={`${t('Edit', 'تعديل')} ${grade.name}`} title={t('Edit', 'تعديل')}
                             className="rounded-lg p-1.5 text-gray-400 hover:bg-amber-50 hover:text-amber-600">

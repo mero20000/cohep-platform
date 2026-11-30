@@ -147,7 +147,7 @@ export default function HymnReviewPage() {
             <ClipboardList className="h-4 w-4" />
             {t('Pending', 'في الانتظار')}
             {pending.length > 0 && (
-              <span className="ml-1 rounded-full bg-amber-100 text-amber-700 px-1.5 py-0.5 text-xs font-medium">{pending.length}</span>
+              <span className="ms-1 rounded-full bg-amber-100 text-amber-700 px-1.5 py-0.5 text-xs font-medium">{pending.length}</span>
             )}
           </button>
           <button

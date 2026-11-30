@@ -158,7 +158,7 @@ export function RolesPermissionsTab() {
                       className={`w-full flex items-center justify-between px-4 py-3 ${cc.bg} hover:brightness-95 transition-all`}>
                       <div className="flex items-center gap-3">
                         {Icon && <Icon className={`h-5 w-5 ${cc.icon}`} />}
-                        <div className="text-left">
+                        <div className="text-start">
                           <span className="text-sm font-medium text-gray-900">{lang === 'ar' ? role.labelAr : role.label}</span>
                           <span className="mx-2 text-xs text-gray-400">&middot;</span>
                           <span className="text-xs text-gray-500">{role.value}</span>
@@ -194,7 +194,7 @@ export function RolesPermissionsTab() {
                           </div>
                         </div>
 
-                        <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
+                        <div className="space-y-3 max-h-96 overflow-y-auto pe-1">
                           {PERM_GROUPS.map(group => {
                             const allOn = group.perms.every(p => perms.includes(p.key))
                             const someOn = group.perms.some(p => perms.includes(p.key))

@@ -738,7 +738,7 @@ export default function SessionsPage() {
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative" ref={exportMenuRef}>
             <Button variant="outline" size="sm" onClick={() => setExportMenuOpen(!exportMenuOpen)}>
-              <Download className="h-3.5 w-3.5" />{lang === 'ar' ? 'تصدير' : 'Export'}<ChevronDown className="h-3 w-3 ml-1" />
+              <Download className="h-3.5 w-3.5" />{lang === 'ar' ? 'تصدير' : 'Export'}<ChevronDown className="h-3 w-3 ms-1" />
             </Button>
             {exportMenuOpen && <div className="absolute right-0 top-full mt-1 w-44 rounded-md border bg-white shadow-lg z-50">
               <button className="flex w-full items-center gap-2 px-3 py-2 text-sm hover:bg-gray-100" onClick={() => handleExport('xlsx')}><FileSpreadsheet className="h-4 w-4 text-green-600" />{lang === 'ar' ? 'تصدير XLSX' : 'Export XLSX'}</button>

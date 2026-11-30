@@ -257,13 +257,13 @@ export default function ParentsPage() {
         </div>
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
             <input
               value={code}
               onChange={(e) => setCode(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') link() }}
               placeholder={lang === 'ar' ? 'أدخل كود الطالب (مثل 18192)' : 'Enter student code (e.g. 18192)'}
-              className="w-full rounded-lg border border-gray-200 bg-white pl-10 pr-4 py-3 text-sm shadow-xs focus:border-gold-500 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20"
+              className="w-full rounded-lg border border-gray-200 bg-white ps-10 pe-4 py-3 text-sm shadow-xs focus:border-gold-500 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20"
             />
           </div>
           <input

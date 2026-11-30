@@ -172,7 +172,7 @@ export default function BriefingPage() {
               </p>
             </div>
           </div>
-          <div className="text-right shrink-0">
+          <div className="text-end shrink-0">
             <div className="text-xs text-gray-500">{georgianLabel}</div>
             {countdownLabel && (
               <div className="flex items-center gap-1 justify-end mt-0.5 text-xs text-blue-600 font-medium">

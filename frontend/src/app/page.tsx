@@ -544,7 +544,7 @@ function PreviewCarousel({ isAr }: { isAr: boolean }) {
           className="rounded-[14px] bg-linear-to-br from-gray-800 to-gray-900 p-2 sm:p-3 shadow-2xl shadow-gray-900/50 border border-gray-700/50"
         >
           <div className="flex items-center justify-center mb-2 sm:mb-3 relative">
-            <div className="hidden sm:flex absolute left-3 items-center gap-1.5">
+            <div className="hidden sm:flex absolute start-3 items-center gap-1.5">
               <motion.div
                 animate={{ opacity: [0.5, 1, 0.5] }}
                 transition={{ duration: 2, repeat: Infinity }}
@@ -623,7 +623,7 @@ function DashboardPreview({ isAr }: { isAr: boolean }) {
         <div className="h-6 w-6 rounded-full bg-gray-100 flex items-center justify-center text-[9px] font-bold text-gray-500">SA</div>
       </div>
       <div className="flex flex-1 overflow-hidden">
-        <div className="hidden sm:flex w-28 flex-col gap-1 border-r border-gray-100 bg-white p-2">
+        <div className="hidden sm:flex w-28 flex-col gap-1 border-e border-gray-100 bg-white p-2">
           {['Dashboard','Curriculum','Students','Attendance','Gamification'].map((item, i) => (
             <div key={item} className={`flex items-center gap-2 rounded-md px-2 py-1.5 ${i === 0 ? 'bg-gold-50' : ''}`}>
               <div className={`h-2.5 w-2.5 rounded-sm ${i === 0 ? 'bg-gold-500' : 'bg-gray-200'}`} />
@@ -831,7 +831,7 @@ export default function Home() {
 
   return (
     <div className={`min-h-screen bg-white ${isAr ? 'rtl' : 'ltr'}`} dir={isAr ? 'rtl' : 'ltr'}>
-      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-100 focus:rounded-lg focus:bg-gold-500 focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-gray-950 focus:shadow-lg">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-100 focus:rounded-lg focus:bg-gold-500 focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-gray-950 focus:shadow-lg">
         {isAr ? 'تخطي إلى المحتوى' : 'Skip to content'}
       </a>
 
@@ -855,7 +855,7 @@ export default function Home() {
               return (
                 <a key={item.href} href={item.href} className={`rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${isActive ? 'bg-gold-50 text-gold-700 font-semibold' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'}`}>
                   {item.label}
-                  {isActive && <span className="ml-1.5 inline-block h-1 w-1 rounded-full bg-gold-500 align-middle" />}
+                  {isActive && <span className="ms-1.5 inline-block h-1 w-1 rounded-full bg-gold-500 align-middle" />}
                 </a>
               )
             })}
@@ -957,7 +957,7 @@ export default function Home() {
               </h1>
 
               <div
-                className="reveal mb-8 border-l-2 border-gold-500/60 pl-5 sm:pl-6 text-left mx-auto max-w-2xl"
+                className="reveal mb-8 border-s-2 border-gold-500/60 ps-5 sm:ps-6 text-start mx-auto max-w-2xl"
                 data-variant="left"
                 style={{ direction: isAr ? 'rtl' : 'ltr', borderLeft: isAr ? 'none' : undefined, borderRight: isAr ? '2px solid rgba(214, 166, 75, 0.6)' : undefined, paddingLeft: isAr ? '0' : undefined, paddingRight: isAr ? '1.25rem' : '0', transitionDelay: '0.3s' }}
               >
@@ -1090,7 +1090,7 @@ export default function Home() {
               className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-medium text-burgundy-900 bg-burgundy-100 hover:bg-burgundy-200 rounded-lg transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-burgundy-500 focus-visible:ring-offset-2"
             >
               {isAr ? 'اكتشف من يخدمه COHEP' : 'Meet the people COHEP serves'}
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-4 w-4 rtl-flip" />
             </a>
           </FadeIn>
         </section>
@@ -1170,7 +1170,7 @@ export default function Home() {
               className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-medium text-burgundy-900 bg-burgundy-100 hover:bg-burgundy-200 rounded-lg transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-burgundy-500 focus-visible:ring-offset-2"
             >
               {isAr ? 'استكشف منهجنا الشامل' : 'Explore our complete curriculum'}
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-4 w-4 rtl-flip" />
             </a>
           </FadeIn>
         </section>
@@ -1296,7 +1296,7 @@ export default function Home() {
               {t.howItWorks.steps.map((step, i) => (
                 <div key={step.num} className="sticky top-4 sm:top-8 mb-5 sm:mb-8">
                   <div className="relative overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-[0_18px_40px_-18px_rgba(0,0,0,0.18)]">
-                    <span className="pointer-events-none absolute -right-1 -top-7 select-none text-[7rem] font-bold leading-none text-gold-700/10" aria-hidden="true">
+                    <span className="pointer-events-none absolute -end-1 -top-7 select-none text-[7rem] font-bold leading-none text-gold-700/10" aria-hidden="true">
                       {step.num}
                     </span>
                     <div className="relative flex min-h-[48dvh] sm:min-h-[55dvh] flex-col justify-center p-8 sm:p-12">
@@ -1321,7 +1321,7 @@ export default function Home() {
               className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-medium text-burgundy-900 bg-burgundy-100 hover:bg-burgundy-200 rounded-lg transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-burgundy-500 focus-visible:ring-offset-2"
             >
               {isAr ? 'COHEP مفتوح المصدر وآمن' : 'Built open-source, built to last'}
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-4 w-4 rtl-flip" />
             </a>
           </FadeIn>
         </section>
@@ -1438,7 +1438,7 @@ export default function Home() {
                   className="w-full px-4 sm:px-6 py-3 sm:py-4 rounded-xl border-2 border-gray-200 bg-white text-gray-900 placeholder:text-gray-500 focus:border-gold-500 focus:outline-hidden focus:ring-2 focus:ring-gold-500/20 transition-all"
                   aria-label={isAr ? 'ابحث عن أسئلة شائعة' : 'Search FAQ'}
                 />
-                <SearchIcon className="absolute right-4 sm:right-5 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400 pointer-events-none" />
+                <SearchIcon className="absolute end-4 sm:end-5 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400 pointer-events-none" />
               </div>
             </FadeIn>
 
@@ -1455,12 +1455,12 @@ export default function Home() {
                       <button
                         id={`faq-q-${i}`}
                         onClick={() => setOpenFaq(openFaq === i ? null : i)}
-                        className="flex w-full items-center justify-between p-5 text-sm font-semibold text-gray-900 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2 hover:bg-gold-50/50 transition-colors"
+                        className="flex w-full items-center justify-between p-5 text-sm font-semibold text-gray-900 text-start focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2 hover:bg-gold-50/50 transition-colors"
                         aria-expanded={openFaq === i}
                         aria-controls={`faq-panel-${i}`}
                       >
                         <span>{item.q}</span>
-                        <ChevronRight className={`h-4 w-4 text-gray-500 shrink-0 transition-transform duration-200 rtl-flip ml-3 ${openFaq === i ? 'rotate-90' : ''}`} aria-hidden="true" />
+                        <ChevronRight className={`h-4 w-4 text-gray-500 shrink-0 transition-transform duration-200 rtl-flip ms-3 ${openFaq === i ? 'rotate-90' : ''}`} aria-hidden="true" />
                       </button>
                       <AnimatePresence initial={false}>
                         {openFaq === i && (
@@ -1562,7 +1562,7 @@ export default function Home() {
               className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-medium text-burgundy-900 bg-burgundy-100 hover:bg-burgundy-200 rounded-lg transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-burgundy-500 focus-visible:ring-offset-2"
             >
               {isAr ? 'جاهز للبدء؟' : 'Ready to get started?'}
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-4 w-4 rtl-flip" />
             </a>
           </FadeIn>
         </section>

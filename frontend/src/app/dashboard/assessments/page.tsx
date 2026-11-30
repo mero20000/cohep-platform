@@ -660,7 +660,7 @@ export default function AssessmentsPage() {
         <span className="text-sm text-gray-700">
           {a.group?.name || '—'}
           {(a.metadata?.gender === 'male' || a.metadata?.gender === 'female') && (
-            <span className="ml-2"><Badge variant="info" size="sm">
+            <span className="ms-2"><Badge variant="info" size="sm">
               {a.metadata.gender === 'male' ? (lang === 'ar' ? 'أولاد فقط' : 'Boys only') : (lang === 'ar' ? 'بنات فقط' : 'Girls only')}
             </Badge></span>
           )}
@@ -731,7 +731,7 @@ export default function AssessmentsPage() {
     {
       key: 'actions',
       header: '',
-      className: 'text-right',
+      className: 'text-end',
       render: (a: Assessment) => (
         <div className="flex items-center justify-end gap-1">
           <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); openStudents(a) }}
@@ -846,7 +846,7 @@ export default function AssessmentsPage() {
               </div>
               <button onClick={batchNext}
                 className="mt-3 w-full rounded-xl border border-gray-200 py-2.5 text-sm text-gray-500 hover:bg-gray-50 transition-colors flex items-center justify-center gap-1.5">
-                <ChevronRight className="h-4 w-4" />
+                <ChevronRight className="h-4 w-4 rtl-flip" />
                 {lang === 'ar' ? 'تخطي' : 'Skip'}
               </button>
             </div>
@@ -863,7 +863,7 @@ export default function AssessmentsPage() {
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative" ref={exportMenuRef}>
             <Button variant="outline" size="sm" onClick={() => setExportMenuOpen(!exportMenuOpen)}>
-              <Download className="h-4 w-4" />{lang === 'ar' ? 'تصدير' : 'Export'}<ChevronDown className="h-3 w-3 ml-1" />
+              <Download className="h-4 w-4" />{lang === 'ar' ? 'تصدير' : 'Export'}<ChevronDown className="h-3 w-3 ms-1" />
             </Button>
             {exportMenuOpen && <div className="absolute right-0 top-full mt-1 w-44 rounded-md border bg-white shadow-lg z-50">
               <button className="flex w-full items-center gap-2 px-3 py-2 text-sm hover:bg-gray-100" onClick={() => handleExport('xlsx')}><FileSpreadsheet className="h-4 w-4 text-green-600" />{lang === 'ar' ? 'تصدير XLSX' : 'Export XLSX'}</button>
@@ -1212,7 +1212,7 @@ export default function AssessmentsPage() {
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
                   </div>
-                  <div className="grid grid-cols-2 gap-2 pl-6">
+                  <div className="grid grid-cols-2 gap-2 ps-6">
                     <div>
                       <label className="mb-1 block text-xs font-medium text-gray-600">
                         {lang === 'ar' ? 'النوع' : 'Type'}
@@ -1247,7 +1247,7 @@ export default function AssessmentsPage() {
                         const questions = [...form.questions]; questions[qi].options = e.target.value; updateForm({ questions })
                       }} aria-label={lang === 'ar' ? 'الخيارات (واحد لكل سطر)' : 'Options (one per line)'}
                         rows={3}
-                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gold-500 focus:outline-hidden focus:ring-1 focus:ring-blue-500 pl-6" />
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gold-500 focus:outline-hidden focus:ring-1 focus:ring-blue-500 ps-6" />
                     </div>
                   )}
                   <div>
@@ -1257,7 +1257,7 @@ export default function AssessmentsPage() {
                     <input value={q.correctAnswer} onChange={e => {
                       const questions = [...form.questions]; questions[qi].correctAnswer = e.target.value; updateForm({ questions })
                     }} aria-label={lang === 'ar' ? 'الإجابة الصحيحة' : 'Correct answer'}
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gold-500 focus:outline-hidden focus:ring-1 focus:ring-blue-500 pl-6" />
+                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gold-500 focus:outline-hidden focus:ring-1 focus:ring-blue-500 ps-6" />
                   </div>
                 </div>
               ))}
@@ -1278,11 +1278,11 @@ export default function AssessmentsPage() {
         <div className="flex items-center gap-2 mb-4 border-b border-gray-100 pb-3">
           <button onClick={() => setShowReport(false)}
             className={`rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${!showReport ? 'bg-blue-50 text-blue-700' : 'text-gray-500 hover:text-gray-700'}`}>
-            <Users className="h-4 w-4 inline mr-1.5" />{lang === 'ar' ? 'تعيين' : 'Assign'}
+            <Users className="h-4 w-4 inline me-1.5" />{lang === 'ar' ? 'تعيين' : 'Assign'}
           </button>
           <button onClick={() => setShowReport(true)}
             className={`rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${showReport ? 'bg-blue-50 text-blue-700' : 'text-gray-500 hover:text-gray-700'}`}>
-            <FileText className="h-4 w-4 inline mr-1.5" />{lang === 'ar' ? 'تقرير' : 'Report'}
+            <FileText className="h-4 w-4 inline me-1.5" />{lang === 'ar' ? 'تقرير' : 'Report'}
           </button>
         </div>
 
@@ -1342,7 +1342,7 @@ export default function AssessmentsPage() {
                       <div className="flex-1 min-w-0">
                         <div className="text-sm font-medium text-gray-900 truncate">
                           {r.firstName} {r.lastName}
-                          {r.gradeName && <span className="ml-2 text-xs text-gray-500">{r.gradeName}</span>}
+                          {r.gradeName && <span className="ms-2 text-xs text-gray-500">{r.gradeName}</span>}
                         </div>
                         <div className="text-xs text-gray-500 font-mono">{r.studentCode || '—'}</div>
                         <a
@@ -1361,7 +1361,7 @@ export default function AssessmentsPage() {
                       ) : r.submissionStatus === 'completed' ? (
                         <>
                           <div className="flex items-center gap-2">
-                            <span className="text-sm font-semibold text-gray-900 min-w-12 text-right">{r.mark ?? '—'}</span>
+                            <span className="text-sm font-semibold text-gray-900 min-w-12 text-end">{r.mark ?? '—'}</span>
                             <span className="text-xs text-gray-500">{r.maxMark}</span>
                             <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700">{lang === 'ar' ? 'مكتمل' : 'Completed'}</span>
                             {r.markedBy && (
@@ -1410,7 +1410,7 @@ export default function AssessmentsPage() {
                             }}
                             aria-label={lang === 'ar' ? `درجة ${r.firstName} ${r.lastName}` : `Mark for ${r.firstName} ${r.lastName}`}
                             placeholder={`/ ${r.maxMark}`}
-                            className="w-20 rounded-lg border border-gray-300 px-2 py-1.5 text-sm text-right focus:border-gold-500 focus:outline-hidden focus:ring-1 focus:ring-blue-500"
+                            className="w-20 rounded-lg border border-gray-300 px-2 py-1.5 text-sm text-end focus:border-gold-500 focus:outline-hidden focus:ring-1 focus:ring-blue-500"
                           />
                           <Button
                             size="sm"
@@ -1458,7 +1458,7 @@ export default function AssessmentsPage() {
                 >
                 <Printer className="h-3.5 w-3.5" /> {lang === 'ar' ? 'طباعة' : 'Print'}
               </Button>
-              <div className="ml-auto text-xs text-gray-500">
+              <div className="ms-auto text-xs text-gray-500">
                 {lang === 'ar' ? `${reportStats.assigned} تم التعيين · ${reportStats.graded} تم التقييم · ${reportStats.passed} نجح` : `${reportStats.assigned} assigned · ${reportStats.graded} graded · ${reportStats.passed} passed`}
               </div>
             </div>
@@ -1471,12 +1471,12 @@ export default function AssessmentsPage() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-gray-50 border-b border-gray-200">
-                      <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الكود' : 'Code'}</th>
-                      <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الطالب' : 'Student'}</th>
-                      <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الصف' : 'Grade'}</th>
-                      <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الحالة' : 'Status'}</th>
-                      <th className="px-3 py-2.5 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الدرجة' : 'Mark'}</th>
-                      <th className="px-3 py-2.5 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'القصوى' : 'Max'}</th>
+                      <th className="px-3 py-2.5 text-start text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الكود' : 'Code'}</th>
+                      <th className="px-3 py-2.5 text-start text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الطالب' : 'Student'}</th>
+                      <th className="px-3 py-2.5 text-start text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الصف' : 'Grade'}</th>
+                      <th className="px-3 py-2.5 text-start text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الحالة' : 'Status'}</th>
+                      <th className="px-3 py-2.5 text-end text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الدرجة' : 'Mark'}</th>
+                      <th className="px-3 py-2.5 text-end text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'القصوى' : 'Max'}</th>
                       <th className="px-3 py-2.5 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'النتيجة' : 'Result'}</th>
                     </tr>
                   </thead>
@@ -1493,8 +1493,8 @@ export default function AssessmentsPage() {
                               {r.submissionStatus === 'completed' ? (lang === 'ar' ? 'مكتمل' : 'completed') : r.submissionStatus === 'submitted' ? (lang === 'ar' ? 'بانتظار التقييم' : 'awaiting marking') : r.submissionStatus === 'assigned' ? (lang === 'ar' ? 'تم التعيين' : 'assigned') : r.submissionStatus || '—'}
                             </Badge>
                           </td>
-                                                    <td data-label={lang === 'ar' ? 'الدرجة' : 'Mark'} className="px-3 py-2.5 text-sm text-right font-medium">{r.mark !== null ? r.mark : '—'}</td>
-                          <td data-label={lang === 'ar' ? 'القصوى' : 'Max'} className="px-3 py-2.5 text-sm text-right text-gray-500">{r.maxMark}</td>
+                                                    <td data-label={lang === 'ar' ? 'الدرجة' : 'Mark'} className="px-3 py-2.5 text-sm text-end font-medium">{r.mark !== null ? r.mark : '—'}</td>
+                          <td data-label={lang === 'ar' ? 'القصوى' : 'Max'} className="px-3 py-2.5 text-sm text-end text-gray-500">{r.maxMark}</td>
                           <td data-label={lang === 'ar' ? 'النتيجة' : 'Result'} className="px-3 py-2.5 text-center">
                             {r.mark !== null ? (
                               <span className={`inline-flex items-center gap-1 text-xs font-bold ${isPass ? 'text-green-600' : 'text-red-600'}`}>

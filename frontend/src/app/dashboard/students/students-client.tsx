@@ -342,7 +342,7 @@ export default function StudentsClient() {
         <div className="flex flex-wrap items-center gap-3">
           {can('student:edit')&&<Button variant="outline" size="sm" onClick={()=>setShowDuplicates(true)} title={t('Find duplicate students','البحث عن طلاب مكررين')}><Copy className="h-4 w-4"/><span className="hidden sm:inline">{t('Duplicates','مكررون')}</span></Button>}
           {can('student:export')&&<div className="relative" ref={exportMenuRef}>
-            <Button variant="outline" size="sm" onClick={()=>setExportMenuOpen(!exportMenuOpen)}><Download className="h-4 w-4"/>{t('Export','تصدير')}<ChevronDown className="h-3 w-3 ml-1"/></Button>
+            <Button variant="outline" size="sm" onClick={()=>setExportMenuOpen(!exportMenuOpen)}><Download className="h-4 w-4"/>{t('Export','تصدير')}<ChevronDown className="h-3 w-3 ms-1"/></Button>
             {exportMenuOpen&&<div className="absolute right-0 top-full mt-1 w-44 rounded-md border bg-white shadow-lg z-50">
               <button className="flex w-full items-center gap-2 px-3 py-2 text-sm hover:bg-gray-100" onClick={()=>handleExport('xlsx')}><FileSpreadsheet className="h-4 w-4 text-green-600"/>{t('Export XLSX','تصدير XLSX')}</button>
               <button className="flex w-full items-center gap-2 px-3 py-2 text-sm hover:bg-gray-100" onClick={()=>handleExport('pdf')}><FileText className="h-4 w-4 text-red-600"/>{t('Export PDF','تصدير PDF')}</button>

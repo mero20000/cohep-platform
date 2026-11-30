@@ -216,7 +216,7 @@ function FindingRow({ f, checked, onToggle }: { f: IntegrityFinding; checked: bo
       <div className="min-w-0 flex-1 text-sm">
         <div className="font-medium text-gray-900">
           {f.student.name}
-          <span className="ml-2 text-xs font-normal text-gray-500">
+          <span className="ms-2 text-xs font-normal text-gray-500">
             {[f.student.studentCode, f.student.levelName, f.student.groupName].filter(Boolean).join(' · ')}
           </span>
         </div>

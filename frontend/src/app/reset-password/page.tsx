@@ -174,13 +174,13 @@ function ResetPasswordForm() {
             autoComplete="new-password"
             required
             minLength={8}
-            className="w-full rounded-xl border border-gray-300 px-4 py-3 pr-11 text-sm focus:border-gold-500 focus:outline-hidden focus:ring-2 focus:ring-gold-500/20 transition-colors"
+            className="w-full rounded-xl border border-gray-300 px-4 py-3 pe-11 text-sm focus:border-gold-500 focus:outline-hidden focus:ring-2 focus:ring-gold-500/20 transition-colors"
             placeholder="At least 8 characters"
           />
           <button
             type="button"
             onClick={() => setShowPw(v => !v)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+            className="absolute end-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
             aria-label={showPw ? 'Hide password' : 'Show password'}
           >
             {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -224,7 +224,7 @@ function ResetPasswordForm() {
             onChange={e => setConfirm(e.target.value)}
             autoComplete="new-password"
             required
-            className={`w-full rounded-xl border px-4 py-3 pr-11 text-sm focus:outline-hidden focus:ring-2 transition-colors ${
+            className={`w-full rounded-xl border px-4 py-3 pe-11 text-sm focus:outline-hidden focus:ring-2 transition-colors ${
               confirm.length > 0 && !passwordsMatch
                 ? 'border-red-300 focus:border-red-400 focus:ring-red-200'
                 : 'border-gray-300 focus:border-gold-500 focus:ring-gold-500/20'
@@ -234,7 +234,7 @@ function ResetPasswordForm() {
           <button
             type="button"
             onClick={() => setShowConfirm(v => !v)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+            className="absolute end-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
             aria-label={showConfirm ? 'Hide' : 'Show'}
           >
             {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -300,7 +300,7 @@ export default function ResetPasswordPage() {
         {/* Back link */}
         <div className="text-center mt-6">
           <Link href="/" className="inline-flex items-center gap-1.5 text-xs text-gray-500 hover:text-gray-400 transition-colors">
-            <ArrowLeft className="h-3 w-3" />
+            <ArrowLeft className="h-3 w-3 rtl-flip" />
             Back to COHEP home
           </Link>
         </div>

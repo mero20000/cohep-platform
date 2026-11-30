@@ -205,7 +205,7 @@ function MilestonesSection({ childId, language }: { childId: string; language: s
       ) : milestones.length === 0 ? (
         <p className="text-sm text-gray-500">{t('No milestones yet. Keep learning!', 'لا توجد محطات بعد. استمر في التعلم!')}</p>
       ) : (
-        <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
+        <div className="space-y-3 max-h-80 overflow-y-auto pe-1">
           {milestones.map((m: any, i: number) => {
             const img = photoUrl(m)
             const cap = photoCaption(m)
@@ -300,10 +300,10 @@ function PracticeTogetherCard({ childId, language }: { childId: string; language
             <Music className="w-4 h-4 text-indigo-400" />
             {language === 'ar' ? (s.titleAr || s.title) : s.title}
           </summary>
-          <div className="mt-2 ml-6 p-3 bg-white rounded-lg border border-gray-100 text-sm space-y-2">
+          <div className="mt-2 ms-6 p-3 bg-white rounded-lg border border-gray-100 text-sm space-y-2">
             {s.contentCoptic && <p className="font-coptic text-lg text-gray-800" dir="ltr">{s.contentCoptic}</p>}
             {s.contentEn && <p className="text-gray-600">{s.contentEn}</p>}
-            {s.contentAr && <p className="text-gray-600 text-right" dir="rtl">{s.contentAr}</p>}
+            {s.contentAr && <p className="text-gray-600 text-end" dir="rtl">{s.contentAr}</p>}
             <div className="mt-2 h-12 bg-gray-50 rounded flex items-center justify-center text-xs text-gray-400">
               {t('Audio coming soon', 'التسجيل الصوتي قريبًا')} 🎧
             </div>
@@ -471,7 +471,7 @@ function PracticePanel({ childId, lang }: { childId: string; lang: string }) {
             <div className="rounded-lg bg-white/70 border border-blue-100 p-4 mb-3">
               <p className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1">
                 {t('Subject Items for Your Level', 'عناصر المنهج لمستوى طفلك')}
-                {lesson.level && <span className="ml-2">· {t('Level', 'المستوى')} {lesson.level.number}</span>}
+                {lesson.level && <span className="ms-2">· {t('Level', 'المستوى')} {lesson.level.number}</span>}
               </p>
               <p className="text-sm text-gray-600">
                 {t(
@@ -489,7 +489,7 @@ function PracticePanel({ childId, lang }: { childId: string; lang: string }) {
             <div className="rounded-lg bg-white/70 border border-blue-100 p-4">
               <p className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1">
                 {lesson.subject?.nameAr && lang === 'ar' ? lesson.subject.nameAr : lesson.subject?.name}
-                {lesson.level && <span className="ml-2">· {t('Level', 'المستوى')} {lesson.level.number}</span>}
+                {lesson.level && <span className="ms-2">· {t('Level', 'المستوى')} {lesson.level.number}</span>}
               </p>
               <h4 className="font-bold text-gray-900 text-lg">
                 {lang === 'ar' && lesson.lesson.titleAr ? lesson.lesson.titleAr : lesson.lesson.title}
@@ -519,7 +519,7 @@ function PracticePanel({ childId, lang }: { childId: string; lang: string }) {
                 {lesson.lesson.sessions.map((s: any) => (
                   <div key={s.id} className="rounded-lg bg-white/50 border border-blue-50 p-2 text-sm">
                     <span className="font-medium text-gray-700">{lang === 'ar' && s.titleAr ? s.titleAr : s.title}</span>
-                    {s.contentCoptic && <span className="ml-2 text-gray-400 text-xs">({s.contentCoptic})</span>}
+                    {s.contentCoptic && <span className="ms-2 text-gray-400 text-xs">({s.contentCoptic})</span>}
                   </div>
                 ))}
               </div>
@@ -783,7 +783,7 @@ export default function ChildDetailPage() {
           <summary className="flex items-center gap-2 px-5 py-3 cursor-pointer select-none text-sm font-semibold text-indigo-800 hover:bg-indigo-50/50 transition-colors">
             <Star className="h-4 w-4 text-indigo-600" />
             {t('How Points & XP Work', 'كيف تعمل النقاط والخبرة')}
-            <ChevronRight className="h-4 w-4 text-indigo-400 ml-auto transition-transform group-open:rotate-90 rtl:rotate-180 group-open:rtl:rotate-90" />
+            <ChevronRight className="h-4 w-4 text-indigo-400 ms-auto transition-transform group-open:rotate-90 rtl:rotate-180 group-open:rtl:rotate-90" />
           </summary>
           <div className="px-5 pb-4 space-y-3 text-sm text-gray-700">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -920,7 +920,7 @@ export default function ChildDetailPage() {
                   </div>
                   <p className="text-sm text-gray-500 mt-1">
                     {r.date ? new Date(r.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
-                     {r.homeworkStatus && r.homeworkStatus !== 'not_assigned' && <span className="ml-2">• {t('HW', 'واجب')}: {r.homeworkStatus}</span>}
+                     {r.homeworkStatus && r.homeworkStatus !== 'not_assigned' && <span className="ms-2">• {t('HW', 'واجب')}: {r.homeworkStatus}</span>}
                   </p>
                   {r.note && <p className="text-sm text-gray-400 mt-0.5 italic">{r.note}</p>}
                 </div>

@@ -115,7 +115,7 @@ export function MarkedTab({ onCount }: { onCount?: (n: number) => void }) {
           <option value="admin">{t('Marked by admin', 'قيّمه مسؤول')}</option>
           <option value="servant">{t('Marked by servant', 'قيّمه خادم')}</option>
         </select>
-        <Button size="sm" variant="outline" className="ml-auto" disabled={visible.length === 0} onClick={() => exportMarkedXlsx(visible, lang)}>
+        <Button size="sm" variant="outline" className="ms-auto" disabled={visible.length === 0} onClick={() => exportMarkedXlsx(visible, lang)}>
           <Download className="h-4 w-4" />{t('Export', 'تصدير')}
         </Button>
       </div>
@@ -142,7 +142,7 @@ export function MarkedTab({ onCount }: { onCount?: (n: number) => void }) {
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-medium text-gray-900">
                     {i.student.firstName} {i.student.lastName}
-                    <span className="ml-2 text-xs font-normal text-gray-500">
+                    <span className="ms-2 text-xs font-normal text-gray-500">
                       {[i.student.groupName, i.student.gradeName].filter(Boolean).join(' · ')}
                     </span>
                   </div>
@@ -183,7 +183,7 @@ export function MarkedTab({ onCount }: { onCount?: (n: number) => void }) {
                     </div>
                   )}
                 </div>
-                <div className="text-right">
+                <div className="text-end">
                   {returned ? (
                     <div className="text-sm font-semibold text-amber-700">{t('With student', 'مع الطالب')}</div>
                   ) : (

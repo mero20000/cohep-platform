@@ -155,7 +155,7 @@ export function LevelsTab() {
                 <button
                   key={`copy-${level.id}`}
                   onClick={() => copyToClipboard(level.name, `copy-${level.id}`)}
-                  className="w-full text-left px-3 py-2 rounded-lg bg-white border border-blue-200 hover:border-blue-300 hover:bg-blue-50 transition-colors group flex items-center justify-between"
+                  className="w-full text-start px-3 py-2 rounded-lg bg-white border border-blue-200 hover:border-blue-300 hover:bg-blue-50 transition-colors group flex items-center justify-between"
                 >
                   <span className="font-mono text-sm text-blue-700">{level.name}</span>
                   {copiedId === `copy-${level.id}` ? (

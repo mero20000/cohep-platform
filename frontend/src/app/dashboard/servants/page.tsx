@@ -748,7 +748,7 @@ export default function ServantsPage() {
           )}
           {canExport && <div className="relative" ref={exportMenuRef}>
             <Button variant="outline" size="sm" onClick={() => setExportMenuOpen(!exportMenuOpen)}>
-              <Download className="h-4 w-4" />{lang === 'ar' ? 'تصدير' : 'Export'}<ChevronDown className="h-3 w-3 ml-1" />
+              <Download className="h-4 w-4" />{lang === 'ar' ? 'تصدير' : 'Export'}<ChevronDown className="h-3 w-3 ms-1" />
             </Button>
             {exportMenuOpen && <div className="absolute right-0 top-full mt-1 w-44 rounded-md border bg-white shadow-lg z-50">
               <button className="flex w-full items-center gap-2 px-3 py-2 text-sm hover:bg-gray-100" onClick={() => handleFormatExport('xlsx')}><FileSpreadsheet className="h-4 w-4 text-green-600" />{lang === 'ar' ? 'تصدير XLSX' : 'Export XLSX'}</button>
@@ -954,7 +954,7 @@ export default function ServantsPage() {
                         <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium border ${badgeStyle.bg} ${badgeStyle.text} border-transparent`}>
                           {role?.displayName || (lang === 'ar' ? 'خادم' : 'Servant')}
                         </span>
-                        <span className="text-xs text-gray-500 ml-1">{ROLE_BADGE[role?.name || 'servant']?.hierarchy || '—'}</span>
+                        <span className="text-xs text-gray-500 ms-1">{ROLE_BADGE[role?.name || 'servant']?.hierarchy || '—'}</span>
                       </td>
                       <td data-label="Gender" className="px-6 py-3.5 hidden md:table-cell">
                         {s.gender ? (
@@ -1082,7 +1082,7 @@ export default function ServantsPage() {
                     <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium border ${badgeStyle.bg} ${badgeStyle.text} border-transparent`}>
                       {role?.displayName || (lang === 'ar' ? 'خادم' : 'Servant')}
                     </span>
-                    <span className="text-xs text-gray-500 ml-1">{ROLE_BADGE[role?.name || 'servant']?.hierarchy || '—'}</span>
+                    <span className="text-xs text-gray-500 ms-1">{ROLE_BADGE[role?.name || 'servant']?.hierarchy || '—'}</span>
                     {s.gender && (
                       <span className={`ms-2 inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${s.gender === 'female' ? 'bg-pink-50 text-pink-700' : 'bg-blue-50 text-blue-700'}`}>
                         {lang === 'ar' ? (s.gender === 'female' ? 'أنثى' : 'ذكر') : s.gender === 'female' ? 'Female' : 'Male'}

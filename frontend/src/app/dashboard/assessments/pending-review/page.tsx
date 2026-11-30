@@ -189,7 +189,7 @@ export default function PendingReviewPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <Link href="/dashboard/assessments" className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-800">
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4 rtl-flip" />
             {t('Assessments', 'التقييمات')}
           </Link>
           <h1 className="mt-1 text-xl font-semibold text-gray-900">{t('Review', 'المراجعة')}</h1>
@@ -244,7 +244,7 @@ export default function PendingReviewPage() {
               <option value="">{t('All assessments', 'كل التقييمات')}</option>
               {assessments.map(([id, title]) => <option key={id} value={id}>{title}</option>)}
             </select>
-            <div className="ml-auto flex flex-wrap items-center gap-2">
+            <div className="ms-auto flex flex-wrap items-center gap-2">
               <Button size="sm" variant="outline" disabled={visible.length === 0} onClick={() => exportPendingReviewXlsx(visible, lang)}>
                 <Download className="h-4 w-4" />{t('Export', 'تصدير')}
               </Button>
@@ -310,7 +310,7 @@ export default function PendingReviewPage() {
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-sm font-medium text-gray-900">
                           {item.student.firstName} {item.student.lastName}
-                          <span className="ml-2 text-xs font-normal text-gray-500">
+                          <span className="ms-2 text-xs font-normal text-gray-500">
                             {[item.student.groupName, item.student.gradeName].filter(Boolean).join(' · ')}
                           </span>
                         </div>

@@ -231,7 +231,7 @@ function PriestPulseSection({ schoolId, lang }: { schoolId: string; lang: string
         </details>
         <div className="mt-3 text-[11px] text-gray-500">
           {t('Generated', 'تم التوليد')} {new Date(data.generatedAt).toLocaleTimeString(lang === 'ar' ? 'ar-EG' : 'en-GB', { hour: '2-digit', minute: '2-digit' })}
-          <button onClick={refresh} className="ml-3 inline-flex items-center gap-1 text-gray-500 hover:text-gray-600 transition-colors">
+          <button onClick={refresh} className="ms-3 inline-flex items-center gap-1 text-gray-500 hover:text-gray-600 transition-colors">
             <RefreshCw className="h-3 w-3" /> {t('Refresh', 'تحديث')}
           </button>
         </div>
@@ -343,7 +343,7 @@ function LiturgicalEngagementSection({ schoolId, lang }: { schoolId: string; lan
         </div>
         <div className="mt-2 flex items-center gap-4 text-[11px] text-gray-500">
           <span>{t('Hover bars for rate', 'مرر على الأعمدة للنسبة')}</span>
-          <span className="ml-auto">{t('Sessions: ' + data.monthly.reduce((s, m) => s + m.sessions, 0), 'الجلسات: ' + data.monthly.reduce((s, m) => s + m.sessions, 0))}</span>
+          <span className="ms-auto">{t('Sessions: ' + data.monthly.reduce((s, m) => s + m.sessions, 0), 'الجلسات: ' + data.monthly.reduce((s, m) => s + m.sessions, 0))}</span>
         </div>
       </motion.div>
 
@@ -452,7 +452,7 @@ function ServantContributionsSection({ schoolId, lang }: { schoolId: string; lan
                 <span className="font-normal text-purple-600"> · {data.summary.mostActiveThisMonth.sessions} {t('sessions', 'جلسات')}</span>
               </p>
             </div>
-            <div className="ml-auto text-right">
+            <div className="ms-auto text-end">
               <p className="text-[10px] text-gray-500">{t('Total servants', 'إجمالي الخدام')}</p>
               <p className="text-base font-bold text-gray-700">{data.summary.totalServants}</p>
             </div>
@@ -499,7 +499,7 @@ function ServantContributionsSection({ schoolId, lang }: { schoolId: string; lan
                             {servant.roles.join(', ')} · {servant.yearsActive > 0 ? servant.yearsActive + ' ' + t('yr', 'سنة') : t('New', 'جديد')}
                           </p>
                         </div>
-                        <div className="text-right shrink-0">
+                        <div className="text-end shrink-0">
                           <p className="text-sm font-bold text-gray-900">{servant.totalSessions.toLocaleString('en-GB')}</p>
                           <p className="text-[10px] text-gray-500">{t('sessions', 'جلسة')}</p>
                         </div>

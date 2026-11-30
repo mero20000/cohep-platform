@@ -120,12 +120,12 @@ export default function AnnouncementsPage() {
           <table className="w-full">
             <thead>
               <tr className="border-b border-gray-100 bg-gray-50/80">
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">{t('Title', 'العنوان')}</th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">{t('Priority', 'الأولوية')}</th>
-                <th className="hidden md:table-cell px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">{t('Target', 'المستهدف')}</th>
-                <th className="hidden md:table-cell px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">{t('Status', 'الحالة')}</th>
-                <th className="hidden md:table-cell px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">{t('Created By', 'المنشئ')}</th>
-                <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500">{t('Actions', 'إجراءات')}</th>
+                <th className="px-4 py-3 text-start text-xs font-medium uppercase tracking-wider text-gray-500">{t('Title', 'العنوان')}</th>
+                <th className="px-4 py-3 text-start text-xs font-medium uppercase tracking-wider text-gray-500">{t('Priority', 'الأولوية')}</th>
+                <th className="hidden md:table-cell px-4 py-3 text-start text-xs font-medium uppercase tracking-wider text-gray-500">{t('Target', 'المستهدف')}</th>
+                <th className="hidden md:table-cell px-4 py-3 text-start text-xs font-medium uppercase tracking-wider text-gray-500">{t('Status', 'الحالة')}</th>
+                <th className="hidden md:table-cell px-4 py-3 text-start text-xs font-medium uppercase tracking-wider text-gray-500">{t('Created By', 'المنشئ')}</th>
+                <th className="px-4 py-3 text-end text-xs font-medium uppercase tracking-wider text-gray-500">{t('Actions', 'إجراءات')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -170,7 +170,7 @@ export default function AnnouncementsPage() {
                       }
                     </td>
                     <td className="hidden md:table-cell px-4 py-3 text-sm text-gray-600">{a.createdBy?.firstName} {a.createdBy?.lastName}</td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-end">
                       <div className="flex items-center justify-end gap-1">
                         <Button variant="ghost" size="icon" onClick={() => { setEditing(a); setShowForm(true) }}
                           className="text-gray-400 hover:bg-amber-50 hover:text-amber-600">

@@ -243,7 +243,7 @@ export default function RegisterPage() {
             {t(`We'll review ${form.name}'s application and send a confirmation to`, 'سنراجع طلب')}{' '}
             <span className="font-semibold text-gray-900">{form.parentEmail}</span> {t('within 48 hours.', 'خلال 48 ساعة.')}
           </p>
-          <div className="mt-6 rounded-xl bg-blue-50 border border-blue-100 p-4 text-left">
+          <div className="mt-6 rounded-xl bg-blue-50 border border-blue-100 p-4 text-start">
             <p className="text-xs font-semibold text-blue-800">{t('What happens next?', 'ماذا بعد؟')}</p>
             <ul className="mt-2 space-y-1 text-xs text-blue-700">
               <li>✓ {t('Servants review the voice recordings', 'الخدام يراجعون التسجيلات الصوتية')}</li>

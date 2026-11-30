@@ -137,14 +137,14 @@ function SettingsContent() {
         {/* Sidebar */}
         <div className="lg:col-span-1">
           <div className="relative mb-3">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+            <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={lang === 'ar' ? 'البحث في الإعدادات…' : 'Search settings…'}
               aria-label={lang === 'ar' ? 'البحث في الإعدادات' : 'Search settings'}
-              className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-hidden focus:ring-2 focus:ring-gold-500"
+              className="w-full rounded-lg border border-gray-300 bg-white py-2 ps-9 pe-3 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-hidden focus:ring-2 focus:ring-gold-500"
             />
           </div>
           <nav aria-label="Settings tabs" onKeyDown={onKeyDown}>

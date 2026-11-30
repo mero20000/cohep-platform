@@ -96,7 +96,7 @@ export function StudentFilters(p: Props) {
             >
               <Star className={`h-4 w-4 ${p.showFavoritesOnly ? 'fill-amber-500' : ''}`} />
               <span className="hidden sm:inline">{t('Favorites', 'المفضلة')}</span>
-              <span className="text-xs ml-1">({p.favorites?.length || 0})</span>
+              <span className="text-xs ms-1">({p.favorites?.length || 0})</span>
             </button>
           )}
 

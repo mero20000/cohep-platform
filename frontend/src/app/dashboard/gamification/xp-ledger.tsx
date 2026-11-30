@@ -138,7 +138,7 @@ export function XpLedger({ studentId, onChanged }: { studentId: string; onChange
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <div>
           <span className="text-2xl font-black text-blue-600">{ledger.totalXp.toLocaleString('en-GB')}</span>
-          <span className="ml-1 text-xs font-semibold text-blue-700">XP · {t('Level', 'المستوى')} {ledger.level}</span>
+          <span className="ms-1 text-xs font-semibold text-blue-700">XP · {t('Level', 'المستوى')} {ledger.level}</span>
         </div>
         <span className="text-xs text-gray-500">{ledger.total} {t('entries', 'سجل')}</span>
       </div>

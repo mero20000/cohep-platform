@@ -13,7 +13,7 @@ export default function TermsPage() {
     <div className="min-h-screen bg-white">
       <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:px-8">
         <Link href="/auth/register" className="inline-flex items-center gap-2 text-sm text-blue-700 hover:text-blue-800 mb-8">
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-4 w-4 rtl-flip" />
           {isAr ? 'العودة للتسجيل' : 'Back to registration'}
         </Link>
 
@@ -37,7 +37,7 @@ export default function TermsPage() {
 
           <section>
             <h2 className="text-lg font-semibold text-gray-900">{isAr ? '2. المسؤوليات' : '2. Responsibilities'}</h2>
-            <ul className="list-disc pl-5 text-sm text-gray-600 space-y-1">
+            <ul className="list-disc ps-5 text-sm text-gray-600 space-y-1">
               <li>{isAr ? 'الكنيسة مسؤولة عن دقة بيانات طلابها.' : 'The church is responsible for the accuracy of its student data.'}</li>
               <li>{isAr ? 'المستخدمون مسؤولون عن الحفاظ على سرية حساباتهم.' : 'Users are responsible for maintaining the confidentiality of their accounts.'}</li>
               <li>{isAr ? 'لا يجوز استخدام المنصة لأغراض غير قانونية.' : 'The platform may not be used for unlawful purposes.'}</li>

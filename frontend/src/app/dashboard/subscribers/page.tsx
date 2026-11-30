@@ -85,10 +85,10 @@ export default function SubscribersPage() {
           <table className="w-full">
             <thead>
               <tr className="border-b border-gray-100 bg-gray-50/80">
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">{t('Email', 'البريد الإلكتروني')}</th>
-                <th className="hidden md:table-cell px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">{t('Status', 'الحالة')}</th>
-                <th className="hidden md:table-cell px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">{t('Subscribed At', 'تاريخ الاشتراك')}</th>
-                <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500">{t('Actions', 'إجراءات')}</th>
+                <th className="px-4 py-3 text-start text-xs font-medium uppercase tracking-wider text-gray-500">{t('Email', 'البريد الإلكتروني')}</th>
+                <th className="hidden md:table-cell px-4 py-3 text-start text-xs font-medium uppercase tracking-wider text-gray-500">{t('Status', 'الحالة')}</th>
+                <th className="hidden md:table-cell px-4 py-3 text-start text-xs font-medium uppercase tracking-wider text-gray-500">{t('Subscribed At', 'تاريخ الاشتراك')}</th>
+                <th className="px-4 py-3 text-end text-xs font-medium uppercase tracking-wider text-gray-500">{t('Actions', 'إجراءات')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -111,7 +111,7 @@ export default function SubscribersPage() {
                   <td className="hidden md:table-cell px-4 py-3 text-sm text-gray-600">
                     {new Date(s.createdAt).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB')}
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-4 py-3 text-end">
                     <Button variant="ghost" size="icon" onClick={() => setPendingRemove(s.email)}
                       className="text-gray-400 hover:bg-red-50 hover:text-red-600">
                       <Trash2 className="h-4 w-4" />
