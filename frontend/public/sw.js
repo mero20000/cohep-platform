@@ -1,4 +1,4 @@
-const CACHE = 'cohep-v9'
+const CACHE = 'cohep-v10'
 const STATIC = [
   '/',
   '/manifest.json',
@@ -29,6 +29,11 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return
   if (event.request.url.includes('/api/')) return
+  // Only same-origin requests are ours to cache or proxy. Cross-origin ones (Cloudflare Turnstile,
+  // fonts, the API host) go straight to the network: re-fetching them from here makes them subject
+  // to this worker's own CSP, which is frozen at install time. After the Turnstile CSP change that
+  // silently blocked the captcha script for every visitor who already had the old worker.
+  if (new URL(event.request.url).origin !== self.location.origin) return
   // The student portal is never cached or intercepted: students always get fresh pages.
   if (new URL(event.request.url).pathname.startsWith('/student-portal')) return
 
