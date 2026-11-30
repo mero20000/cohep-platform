@@ -5,6 +5,7 @@ import { escapeHtml } from '../mail/email-template';
 import { NotificationsService } from '../notifications/notifications.service';
 import { uploadRecording, isOwnedRecordingUrl } from '../../common/storage/r2';
 import { ConfigService } from '@nestjs/config';
+import { TurnstileService } from '../../common/captcha/turnstile.service';
 
 // The extension is chosen here, not taken from the client's MIME type: a photo sent as
 // text/html used to be stored as ".html" and served from the API origin.
@@ -24,6 +25,7 @@ export class RegistrationsService {
     private readonly mailService: MailService,
     private readonly configService: ConfigService,
     private readonly notifications: NotificationsService,
+    private readonly turnstile: TurnstileService,
   ) {}
 
   private async resolveSchool(schoolSlug: string) {
@@ -33,23 +35,6 @@ export class RegistrationsService {
     });
     if (!school) throw new NotFoundException('School not found');
     return school;
-  }
-
-  private async verifyTurnstile(token?: string) {
-    const secret = this.configService.get('TURNSTILE_SECRET_KEY');
-    if (!secret) return true; // skip only if not configured at all (dev without Turnstile)
-    if (!token) return false; // secret configured but no token → reject
-    try {
-      const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ secret, response: token }),
-      });
-      const data: any = await res.json();
-      return data.success === true;
-    } catch {
-      return false;
-    }
   }
 
   private async generateStudentCode(schoolId: string) {
@@ -80,7 +65,7 @@ export class RegistrationsService {
 
   async create(schoolSlug: string, dto: any, files?: { voiceFile?: Express.Multer.File[]; voice_amen?: Express.Multer.File[]; voice_shafaat?: Express.Multer.File[]; photoFile?: Express.Multer.File[] }) {
     const school = await this.resolveSchool(schoolSlug);
-    const ok = await this.verifyTurnstile(dto.turnstileToken);
+    const ok = await this.turnstile.verify(dto.turnstileToken);
     if (!ok) throw new BadRequestException('Captcha verification failed');
 
     const studentData = typeof dto.studentData === 'string' ? JSON.parse(dto.studentData) : (dto.studentData || {});

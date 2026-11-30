@@ -28,6 +28,8 @@ const hashToken = (token: string) => createHash('sha256').update(token).digest('
 // is refused, but only a token reused after this window is treated as theft.
 const REFRESH_REUSE_GRACE_MS = 15_000;
 
+const SCHOOL_SEARCH_MIN_CHARS = 3;
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -40,32 +42,7 @@ export class AuthService {
   ) {}
 
   async register(registerDto: RegisterDto) {
-    const { email, password, firstName, lastName, churchName, country, city, educationLanguage, mobileNumber, schoolIdentifier, firstNameAr, lastNameAr } = registerDto;
-
-    let schoolId: string;
-
-    if (schoolIdentifier) {
-      // Existing school flow — direct registration
-      schoolId = await this.resolveSchool(schoolIdentifier);
-      const existingUser = await this.prisma.user.findFirst({
-        where: { email, schoolId, deletedAt: null },
-      });
-      if (existingUser) {
-        throw new ConflictException('User with this email already exists in this school');
-      }
-      const passwordHash = await bcrypt.hash(password, 12);
-      const user = await this.prisma.user.create({
-        data: {
-          email, passwordHash, firstName, lastName,
-          firstNameAr, lastNameAr, phone: mobileNumber,
-          schoolId, locale: 'en', timezone: 'UTC', isActive: true,
-        },
-        select: { id: true, email: true, firstName: true, lastName: true, schoolId: true, createdAt: true },
-      });
-      const tokens = await this.generateTokens(user.id, email, schoolId);
-      await this.storeRefreshToken(user.id, tokens.refreshToken);
-      return { user, ...tokens };
-    }
+    const { email, password, firstName, lastName, churchName, country, city, educationLanguage, mobileNumber, firstNameAr, lastNameAr } = registerDto;
 
     // New church registration — pending review
     const existing = await this.prisma.user.findFirst({
@@ -591,20 +568,19 @@ export class AuthService {
     };
   }
 
+  /** Public autocomplete for the login page. Kept deliberately narrow so it cannot be used to list every school. */
   async searchSchoolsPublic(q: string) {
-    const query = (q || '').trim().toLowerCase()
+    const query = (q || '').trim();
+    if (query.length < SCHOOL_SEARCH_MIN_CHARS) return [];
     const schools = await this.prisma.school.findMany({
       where: {
         deletedAt: null,
         isActive: true,
-        ...(query ? {
-          OR: [
-            { name: { contains: query, mode: 'insensitive' } },
-            { nameAr: { contains: query, mode: 'insensitive' } },
-            { slug: { contains: query, mode: 'insensitive' } },
-            { church: { name: { contains: query, mode: 'insensitive' } } },
-          ],
-        } : {}),
+        OR: [
+          { name: { contains: query, mode: 'insensitive' } },
+          { nameAr: { contains: query, mode: 'insensitive' } },
+          { church: { name: { contains: query, mode: 'insensitive' } } },
+        ],
       },
       select: {
         id: true,
@@ -614,7 +590,7 @@ export class AuthService {
         church: { select: { name: true, nameAr: true, city: true, country: true } },
       },
       orderBy: { name: 'asc' },
-      take: 8,
+      take: 5,
     });
 
     return schools.map((s: any) => ({

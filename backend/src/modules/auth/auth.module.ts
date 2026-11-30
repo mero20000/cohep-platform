@@ -9,6 +9,7 @@ import { PasswordResetThrottleService } from './password-reset-throttle.service'
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { LocalStrategy } from './strategies/local.strategy';
 import { UsersModule } from '../users/users.module';
+import { TurnstileService } from '../../common/captcha/turnstile.service';
 
 @Module({
   imports: [
@@ -38,7 +39,7 @@ import { UsersModule } from '../users/users.module';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, LoginThrottleService, PasswordResetThrottleService, JwtStrategy, LocalStrategy],
+  providers: [AuthService, TurnstileService, LoginThrottleService, PasswordResetThrottleService, JwtStrategy, LocalStrategy],
   exports: [AuthService],
 })
 export class AuthModule {}

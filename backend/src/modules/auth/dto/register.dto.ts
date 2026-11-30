@@ -32,11 +32,6 @@ export class RegisterDto {
   @IsOptional()
   lastNameAr?: string;
 
-  @ApiPropertyOptional({ example: 'niangelos-main' })
-  @IsString()
-  @IsOptional()
-  schoolIdentifier?: string;
-
   @ApiProperty({ example: 'St. Mark Coptic Church' })
   @IsString()
   churchName: string;
@@ -56,4 +51,9 @@ export class RegisterDto {
   @ApiProperty({ example: '+20123456789' })
   @IsString()
   mobileNumber: string;
+
+  @ApiPropertyOptional({ description: 'Cloudflare Turnstile token (required when captcha is configured)' })
+  @IsString()
+  @IsOptional()
+  turnstileToken?: string;
 }

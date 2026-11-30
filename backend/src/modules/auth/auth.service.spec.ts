@@ -32,7 +32,7 @@ describe('AuthService', () => {
 
   const prismaMock = {
     user: { findFirst: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
-    school: { findFirst: jest.fn() },
+    school: { findFirst: jest.fn(), findMany: jest.fn() },
     refreshToken: { create: jest.fn(), findFirst: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
     $transaction: jest.fn(),
   };
@@ -314,6 +314,52 @@ describe('AuthService', () => {
       });
       expect(prisma.refreshToken.create).toHaveBeenCalledTimes(1);
       expect(result).toEqual(expect.objectContaining({ success: true, accessToken: expect.any(String), refreshToken: expect.any(String) }));
+    });
+  });
+
+  describe('register', () => {
+    const dto: any = {
+      email: 'admin@church.org', password: 'Password1', firstName: 'Mina', lastName: 'George',
+      churchName: 'St Mark', country: 'Egypt', city: 'Cairo', educationLanguage: 'en', mobileNumber: '+201000000000',
+    };
+
+    beforeEach(() => {
+      prisma.user.findFirst.mockResolvedValue(null);
+      prisma.$transaction.mockImplementation(async (cb: any) =>
+        cb({
+          church: { create: jest.fn().mockResolvedValue({ id: 'church-1' }) },
+          school: { create: jest.fn().mockResolvedValue({ id: 'school-new' }) },
+          user: { create: jest.fn().mockResolvedValue({ id: 'user-new', schoolId: 'school-new' }) },
+        }),
+      );
+    });
+
+    it('queues a new church for review and signs nobody in', async () => {
+      const result: any = await service.register(dto);
+      expect(result.pending).toBe(true);
+      expect(result.accessToken).toBeUndefined();
+      expect(prisma.refreshToken.create).not.toHaveBeenCalled();
+    });
+
+    it('never joins an existing school, even if a school identifier is smuggled in', async () => {
+      await service.register({ ...dto, schoolIdentifier: 'niangelos-main' });
+      expect(prisma.school.findFirst).not.toHaveBeenCalled();
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('searchSchoolsPublic', () => {
+    it.each(['', '  ', 'a', 'ab'])('returns nothing and does not query for "%s"', async (q) => {
+      expect(await service.searchSchoolsPublic(q)).toEqual([]);
+      expect(prisma.school.findMany).not.toHaveBeenCalled();
+    });
+
+    it('caps results at five and does not match on slug', async () => {
+      prisma.school.findMany.mockResolvedValue([]);
+      await service.searchSchoolsPublic('mark');
+      const args = prisma.school.findMany.mock.calls[0][0];
+      expect(args.take).toBe(5);
+      expect(JSON.stringify(args.where)).not.toContain('slug');
     });
   });
 });

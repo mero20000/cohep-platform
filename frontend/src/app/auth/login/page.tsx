@@ -14,7 +14,7 @@ import { FormField } from '@/components/ui/form-field'
 import ForgotPasswordPanel from '@/components/auth/forgot-password-panel'
 import {
   Eye, EyeOff, Loader2, BookOpen, Trophy, Calendar, Search,
-  Users, Music, Globe, ArrowRight, Sparkles, Shield, Heart, Star,
+  Users, Music, Globe, ArrowRight, Sparkles, Shield, Heart,
   CheckCircle2, AlertTriangle, Cross,
 } from 'lucide-react'
 
@@ -90,7 +90,7 @@ export default function LoginPage() {
     setSchoolId(value)
     setSelectedSuggestion('')
     clearTimeout(schoolDebounceRef.current)
-    if (!value.trim() || value.length < 2) { setSchoolSuggestions([]); setShowSuggestions(false); return }
+    if (!value.trim() || value.trim().length < 3) { setSchoolSuggestions([]); setShowSuggestions(false); return }
     schoolDebounceRef.current = setTimeout(async () => {
       setSchoolSearchLoading(true)
       try {
@@ -303,9 +303,9 @@ export default function LoginPage() {
               {isAr ? 'تسجيل الدخول' : 'Sign in'}
             </h2>
             <p className="mt-3 text-sm text-gray-600">
-              {isAr ? 'ليس لديك حساب؟' : "Don't have an account?"}{' '}
+              {isAr ? 'كنيسة جديدة؟' : 'New church?'}{' '}
               <Link href="/auth/register" className="inline-flex items-center gap-1 font-semibold text-gold-700 hover:text-gold-700 transition-colors">
-                {isAr ? 'أنشئ حسابًا مجانًا' : 'Create one free'} <ArrowRight className="h-3.5 w-3.5 rtl-flip" />
+                {isAr ? 'سجّل كنيستك' : 'Register your church'} <ArrowRight className="h-3.5 w-3.5 rtl-flip" />
               </Link>
               <br />
               {isAr ? 'طالب؟' : 'Are you a student?'}{' '}
@@ -539,7 +539,6 @@ export default function LoginPage() {
                   <>
                     <span className="text-base">🎵</span>
                     <span>{isAr ? 'جرّب النسخة التجريبية — بدون تسجيل' : 'Try Demo — no registration needed'}</span>
-                    <span className="ms-auto rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 group-hover:bg-amber-200 transition-colors">{isAr ? 'مجاني' : 'FREE'}</span>
                   </>
                 )}
               </button>
@@ -554,11 +553,6 @@ export default function LoginPage() {
               <div className="flex items-center gap-1.5">
                 <Heart className="h-3.5 w-3.5" />
                 <span>{isAr ? 'مصمم للكنائس' : 'Made for Churches'}</span>
-              </div>
-              <div className="h-3 w-px bg-gray-200" />
-              <div className="flex items-center gap-1.5">
-                <Star className="h-3.5 w-3.5" />
-                <span>{isAr ? 'مجاني' : 'Free'}</span>
               </div>
             </div>
           </div>

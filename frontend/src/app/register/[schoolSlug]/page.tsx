@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Button } from '@/components/ui/button'
+import { Turnstile, isTurnstileEnabled } from '@/components/ui/turnstile'
 import { useLanguage } from '@/lib/use-language'
 // Heavy (MP3 encoder, mic APIs) — loaded only when the Voice step renders,
 // keeping the initial bundle light for fast first paint.
@@ -58,12 +59,17 @@ export default function RegisterPage() {
   const [photoError, setPhotoError] = useState('')
   const [showArabicNames, setShowArabicNames] = useState(false)
   const [confirmConsent, setConfirmConsent] = useState(false)
+  // The missing-fields summary is withheld until the user tries to continue,
+  // so a pristine form is not greeted with an error-styled box.
+  const [showMissing, setShowMissing] = useState(false)
+  const [captchaToken, setCaptchaToken] = useState('')
+  const [captchaReset, setCaptchaReset] = useState(0)
   const [recordings, setRecordings] = useState<Record<string, Blob | null>>({
     amen_be_mawteka: null,
     be_shafaat: null,
   })
   const [form, setForm] = useState({
-    name: '', firstNameAr: '', lastNameAr: '', dateOfBirth: '', gender: 'male',
+    name: '', firstNameAr: '', lastNameAr: '', dateOfBirth: '', gender: '',
     churchName: '', gradeId: '', address: '', phone: '', email: '', parentEmail: '',
     notes: '', emergencyContactName: '', emergencyContactPhone: '', emergencyContactRelation: '',
     parentName: '', relationship: 'father',
@@ -151,7 +157,17 @@ export default function RegisterPage() {
   const canNext2 = Boolean(form.parentEmail.trim() && form.parentName.trim() && form.phone.trim())
   const recordedHymns = HYMNS.filter(h => recordings[h.id])
   const canNext3 = recordedHymns.length > 0
-  const canSubmit = canNext1 && canNext2 && canNext3 && form.parentEmail.includes('@') && confirmConsent
+  const canSubmit = canNext1 && canNext2 && canNext3 && form.parentEmail.includes('@') && confirmConsent && (!isTurnstileEnabled || Boolean(captchaToken))
+  const missingCount = getMissingFields().length
+
+  const goNext = () => {
+    if (missingCount > 0) {
+      setShowMissing(true)
+      return
+    }
+    setShowMissing(false)
+    setStep(s => s + 1)
+  }
 
   const handlePhoto = (f: File | null) => {
     setPhotoError('')
@@ -216,8 +232,7 @@ export default function RegisterPage() {
         if (blob) fd.append(h.id === 'amen_be_mawteka' ? 'voice_amen' : 'voice_shafaat', blob, `${h.id}-${Date.now()}.mp3`)
       }
       if (photoFile) fd.append('photoFile', photoFile, photoFile.name)
-      const tsToken = (document.querySelector('[name="cf-turnstile-response"]') as HTMLInputElement)?.value
-      if (tsToken) fd.append('turnstileToken', tsToken)
+      if (captchaToken) fd.append('turnstileToken', captchaToken)
 
       const res = await fetch(`${API}/registrations/${schoolSlug}`, { method: 'POST', body: fd })
       if (!res.ok) {
@@ -227,6 +242,9 @@ export default function RegisterPage() {
       setSuccess(true)
     } catch (e: any) {
       setError(e.message || t('Failed to submit', 'فشل الإرسال'))
+      // Turnstile tokens are single-use: ask for a fresh challenge before the next try.
+      setCaptchaToken('')
+      setCaptchaReset(n => n + 1)
     }
     setSubmitting(false)
   }
@@ -355,10 +373,10 @@ export default function RegisterPage() {
                       <div className={`relative flex h-11 w-11 items-center justify-center rounded-2xl border-2 transition-all duration-300 ${done ? 'bg-emerald-500 border-emerald-500 text-white shadow-md shadow-emerald-200' : active ? 'bg-gold-500 border-gold-500 text-white shadow-lg shadow-gold-300 scale-110 ring-4 ring-gold-100' : 'bg-white border-gray-200 text-gray-300'}`}>
                         {done ? <CheckCircle2 className="h-5 w-5" /> : <s.icon className="h-5 w-5" />}
                       </div>
-                      <span className={`text-[10px] sm:text-xs font-bold uppercase tracking-wide ${active ? 'text-gold-700' : done ? 'text-emerald-600' : 'text-gray-400'}`}>
+                      <span className={`text-[11px] sm:text-xs font-bold uppercase tracking-wide ${active ? 'text-gold-700' : done ? 'text-emerald-600' : 'text-gray-400'}`}>
                         {t(s.en, s.ar)}
                       </span>
-                      <span className={`text-[9px] font-medium ${active ? 'text-gold-700' : 'text-gray-600'}`}>
+                      <span className={`hidden sm:block text-[10px] font-medium ${active ? 'text-gold-700' : 'text-gray-600'}`}>
                         {t(s.descEn, s.descAr)}
                       </span>
                     </div>
@@ -380,8 +398,8 @@ export default function RegisterPage() {
               </div>
             )}
 
-            {getMissingFields().length > 0 && (
-              <div className="rounded-xl bg-amber-50 border border-amber-200 p-4">
+            {showMissing && getMissingFields().length > 0 && (
+              <div role="status" className="rounded-xl bg-amber-50 border border-amber-200 p-4">
                 <p className="text-xs font-bold text-amber-900 mb-2">{t('Missing required fields:', 'الحقول المطلوبة الناقصة:')}</p>
                 <ul className="space-y-1">
                   {getMissingFields().map((field, i) => (
@@ -463,7 +481,7 @@ export default function RegisterPage() {
                   <div>
                     <label className="block text-sm font-medium text-gray-700">{t('Date of birth *', 'تاريخ الميلاد *')}</label>
                     <DatePicker value={form.dateOfBirth} onChange={v => update('dateOfBirth', v)} className="mt-1" />
-                    <p className="mt-1 text-xs text-gray-500">{t('Format: MM/DD/YYYY', 'الصيغة: MM/DD/YYYY')}</p>
+                    <p className="mt-1 text-xs text-gray-500">{t('Choose from the calendar — the month is shown by name', 'اختر من التقويم — يظهر الشهر بالاسم')}</p>
                     {studentAge !== null && (
                       <p className="mt-1 text-xs text-emerald-700 bg-emerald-50 px-2 py-1 rounded">
                         {t(`Age: ${studentAge} years`, `العمر: ${studentAge} سنة`)}
@@ -471,8 +489,9 @@ export default function RegisterPage() {
                     )}
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700">{t('Gender *', 'الجنس *')}</label>
-                    <select value={form.gender} onChange={e => update('gender', e.target.value)} className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2.5 text-base sm:text-sm bg-white focus:border-gold-400 focus:outline-hidden">
+                    <label htmlFor="student-gender" className="block text-sm font-medium text-gray-700">{t('Gender *', 'الجنس *')}</label>
+                    <select id="student-gender" name="gender" required value={form.gender} onChange={e => update('gender', e.target.value)} className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2.5 text-base sm:text-sm bg-white focus:border-gold-400 focus:outline-hidden">
+                      <option value="" disabled>{t('Select…', 'اختر…')}</option>
                       <option value="male">{t('Male', 'ذكر')}</option>
                       <option value="female">{t('Female', 'أنثى')}</option>
                     </select>
@@ -683,11 +702,7 @@ export default function RegisterPage() {
                   </div>
                 </div>
 
-                {process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY && (
-                  <div className="flex justify-center">
-                    <div className="cf-turnstile" data-sitekey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY} data-theme="light" />
-                  </div>
-                )}
+                <Turnstile onToken={setCaptchaToken} resetKey={captchaReset} language={isAr ? 'ar' : 'en'} />
 
                 <label className="flex items-start gap-2 text-sm text-gray-600 cursor-pointer">
                   <input type="checkbox" checked={confirmConsent} onChange={(e) => setConfirmConsent(e.target.checked)} className="mt-0.5 cursor-pointer" />
@@ -699,7 +714,7 @@ export default function RegisterPage() {
 
             <div className="flex items-center justify-between pt-4 gap-3">
               {step > 1 ? (
-                <Button variant="outline" onClick={() => setStep(s => s - 1)}>
+                <Button variant="outline" onClick={() => { setShowMissing(false); setStep(s => s - 1) }}>
                   <ChevronLeft className="h-4 w-4 rtl:rotate-180" />{t('Back', 'رجوع')}
                 </Button>
               ) : (
@@ -707,11 +722,13 @@ export default function RegisterPage() {
               )}
               {step < 4 ? (
                 <div className="flex-1 flex flex-col gap-2">
-                  <Button onClick={() => setStep(s => s + 1)} disabled={(step === 1 && !canNext1) || (step === 2 && !canNext2) || (step === 3 && !canNext3)} className="w-full">
+                  <Button onClick={goNext} className="w-full">
                     {t('Continue', 'متابعة')} <ChevronRight className="h-4 w-4 rtl:rotate-180" />
                   </Button>
-                  {((step === 1 && !canNext1) || (step === 2 && !canNext2) || (step === 3 && !canNext3)) && (
-                    <p className="text-xs text-center text-gray-500">{t('Complete all required fields above', 'أكمل جميع الحقول المطلوبة أعلاه')}</p>
+                  {missingCount > 0 && !showMissing && (
+                    <p className="text-xs text-center text-gray-500">
+                      {t(`${missingCount} required ${missingCount === 1 ? 'field' : 'fields'} left`, `متبقي ${missingCount} من الحقول المطلوبة`)}
+                    </p>
                   )}
                 </div>
               ) : (
@@ -721,7 +738,7 @@ export default function RegisterPage() {
                     {t('Submit Application', 'إرسال الطلب')}
                   </Button>
                   {!canSubmit && !submitting && (
-                    <p className="text-xs text-center text-gray-500">{t('Please confirm the information and check the box above', 'يرجى تأكيد المعلومات والتحقق من الصندوق أعلاه')}</p>
+                    <p className="text-xs text-center text-gray-500">{t('Please confirm the information and complete the checks above', 'يرجى تأكيد المعلومات وإكمال الخطوات أعلاه')}</p>
                   )}
                 </div>
               )}
