@@ -184,7 +184,7 @@ export default function MyServantsPage() {
                 <div className="space-y-2.5">
                   {servant.email && (
                     <div className="flex items-center gap-2 text-xs text-gray-600 min-w-0">
-                      <Mail className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+                      <Mail className="h-3.5 w-3.5 shrink-0 text-gray-500" />
                       <a href={`mailto:${servant.email}`} className="truncate text-blue-600 hover:underline">
                         {servant.email}
                       </a>
@@ -193,18 +193,18 @@ export default function MyServantsPage() {
 
                   {servant.phone && (
                     <div className="flex items-center gap-2 text-xs text-gray-600">
-                      <Phone className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+                      <Phone className="h-3.5 w-3.5 shrink-0 text-gray-500" />
                       <PhoneLink phone={servant.phone} lang={lang} />
                     </div>
                   )}
 
                   <div className="flex items-center gap-2 text-xs text-gray-600 pt-2 border-t border-gray-100">
-                    <Users className="h-3.5 w-3.5 text-gray-400" />
+                    <Users className="h-3.5 w-3.5 text-gray-500" />
                     <span>{t(`${servant.studentsManaged} students`, `${servant.studentsManaged} طالب`)}</span>
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <Calendar className="h-3.5 w-3.5 text-gray-400" />
+                    <Calendar className="h-3.5 w-3.5 text-gray-500" />
                     <div className="flex-1">
                       <div className="h-1.5 w-full rounded-full bg-gray-200 overflow-hidden">
                         <div

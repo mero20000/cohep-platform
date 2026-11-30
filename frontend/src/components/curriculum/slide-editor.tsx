@@ -108,7 +108,7 @@ export function SlideEditor({ value, onChange, schoolApiBase }: SlideEditorProps
               </span>
               <button onClick={() => removeVerse(idx)} disabled={data.verses.length <= 1}
                 aria-label={lang === 'ar' ? `حذف المقطع ${idx + 1}` : `Remove verse ${idx + 1}`}
-                className="p-1 text-gray-400 hover:text-red-500 disabled:opacity-30 disabled:hover:text-gray-400 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-400 rounded">
+                className="p-1 text-gray-500 hover:text-red-500 disabled:opacity-30 disabled:hover:text-gray-400 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-400 rounded">
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
             </div>

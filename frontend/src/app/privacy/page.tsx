@@ -142,7 +142,7 @@ export default function PrivacyPage() {
           <Image src="/cohep-logo.png" alt="COHEP" width={72} height={72} className="h-[72px] w-[72px] rounded-xl object-contain shadow-md shadow-gold-200" />
           <div>
             <h1 className="text-2xl font-bold text-gray-900">{isAr ? 'سياسة الخصوصية' : 'Privacy Policy'}</h1>
-            <p className="text-sm text-gray-400">{isAr ? 'آخر تحديث: يوليو 2026' : 'Last updated: July 2026'}</p>
+            <p className="text-sm text-gray-500">{isAr ? 'آخر تحديث: يوليو 2026' : 'Last updated: July 2026'}</p>
           </div>
         </div>
 
@@ -217,7 +217,7 @@ export default function PrivacyPage() {
         </div>
 
         {/* Footer */}
-        <div className="mt-10 text-center text-xs text-gray-400">
+        <div className="mt-10 text-center text-xs text-gray-500">
           &copy; {new Date().getFullYear()} Coptic Orthodox Hymn Education Platform (COHEP).{' '}
           {isAr ? 'جميع الحقوق محفوظة.' : 'All rights reserved.'}
         </div>

@@ -66,7 +66,7 @@ export function FormationArchiveModal({ childId, childName, open, onClose }: Pro
         {!data ? (
           <button onClick={fetchData} disabled={loading}
             className="px-4 py-2 bg-blue-500 text-white rounded-lg text-sm hover:bg-blue-600 transition-colors">
-            {loading && <Loader2 className="w-4 h-4 animate-spin inline mr-2" />}
+            {loading && <Loader2 className="w-4 h-4 animate-spin inline me-2" />}
             {t('Load Archive Data', 'تحميل بيانات الأرشيف')}
           </button>
         ) : (
@@ -74,9 +74,9 @@ export function FormationArchiveModal({ childId, childName, open, onClose }: Pro
             <button onClick={downloadPdf} disabled={generating}
               className="mb-4 px-4 py-2 bg-blue-500 text-white rounded-lg text-sm hover:bg-blue-600 transition-colors">
               {generating ? (
-                <Loader2 className="w-4 h-4 animate-spin inline mr-2" />
+                <Loader2 className="w-4 h-4 animate-spin inline me-2" />
               ) : (
-                <Download className="w-4 h-4 inline mr-2" />
+                <Download className="w-4 h-4 inline me-2" />
               )}
               {t('Download PDF', 'تحميل PDF')}
             </button>
@@ -112,7 +112,7 @@ export function FormationArchiveModal({ childId, childName, open, onClose }: Pro
                     </span>
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-gray-900">{m.title}</p>
-                      <p className="text-xs text-gray-400">{new Date(m.date).toLocaleDateString('en-GB')}</p>
+                      <p className="text-xs text-gray-500">{new Date(m.date).toLocaleDateString('en-GB')}</p>
                       {m.milestonePhotoUrl && (
                         <div className="relative mt-1 h-24 w-40 overflow-hidden rounded border">
                           <Image src={`${API_ORIGIN}${m.milestonePhotoUrl}`} alt="" fill sizes="160px" className="object-cover" />

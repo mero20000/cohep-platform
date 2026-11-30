@@ -196,11 +196,11 @@ export function GroupsTab() {
           <table className="w-full">
             <thead>
               <tr className="bg-gray-50 border-b border-gray-200">
-                <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الترتيب' : 'Order'}</th>
-                <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الاسم' : 'Name'}</th>
-                <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الوصف' : 'Description'}</th>
-                <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الحالة' : 'Status'}</th>
-                <th className="text-right px-4 py-2.5 text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الإجراءات' : 'Actions'}</th>
+                <th className="text-start px-4 py-2.5 text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الترتيب' : 'Order'}</th>
+                <th className="text-start px-4 py-2.5 text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الاسم' : 'Name'}</th>
+                <th className="text-start px-4 py-2.5 text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الوصف' : 'Description'}</th>
+                <th className="text-start px-4 py-2.5 text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الحالة' : 'Status'}</th>
+                <th className="text-end px-4 py-2.5 text-xs font-medium text-gray-500 uppercase tracking-wider">{lang === 'ar' ? 'الإجراءات' : 'Actions'}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -234,12 +234,12 @@ export function GroupsTab() {
                     <div className="flex items-center justify-end gap-1">
                       <Button variant="ghost" size="icon" onClick={() => { setDeleting(group); setShowDelete(true) }}
                         aria-label={lang === 'ar' ? `حذف ${group.name}` : `Delete ${group.name}`}
-                        className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600 transition-colors">
+                        className="rounded-lg p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600 transition-colors">
                         <Trash2 className="h-4 w-4" />
                       </Button>
                       <Button variant="ghost" size="icon" onClick={() => openEdit(group)}
                         aria-label={lang === 'ar' ? `تعديل ${group.name}` : `Edit ${group.name}`}
-                        className="rounded-lg p-1.5 text-gray-400 hover:bg-amber-50 hover:text-amber-600 transition-colors">
+                        className="rounded-lg p-1.5 text-gray-500 hover:bg-amber-50 hover:text-amber-600 transition-colors">
                         <Pencil className="h-4 w-4" />
                       </Button>
                       <Button variant="outline" size="sm" onClick={() => toggleStatus(group)} disabled={toggling[group.id]}

@@ -119,7 +119,7 @@ export function PresentationViewer({ data, title, titleCoptic, titleAr, hazzat, 
       <div className="relative z-10 flex items-center justify-between px-4 md:px-8 py-2">
         <button onClick={e => { e.stopPropagation(); onExit() }}
           className="text-white/20 hover:text-white/50 text-[10px] tracking-widest uppercase transition-colors">
-          <X className="h-2.5 w-2.5 inline mr-0.5" /> {lang === 'ar' ? 'خروج' : 'Exit'}
+          <X className="h-2.5 w-2.5 inline me-0.5" /> {lang === 'ar' ? 'خروج' : 'Exit'}
         </button>
 
         <div className="flex items-center gap-2">

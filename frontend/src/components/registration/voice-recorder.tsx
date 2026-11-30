@@ -55,6 +55,7 @@ export function VoiceRecorder({ onRecordingComplete, lang, existingUrl }: Props)
   const t = (en: string, ar: string) => lang === 'ar' ? ar : en
   const [recState, setRecState] = useState<'idle' | 'recording' | 'processing' | 'recorded'>('idle')
   const [duration, setDuration] = useState(0)
+  const [micError, setMicError] = useState('')
   const [playing, setPlaying] = useState(false)
   const [blobUrl, setBlobUrl] = useState<string | null>(null)
   const mediaRef = useRef<MediaRecorder | null>(null)
@@ -70,6 +71,7 @@ export function VoiceRecorder({ onRecordingComplete, lang, existingUrl }: Props)
   useEffect(() => () => cleanup(), [cleanup])
 
   const start = async () => {
+    setMicError('')
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
       const mime = pickMime()
@@ -103,7 +105,7 @@ export function VoiceRecorder({ onRecordingComplete, lang, existingUrl }: Props)
         })
       }, 1000)
     } catch {
-      alert(t('Microphone permission denied', 'تم رفض إذن الميكروفون'))
+      setMicError(t('Microphone permission denied', 'تم رفض إذن الميكروفون'))
     }
   }
 
@@ -140,6 +142,9 @@ export function VoiceRecorder({ onRecordingComplete, lang, existingUrl }: Props)
 
   return (
     <div className="rounded-2xl border-2 border-dashed border-gray-200 bg-gray-50 p-6 text-center">
+      {micError && (
+        <p role="alert" className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{micError}</p>
+      )}
       {recState === 'idle' && (
         <>
           <button onClick={start} className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-red-500 text-white shadow-lg shadow-red-200 hover:bg-red-600 active:scale-95 transition-all">

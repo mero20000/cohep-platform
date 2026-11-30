@@ -128,11 +128,11 @@ export function ReviewMode({ open, items, startIndex, onClose, onMarked, onRetur
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1 text-xs text-gray-500">
             <Button size="icon" variant="ghost" onClick={() => step(-1)} disabled={index === 0} aria-label={t('Previous', 'السابق')}>
-              <ChevronLeft className="h-4 w-4" />
+              <ChevronLeft className="h-4 w-4 rtl-flip" />
             </Button>
             <span>{index + 1} / {items.length}</span>
             <Button size="icon" variant="ghost" onClick={() => step(1)} disabled={index >= items.length - 1} aria-label={t('Next', 'التالي')}>
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight className="h-4 w-4 rtl-flip" />
             </Button>
           </div>
           <div className="flex items-center gap-2">
@@ -183,7 +183,7 @@ export function ReviewMode({ open, items, startIndex, onClose, onMarked, onRetur
               </div>
             </div>
             <div className="mt-2 whitespace-pre-wrap rounded bg-gray-50 p-2 text-sm text-gray-800">
-              {a.answer ?? <span className="text-gray-400">{t('No answer', 'لا توجد إجابة')}</span>}
+              {a.answer ?? <span className="text-gray-500">{t('No answer', 'لا توجد إجابة')}</span>}
             </div>
             {a.correctAnswer && (
               <div className="mt-1 text-xs text-gray-500">{t('Expected', 'المتوقع')}: {a.correctAnswer}</div>

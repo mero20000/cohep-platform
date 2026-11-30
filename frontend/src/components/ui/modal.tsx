@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef } from 'react'
 import { X } from 'lucide-react'
+import { useLanguage } from '@/lib/use-language'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 
 interface ModalProps {
@@ -17,6 +18,7 @@ interface ModalProps {
 const sizeMap = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' }
 
 export function Modal({ open, onClose, title, description, children, footer, size = 'md' }: ModalProps) {
+  const lang = useLanguage()
   const reduce = useReducedMotion()
   const overlayRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
@@ -134,7 +136,7 @@ export function Modal({ open, onClose, title, description, children, footer, siz
                   {title && <h2 id={titleId} className="text-lg font-semibold text-gray-900">{title}</h2>}
                   {description && <p id={descId} className="mt-1 text-sm text-gray-500">{description}</p>}
                 </div>
-                <button onClick={onClose} aria-label="Close" className="-m-1 flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 sm:m-0 sm:h-9 sm:w-9 hover:bg-gray-100 hover:text-gray-600 transition-colors">
+                <button onClick={onClose} aria-label={lang === 'ar' ? 'إغلاق' : 'Close'} className="-m-1 flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 sm:m-0 sm:h-9 sm:w-9 hover:bg-gray-100 hover:text-gray-600 transition-colors">
                   <X className="h-5 w-5" />
                 </button>
               </div>

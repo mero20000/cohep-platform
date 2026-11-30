@@ -59,11 +59,11 @@ export function StudentTagEditor({ studentId, tags, onChanged, lang }: Props) {
 
   return (
     <div className="flex items-center gap-1.5 flex-wrap">
-      <Tag className="h-3.5 w-3.5 text-gray-400" />
+      <Tag className="h-3.5 w-3.5 text-gray-500" />
       {tags.map(tag => (
         <span key={tag} className="inline-flex items-center gap-1">
           <TagBadge tag={tag} />
-          <button onClick={() => handleRemove(tag)} disabled={saving} className="text-gray-400 hover:text-red-500 -ms-1">
+          <button onClick={() => handleRemove(tag)} disabled={saving} className="text-gray-500 hover:text-red-500 -ms-1">
             <X className="h-3 w-3" />
           </button>
         </span>

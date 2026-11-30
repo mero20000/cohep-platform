@@ -72,18 +72,18 @@ export default function StudentLoginPage() {
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Access Key</label>
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
                 <input
                   value={code}
                   onChange={e => setCode(e.target.value)}
                   placeholder="e.g. a1b2c3d4-e5f6-7890-abcd-ef1234567890"
-                  className="w-full rounded-lg border border-gray-300 pl-10 pr-3 py-2.5 text-sm focus:border-gold-500 focus:outline-hidden focus:ring-1 focus:ring-gold-500"
+                  className="w-full rounded-lg border border-gray-300 ps-10 pe-3 py-2.5 text-sm focus:border-gold-500 focus:outline-hidden focus:ring-1 focus:ring-gold-500"
                   autoFocus
                 />
               </div>
             </div>
             <Button type="submit" disabled={loading || !code.trim()} className="w-full">
-              {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+              {loading ? <Loader2 className="h-4 w-4 animate-spin me-2" /> : null}
               {loading ? 'Signing in...' : 'View My Dashboard'}
             </Button>
           </form>

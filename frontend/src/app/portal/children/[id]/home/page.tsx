@@ -90,7 +90,7 @@ function XpBar({ inLevel, toNext, level }: { inLevel: number; toNext: number; le
           style={{ width: `${width}%` }}
         />
       </div>
-      <div className="text-right text-xs text-white/50">{inLevel}/100 XP this level</div>
+      <div className="text-end text-xs text-white/50">{inLevel}/100 XP this level</div>
     </div>
   )
 }
@@ -138,7 +138,7 @@ function JourneyNode({ item, index, isLast }: { item: HomeData['journey'][0]; in
             <Circle className="h-5 w-5 text-white/30" />
           )}
           {isCurrent && (
-            <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-amber-400 border border-white text-[8px] font-black text-white">▶</span>
+            <span className="absolute -top-1 -end-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-amber-400 border border-white text-[8px] font-black text-white">▶</span>
           )}
         </div>
         {!isLast && (
@@ -243,7 +243,7 @@ export default function StudentHomePage() {
           {/* Back + school micro-pill */}
           <div className="flex items-center justify-between gap-2 mb-6">
             <Link href={`/portal/children/${id}`}
-              className="inline-flex items-center gap-1.5 text-white/50 hover:text-white/80 text-sm transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/40 rounded-full px-2 py-1 -ml-2">
+              className="inline-flex items-center gap-1.5 text-white/50 hover:text-white/80 text-sm transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/40 rounded-full px-2 py-1 -ms-2">
               <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
               {t('Back', 'رجوع')}
             </Link>
@@ -264,7 +264,7 @@ export default function StudentHomePage() {
                   <span>{name[0]}</span>
                 )}
               </div>
-              <div className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-indigo-600 border-2 border-indigo-950 text-[10px] font-black text-white">
+              <div className="absolute -bottom-1 -end-1 flex h-6 w-6 items-center justify-center rounded-full bg-indigo-600 border-2 border-indigo-950 text-[10px] font-black text-white">
                 {xp.level}
               </div>
             </div>
@@ -375,7 +375,7 @@ export default function StudentHomePage() {
           <summary className="flex items-center gap-2 px-4 py-3 cursor-pointer select-none text-sm font-semibold text-white/80 hover:text-white transition-colors">
             <Sparkles className="h-4 w-4 text-amber-400" />
             {t('How do I earn points & XP?', 'كيف أحصل على النقاط والخبرة؟')}
-            <ChevronRight className="h-4 w-4 text-white/40 ml-auto transition-transform group-open:rotate-90 rtl:rotate-180 group-open:rtl:rotate-90" />
+            <ChevronRight className="h-4 w-4 text-white/40 ms-auto transition-transform group-open:rotate-90 rtl:rotate-180 group-open:rtl:rotate-90" />
           </summary>
           <div className="px-4 pb-4 space-y-2 text-xs text-white/60">
             <div className="rounded-xl bg-white/5 border border-white/10 p-3 space-y-1.5">

@@ -11,7 +11,7 @@ vi.mock('@/components/ui/modal', () => ({
 
 vi.mock('lucide-react', () => {
   const icons: Record<string, any> = {}
-  for (const name of ['Plus', 'Pencil', 'Trash2', 'Loader2', 'GraduationCap', 'Search', 'X', 'CalendarDays']) {
+  for (const name of ['Plus', 'Pencil', 'Trash2', 'Loader2', 'GraduationCap', 'Search', 'X', 'CalendarDays', 'AlertTriangle']) {
     icons[name] = (props: any) => <span data-testid={`icon-${name}`} {...props} />
   }
   return icons
@@ -106,23 +106,21 @@ describe('GradesTab', () => {
 
   it('warns before changing the group of an existing grade', async () => {
     const user = userEvent.setup()
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
     render(<GradesTab />)
 
     await user.click(await screen.findByLabelText('Edit Grade 5'))
     await user.selectOptions(await screen.findByLabelText('Group *'), 'grp1')
     await user.click(screen.getByText('Save Changes'))
 
-    await waitFor(() => {
-      expect(confirmSpy).toHaveBeenCalled()
-    })
+    expect(await screen.findByText('Move students to new group?')).toBeInTheDocument()
+    await user.click(screen.getAllByRole('button', { name: 'Cancel' }).at(-1)!)
     expect(mocks.patch).not.toHaveBeenCalled()
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.queryByText('Move students to new group?')).not.toBeInTheDocument()
+    expect(screen.getByText('Save Changes')).toBeInTheDocument()
   })
 
   it('proceeds with the grade group change when confirmed', async () => {
     const user = userEvent.setup()
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
     mocks.patch.mockResolvedValue({ id: 'g2', name: 'Grade 5', groupId: 'grp1', status: 'inactive' })
     render(<GradesTab />)
 
@@ -130,9 +128,8 @@ describe('GradesTab', () => {
     await user.selectOptions(await screen.findByLabelText('Group *'), 'grp1')
     await user.click(screen.getByText('Save Changes'))
 
-    await waitFor(() => {
-      expect(confirmSpy).toHaveBeenCalled()
-    })
+    expect(await screen.findByText('Move students to new group?')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
     await waitFor(() => {
       expect(mocks.patch).toHaveBeenCalledWith('/grades/g2', { name: 'Grade 5', nameAr: undefined, groupId: 'grp1', status: 'inactive' })
     })

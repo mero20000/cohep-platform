@@ -22,7 +22,7 @@ export function PhoneLink({ phone, lang, share }: Props) {
     return () => { clearTimeout(timer); document.removeEventListener('click', handler) }
   }, [open])
 
-  if (!phone.trim()) return <span className="text-gray-400">&mdash;</span>
+  if (!phone.trim()) return <span className="text-gray-500">&mdash;</span>
   const whatsappDigits = toWhatsAppDigits(phone)
 
   return (
@@ -45,7 +45,7 @@ export function PhoneLink({ phone, lang, share }: Props) {
           ) : (
             <span
               title={t('Add a country code (e.g. +20) to this number to enable WhatsApp', 'أضف رمز الدولة (مثل ٢٠+) لهذا الرقم لتفعيل واتساب')}
-              className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-gray-400 cursor-not-allowed">
+              className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-gray-500 cursor-not-allowed">
               <MessageCircle className="h-3.5 w-3.5" />{t('WhatsApp','واتساب')}
             </span>
           )}

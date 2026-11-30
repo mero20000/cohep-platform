@@ -125,7 +125,7 @@ export function ProfileTab() {
         <div className="flex items-center gap-3 text-red-600">
           <AlertCircle className="h-5 w-5" />
           <p className="text-sm">{error}</p>
-          <Button variant="link" onClick={loadProfile} className="ml-auto text-sm text-blue-700 hover:text-blue-700 flex items-center gap-1">
+          <Button variant="link" onClick={loadProfile} className="ms-auto text-sm text-blue-700 hover:text-blue-700 flex items-center gap-1">
             <RefreshCw className="h-4 w-4" /> {lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}
           </Button>
         </div>
@@ -154,7 +154,7 @@ export function ProfileTab() {
               variant="default"
               size="icon"
               onClick={() => fileRef.current?.click()}
-              className="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full bg-gold-500 text-gray-950 shadow-lg hover:bg-gold-600 transition-colors"
+              className="absolute -bottom-1 -end-1 flex h-8 w-8 items-center justify-center rounded-full bg-gold-500 text-gray-950 shadow-lg hover:bg-gold-600 transition-colors"
               title={lang === 'ar' ? 'رفع صورة' : 'Upload photo'}
             >
               {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
@@ -165,7 +165,7 @@ export function ProfileTab() {
                 variant="destructive"
                 size="icon"
                 onClick={removeAvatar}
-                className="absolute -top-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-red-500 text-white shadow-sm hover:bg-red-600 transition-colors"
+                className="absolute -top-1 -end-1 flex h-6 w-6 items-center justify-center rounded-full bg-red-500 text-white shadow-sm hover:bg-red-600 transition-colors"
                 title={lang === 'ar' ? 'إزالة الصورة' : 'Remove photo'}
               >
                 <X className="h-3 w-3" />
@@ -181,7 +181,7 @@ export function ProfileTab() {
           </div>
           <div>
             <p className="text-sm font-medium text-gray-900">{profile?.email}</p>
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-gray-500">
               {lang === 'ar' ? 'عضو منذ' : 'Member since'} {profile?.createdAt
                 ? new Date(profile.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })
                 : '—'}

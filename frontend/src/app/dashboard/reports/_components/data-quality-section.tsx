@@ -66,7 +66,7 @@ export function DataQualitySection({ schoolId, lang }: { schoolId: string; lang:
                 <p className={`text-xl font-black tabular-nums ${g.missing > 0 ? 'text-amber-700' : 'text-green-700'}`}>{g.missing}</p>
                 <p className="text-[11px] text-gray-500">{pct}%</p>
               </div>
-              {g.missing > 0 && <ChevronRight className="h-4 w-4 shrink-0 text-gray-400 rtl:rotate-180" aria-hidden="true" />}
+              {g.missing > 0 && <ChevronRight className="h-4 w-4 shrink-0 text-gray-500 rtl:rotate-180" aria-hidden="true" />}
             </>
           )
           return (

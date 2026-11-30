@@ -4,7 +4,7 @@ import { useStudentHymnHistory } from './student-hooks'
 import { Star, Play, Loader2 } from 'lucide-react'
 
 function Stars({ value, max = 5 }: { value: number | null; max?: number }) {
-  if (!value) return <span className="text-xs text-gray-400">—</span>
+  if (!value) return <span className="text-xs text-gray-500">—</span>
   return (
     <span className="inline-flex" aria-label={`${value} of ${max} stars`}>
       {Array.from({ length: max }).map((_, i) => (
@@ -20,7 +20,7 @@ export function PracticeHistoryInline({ code, lessonId, lang = 'en' }: { code: s
 
   if (isLoading) {
     return (
-      <div className="flex items-center gap-2 py-2 text-xs text-gray-400">
+      <div className="flex items-center gap-2 py-2 text-xs text-gray-500">
         <Loader2 className="h-3 w-3 animate-spin" />
         {t('Loading...', 'جارٍ التحميل...')}
       </div>
@@ -50,7 +50,7 @@ export function PracticeHistoryInline({ code, lessonId, lang = 'en' }: { code: s
                   className="p-1 hover:bg-white rounded"
                   aria-label={t('Play recording', 'تشغيل التسجيل')}
                 >
-                  <Play className="h-3 w-3 text-gray-400" />
+                  <Play className="h-3 w-3 text-gray-500" />
                 </button>
               )}
             </div>

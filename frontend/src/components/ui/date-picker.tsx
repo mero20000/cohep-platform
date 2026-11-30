@@ -305,7 +305,7 @@ export function DatePicker({
         />
         <CalendarDays
           aria-hidden="true"
-          className={`absolute top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none ${isRtl ? 'left-2.5' : 'right-2.5'}`}
+          className={`absolute top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500 pointer-events-none ${isRtl ? 'left-2.5' : 'right-2.5'}`}
         />
       </div>
 

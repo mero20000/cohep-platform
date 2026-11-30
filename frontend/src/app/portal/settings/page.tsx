@@ -42,7 +42,7 @@ export default function PortalSettingsPage() {
                 className={`flex w-full items-center gap-3 px-3 py-2.5 text-sm font-medium ${
                   activeTab === tab.id ? 'bg-blue-50 text-blue-700' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
                 }`}>
-                <tab.icon className={`h-4 w-4 shrink-0 ${activeTab === tab.id ? 'text-blue-700' : 'text-gray-400'}`} />
+                <tab.icon className={`h-4 w-4 shrink-0 ${activeTab === tab.id ? 'text-blue-700' : 'text-gray-500'}`} />
                 {tab.label}
               </Button>
             ))}

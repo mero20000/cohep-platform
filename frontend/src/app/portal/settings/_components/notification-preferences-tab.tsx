@@ -98,7 +98,7 @@ export function NotificationPreferencesTab() {
         </Button>
       </div>
 
-      <div className="mt-4 flex items-center gap-2 text-xs text-gray-400">
+      <div className="mt-4 flex items-center gap-2 text-xs text-gray-500">
         {enabledCount === 0 ? (
           <span className="flex items-center gap-1"><BellOff className="h-3.5 w-3.5" /> {t('All notifications disabled', 'جميع الإشعارات معطلة')}</span>
         ) : (

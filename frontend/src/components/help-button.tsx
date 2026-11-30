@@ -42,7 +42,7 @@ export function HelpButton() {
               <h2 className="text-lg font-bold text-gray-900">
                 {lang === 'ar' ? 'مساعدة' : 'Help'}
               </h2>
-              <button onClick={() => setOpen(false)} className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors">
+              <button onClick={() => setOpen(false)} className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-600 transition-colors">
                 <X className="h-4 w-4" />
               </button>
             </div>

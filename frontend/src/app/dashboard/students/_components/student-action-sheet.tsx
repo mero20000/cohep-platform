@@ -61,7 +61,7 @@ export function StudentActionSheet({ student: s, lang, isFavorite, onClose, onVi
         )}
         {onToggleFavorite && (
           <button type="button" className={row} onClick={done(() => onToggleFavorite(s.id))}>
-            <Star className={`h-5 w-5 ${isFavorite ? 'fill-amber-500 text-amber-500' : 'text-gray-400'}`} />
+            <Star className={`h-5 w-5 ${isFavorite ? 'fill-amber-500 text-amber-500' : 'text-gray-500'}`} />
             {isFavorite ? t('Remove from favorites', 'إزالة من المفضلة') : t('Add to favorites', 'إضافة للمفضلة')}
           </button>
         )}

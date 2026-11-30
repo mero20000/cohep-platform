@@ -66,7 +66,7 @@ export default function ScorePdf({
 
   return (
     <div>
-      {loading && <p className="py-6 text-center text-xs text-gray-400" role="status">…</p>}
+      {loading && <p className="py-6 text-center text-xs text-gray-500" role="status">…</p>}
       <div ref={hostRef} />
     </div>
   )

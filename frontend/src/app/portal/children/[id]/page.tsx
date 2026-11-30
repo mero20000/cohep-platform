@@ -201,11 +201,11 @@ function MilestonesSection({ childId, language }: { childId: string; language: s
         <h3 className="font-semibold text-lg text-gray-900">{t('Spiritual Milestones', 'محطات النمو الروحي')}</h3>
       </div>
       {loading ? (
-        <div className="flex justify-center py-4"><Loader2 className="w-5 h-5 animate-spin text-gray-400" /></div>
+        <div className="flex justify-center py-4"><Loader2 className="w-5 h-5 animate-spin text-gray-500" /></div>
       ) : milestones.length === 0 ? (
         <p className="text-sm text-gray-500">{t('No milestones yet. Keep learning!', 'لا توجد محطات بعد. استمر في التعلم!')}</p>
       ) : (
-        <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
+        <div className="space-y-3 max-h-80 overflow-y-auto pe-1">
           {milestones.map((m: any, i: number) => {
             const img = photoUrl(m)
             const cap = photoCaption(m)
@@ -214,7 +214,7 @@ function MilestonesSection({ childId, language }: { childId: string; language: s
                 <span className="text-lg mt-0.5 shrink-0">{iconMap[m.icon] || '⭐'}</span>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm text-gray-800">{language === 'ar' ? m.label.ar : m.label.en}</p>
-                  <p className="text-xs text-gray-400 mt-0.5">{new Date(m.date).toLocaleDateString('en-GB')}</p>
+                  <p className="text-xs text-gray-500 mt-0.5">{new Date(m.date).toLocaleDateString('en-GB')}</p>
                   {img && (
                     <Image
                       src={img}
@@ -300,11 +300,11 @@ function PracticeTogetherCard({ childId, language }: { childId: string; language
             <Music className="w-4 h-4 text-indigo-400" />
             {language === 'ar' ? (s.titleAr || s.title) : s.title}
           </summary>
-          <div className="mt-2 ml-6 p-3 bg-white rounded-lg border border-gray-100 text-sm space-y-2">
+          <div className="mt-2 ms-6 p-3 bg-white rounded-lg border border-gray-100 text-sm space-y-2">
             {s.contentCoptic && <p className="font-coptic text-lg text-gray-800" dir="ltr">{s.contentCoptic}</p>}
             {s.contentEn && <p className="text-gray-600">{s.contentEn}</p>}
-            {s.contentAr && <p className="text-gray-600 text-right" dir="rtl">{s.contentAr}</p>}
-            <div className="mt-2 h-12 bg-gray-50 rounded flex items-center justify-center text-xs text-gray-400">
+            {s.contentAr && <p className="text-gray-600 text-end" dir="rtl">{s.contentAr}</p>}
+            <div className="mt-2 h-12 bg-gray-50 rounded flex items-center justify-center text-xs text-gray-500">
               {t('Audio coming soon', 'التسجيل الصوتي قريبًا')} 🎧
             </div>
           </div>
@@ -317,7 +317,7 @@ function PracticeTogetherCard({ childId, language }: { childId: string; language
           disabled={limitReached || practicing}
           className={`flex items-center gap-2 px-5 py-2 rounded-lg font-medium text-sm transition-all ${
             limitReached
-              ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+              ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
               : 'bg-indigo-600 text-white hover:bg-indigo-700 active:scale-95'
           }`}
         >
@@ -424,7 +424,7 @@ function PracticePanel({ childId, lang }: { childId: string; lang: string }) {
           <h4 className="font-bold text-gray-900">
             {lang === 'ar' && item.nameAr ? item.nameAr : item.name}
           </h4>
-          {item.nameCoptic && <p className="text-xs text-gray-400">{item.nameCoptic}</p>}
+          {item.nameCoptic && <p className="text-xs text-gray-500">{item.nameCoptic}</p>}
         </div>
         {hasRecording && (
           <div>
@@ -469,9 +469,9 @@ function PracticePanel({ childId, lang }: { childId: string; lang: string }) {
         {isFallback ? (
           <>
             <div className="rounded-lg bg-white/70 border border-blue-100 p-4 mb-3">
-              <p className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1">
+              <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1">
                 {t('Subject Items for Your Level', 'عناصر المنهج لمستوى طفلك')}
-                {lesson.level && <span className="ml-2">· {t('Level', 'المستوى')} {lesson.level.number}</span>}
+                {lesson.level && <span className="ms-2">· {t('Level', 'المستوى')} {lesson.level.number}</span>}
               </p>
               <p className="text-sm text-gray-600">
                 {t(
@@ -487,15 +487,15 @@ function PracticePanel({ childId, lang }: { childId: string; lang: string }) {
         ) : (
           <>
             <div className="rounded-lg bg-white/70 border border-blue-100 p-4">
-              <p className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1">
+              <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1">
                 {lesson.subject?.nameAr && lang === 'ar' ? lesson.subject.nameAr : lesson.subject?.name}
-                {lesson.level && <span className="ml-2">· {t('Level', 'المستوى')} {lesson.level.number}</span>}
+                {lesson.level && <span className="ms-2">· {t('Level', 'المستوى')} {lesson.level.number}</span>}
               </p>
               <h4 className="font-bold text-gray-900 text-lg">
                 {lang === 'ar' && lesson.lesson.titleAr ? lesson.lesson.titleAr : lesson.lesson.title}
               </h4>
               {lesson.lesson.titleCoptic && (
-                <p className="text-sm text-gray-400 mt-0.5">{lesson.lesson.titleCoptic}</p>
+                <p className="text-sm text-gray-500 mt-0.5">{lesson.lesson.titleCoptic}</p>
               )}
               {lesson.lesson.description && (
                 <p className="text-sm text-gray-600 mt-2 line-clamp-2">
@@ -505,7 +505,7 @@ function PracticePanel({ childId, lang }: { childId: string; lang: string }) {
             </div>
             {subjectItems.length > 0 && (
               <div className="mt-3 space-y-2">
-                <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+                <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
                   {t('Reference Materials', 'المراجع')}
                 </p>
                 {subjectItems.map(renderItemCard)}
@@ -513,13 +513,13 @@ function PracticePanel({ childId, lang }: { childId: string; lang: string }) {
             )}
             {lesson.lesson.sessions?.length > 0 && (
               <div className="mt-3 space-y-1">
-                <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+                <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
                   {t('Sessions', 'الحصص')}
                 </p>
                 {lesson.lesson.sessions.map((s: any) => (
                   <div key={s.id} className="rounded-lg bg-white/50 border border-blue-50 p-2 text-sm">
                     <span className="font-medium text-gray-700">{lang === 'ar' && s.titleAr ? s.titleAr : s.title}</span>
-                    {s.contentCoptic && <span className="ml-2 text-gray-400 text-xs">({s.contentCoptic})</span>}
+                    {s.contentCoptic && <span className="ms-2 text-gray-500 text-xs">({s.contentCoptic})</span>}
                   </div>
                 ))}
               </div>
@@ -783,7 +783,7 @@ export default function ChildDetailPage() {
           <summary className="flex items-center gap-2 px-5 py-3 cursor-pointer select-none text-sm font-semibold text-indigo-800 hover:bg-indigo-50/50 transition-colors">
             <Star className="h-4 w-4 text-indigo-600" />
             {t('How Points & XP Work', 'كيف تعمل النقاط والخبرة')}
-            <ChevronRight className="h-4 w-4 text-indigo-400 ml-auto transition-transform group-open:rotate-90 rtl:rotate-180 group-open:rtl:rotate-90" />
+            <ChevronRight className="h-4 w-4 text-indigo-400 ms-auto transition-transform group-open:rotate-90 rtl:rotate-180 group-open:rtl:rotate-90" />
           </summary>
           <div className="px-5 pb-4 space-y-3 text-sm text-gray-700">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -834,7 +834,7 @@ export default function ChildDetailPage() {
                 </div>
               )}
               {!drillLoading && drill === 'xp' && xpItems.length === 0 && (
-                <p className="py-10 text-center text-sm text-gray-400">{t('No XP activity yet.', 'لا يوجد نشاط نقاط بعد.')}</p>
+                <p className="py-10 text-center text-sm text-gray-500">{t('No XP activity yet.', 'لا يوجد نشاط نقاط بعد.')}</p>
               )}
               {!drillLoading && drill === 'xp' && xpItems.map(x => (
                 <div key={x.id} className="flex items-center justify-between gap-3 px-5 py-3">
@@ -848,7 +848,7 @@ export default function ChildDetailPage() {
                 </div>
               ))}
               {!drillLoading && drill === 'badges' && badgeItems.length === 0 && (
-                <p className="py-10 text-center text-sm text-gray-400">{t('No badges earned yet.', 'لم يتم كسب شارات بعد.')}</p>
+                <p className="py-10 text-center text-sm text-gray-500">{t('No badges earned yet.', 'لم يتم كسب شارات بعد.')}</p>
               )}
               {!drillLoading && drill === 'badges' && badgeItems.map(b => (
                 <div key={b.id} className="flex items-center gap-3 px-5 py-3">
@@ -888,10 +888,10 @@ export default function ChildDetailPage() {
               className={`flex items-center gap-2 pb-3 text-sm font-medium border-b-2 ${
                 isActive ? 'border-gold-500 text-blue-700' : 'border-transparent text-gray-500 hover:text-gray-700'
               }`}>
-              <t.icon className={`h-4 w-4 ${isActive ? 'text-blue-700' : 'text-gray-400'}`} />
+              <t.icon className={`h-4 w-4 ${isActive ? 'text-blue-700' : 'text-gray-500'}`} />
               {t.label}
-              {t.id === 'attendance' && <span className="text-xs text-gray-400">({attendance.length})</span>}
-              {t.id === 'assessments' && <span className="text-xs text-gray-400">({assessments.length})</span>}
+              {t.id === 'attendance' && <span className="text-xs text-gray-500">({attendance.length})</span>}
+              {t.id === 'assessments' && <span className="text-xs text-gray-500">({assessments.length})</span>}
             </Button>
           )
         })}
@@ -916,13 +916,13 @@ export default function ChildDetailPage() {
                     <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium capitalize ${STATUS_COLORS[r.status] || 'bg-gray-100 text-gray-600'}`}>
                       {r.status}
                     </span>
-                    {r.levelNumber && <span className="text-xs text-gray-400">Level {r.levelNumber}</span>}
+                    {r.levelNumber && <span className="text-xs text-gray-500">Level {r.levelNumber}</span>}
                   </div>
                   <p className="text-sm text-gray-500 mt-1">
                     {r.date ? new Date(r.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
-                     {r.homeworkStatus && r.homeworkStatus !== 'not_assigned' && <span className="ml-2">• {t('HW', 'واجب')}: {r.homeworkStatus}</span>}
+                     {r.homeworkStatus && r.homeworkStatus !== 'not_assigned' && <span className="ms-2">• {t('HW', 'واجب')}: {r.homeworkStatus}</span>}
                   </p>
-                  {r.note && <p className="text-sm text-gray-400 mt-0.5 italic">{r.note}</p>}
+                  {r.note && <p className="text-sm text-gray-500 mt-0.5 italic">{r.note}</p>}
                 </div>
                 <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
                   r.status === 'present' ? 'bg-green-100 text-green-600' :
@@ -1003,7 +1003,7 @@ export default function ChildDetailPage() {
               <Calendar className="h-4 w-4 text-gold-700" /> {t('Recent Sessions', 'الجلسات الأخيرة')}
             </h3>
             {!progress || progress.sessions.length === 0 ? (
-              <p className="text-sm text-gray-400 py-4 text-center">{t('No completed sessions', 'لا توجد جلسات مكتملة')}</p>
+              <p className="text-sm text-gray-500 py-4 text-center">{t('No completed sessions', 'لا توجد جلسات مكتملة')}</p>
             ) : (
               <div className="space-y-2">
                 {progress.sessions.slice(0, 10).map(s => (
@@ -1012,7 +1012,7 @@ export default function ChildDetailPage() {
                     <span className="text-gray-600">
                       {new Date(s.scheduledDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}
                     </span>
-                     <span className="text-gray-400 text-xs">{t('Session completed', 'تمت الجلسة')}</span>
+                     <span className="text-gray-500 text-xs">{t('Session completed', 'تمت الجلسة')}</span>
                   </div>
                 ))}
               </div>
@@ -1024,7 +1024,7 @@ export default function ChildDetailPage() {
               <Award className="h-4 w-4 text-gold-700" /> {t('Assessment Progress', 'تقدم التقييمات')}
             </h3>
             {!progress || progress.assessments.length === 0 ? (
-              <p className="text-sm text-gray-400 py-4 text-center">{t('No graded assessments', 'لا توجد تقييمات مصححة')}</p>
+              <p className="text-sm text-gray-500 py-4 text-center">{t('No graded assessments', 'لا توجد تقييمات مصححة')}</p>
             ) : (
               <div className="space-y-2">
                 {progress.assessments.map(a => {
@@ -1035,7 +1035,7 @@ export default function ChildDetailPage() {
                     <div key={a.id} className="flex items-center gap-3 text-sm">
                       <div className={`h-2 w-2 rounded-full ${pct >= 50 ? 'bg-green-500' : 'bg-red-500'}`} />
                       <span className="text-gray-600">Score: {pct}%</span>
-                      <span className="text-gray-400 text-xs">
+                      <span className="text-gray-500 text-xs">
                         {new Date(a.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}
                       </span>
                     </div>

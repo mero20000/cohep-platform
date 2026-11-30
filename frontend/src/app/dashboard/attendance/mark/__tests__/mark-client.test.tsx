@@ -58,7 +58,7 @@ beforeEach(() => {
   state.missed = []
   state.missedFails = false
   state.lang = 'en'
-  localStorage.removeItem('user')
+  localStorage.setItem('user', JSON.stringify({ id: 'user-1' }))
   mockGet.mockClear()
   mockPost.mockClear()
   mockPut.mockClear()
@@ -195,21 +195,57 @@ describe('MarkClient', () => {
   })
   it('finalizing a class warns that unmarked students become absent, and only then posts', async () => {
     state.twoStudents = true
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const confirm = vi.spyOn(window, 'confirm')
     render(<MarkClient />)
     await waitFor(() => expect(screen.getByRole('group', { name: /Status - Mina G/i })).toBeInTheDocument())
     fireEvent.click(screen.getByRole('button', { name: /Late - Mina G/i }))
     fireEvent.click(screen.getByRole('button', { name: /Save & Finalize/i }))
-    await waitFor(() => expect(confirm).toHaveBeenCalled())
-    expect(confirm.mock.calls[0][0]).toMatch(/1 student\(s\) not marked present, late or excused will be saved as absent/)
+    // An in-page dialog (never window.confirm, which in-app browsers can suppress).
+    await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument())
+    expect(screen.getByText(/1 student\(s\) not marked present, late or excused will be saved as absent/)).toBeInTheDocument()
+    expect(confirm).not.toHaveBeenCalled()
     expect(mockPost).not.toHaveBeenCalledWith(expect.stringContaining('/finalize'), expect.anything())
 
-    confirm.mockReturnValue(true)
+    // Cancelling keeps the session open and posts nothing.
+    fireEvent.click(screen.getByRole('button', { name: /^Cancel/i }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(mockPost).not.toHaveBeenCalledWith(expect.stringContaining('/finalize'), expect.anything())
+
     fireEvent.click(screen.getByRole('button', { name: /Save & Finalize/i }))
+    await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: /^Finalize$/i }))
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/attendance/sessions/sess-1/finalize', expect.anything()))
     const body = mockPost.mock.calls.find(c => String(c[0]).endsWith('/finalize'))![1]
+    expect(body.recordedBy).toBe('user-1')
     expect(body.records.map((r: any) => [r.studentId, r.status])).toEqual([['s1', 'late']]) // the unmarked student is left to the server to save as absent
     confirm.mockRestore()
+  })
+
+  it('never saves with a placeholder user id: no signed-in user means no request and a visible error', async () => {
+    localStorage.removeItem('user')
+    render(<MarkClient />)
+    await waitFor(() => expect(screen.getByRole('group', { name: /Status - Mina G/i })).toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: /Present - Mina G/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/i }))
+    await waitFor(() => expect(screen.getAllByText(/Could not identify the signed-in user/i).length).toBeGreaterThan(0))
+    expect(mockPost).not.toHaveBeenCalledWith(expect.stringContaining('/mark'), expect.anything())
+  })
+
+  it('warns before the tab closes while marks are unsaved', async () => {
+    render(<MarkClient />)
+    await waitFor(() => expect(screen.getByRole('group', { name: /Status - Mina G/i })).toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: /Present - Mina G/i }))
+    const ev = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(true)
+  })
+
+  it('retries the save when the connection comes back', async () => {
+    render(<MarkClient />)
+    await waitFor(() => expect(screen.getByRole('group', { name: /Status - Mina G/i })).toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: /Present - Mina G/i }))
+    window.dispatchEvent(new Event('online'))
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/attendance/sessions/sess-1/mark', expect.objectContaining({ recordedBy: 'user-1' })))
   })
 
   it('finalizing a class with everyone marked does not ask', async () => {
@@ -257,17 +293,17 @@ describe('MarkClient', () => {
     it('finalizing a liturgy tells you unmarked students become absent, and only then posts', async () => {
       state.extra = { type: 'liturgy', scheduledDate: today }
       state.records = [rec('s1', 'Mina', 'Group A'), rec('s2', 'John', 'Group A')]
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+      const confirm = vi.spyOn(window, 'confirm')
       render(<MarkClient />)
       await screen.findByRole('group', { name: /Status - Mina X/i })
       fireEvent.click(screen.getByRole('button', { name: /Present - Mina X/i }))
       fireEvent.click(screen.getByRole('button', { name: /Save & Finalize/i }))
-      await waitFor(() => expect(confirm).toHaveBeenCalled())
-      expect(confirm.mock.calls[0][0]).toMatch(/1 student\(s\) not marked present will be saved as absent/)
+      await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument())
+      expect(screen.getByText(/1 student\(s\) not marked present will be saved as absent/)).toBeInTheDocument()
+      expect(confirm).not.toHaveBeenCalled()
       expect(mockPost).not.toHaveBeenCalledWith(expect.stringContaining('/finalize'), expect.anything())
 
-      confirm.mockReturnValue(true)
-      fireEvent.click(screen.getByRole('button', { name: /Save & Finalize/i }))
+      fireEvent.click(screen.getByRole('button', { name: /^Finalize$/i }))
       await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/attendance/sessions/sess-1/finalize', expect.objectContaining({ records: expect.any(Array) })))
       confirm.mockRestore()
     })

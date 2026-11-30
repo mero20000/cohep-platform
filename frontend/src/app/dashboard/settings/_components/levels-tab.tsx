@@ -155,7 +155,7 @@ export function LevelsTab() {
                 <button
                   key={`copy-${level.id}`}
                   onClick={() => copyToClipboard(level.name, `copy-${level.id}`)}
-                  className="w-full text-left px-3 py-2 rounded-lg bg-white border border-blue-200 hover:border-blue-300 hover:bg-blue-50 transition-colors group flex items-center justify-between"
+                  className="w-full text-start px-3 py-2 rounded-lg bg-white border border-blue-200 hover:border-blue-300 hover:bg-blue-50 transition-colors group flex items-center justify-between"
                 >
                   <span className="font-mono text-sm text-blue-700">{level.name}</span>
                   {copiedId === `copy-${level.id}` ? (
@@ -179,13 +179,13 @@ export function LevelsTab() {
                   <div className="flex-1">
                     <p className="text-sm font-medium text-gray-900">{level.name}</p>
                     {level.nameAr && <p className="text-xs text-gray-500">{level.nameAr}</p>}
-                    <p className="text-xs text-gray-400 mt-1 font-mono">ID: {level.id.substring(0, 8)}...</p>
+                    <p className="text-xs text-gray-500 mt-1 font-mono">ID: {level.id.substring(0, 8)}...</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
                   <Button variant="ghost" size="icon" onClick={() => openEdit(level)}
                     aria-label={lang === 'ar' ? `تعديل ${level.name}` : `Edit ${level.name}`}
-                    className="rounded-lg p-1.5 text-gray-400 hover:bg-amber-50 hover:text-amber-600 transition-colors">
+                    className="rounded-lg p-1.5 text-gray-500 hover:bg-amber-50 hover:text-amber-600 transition-colors">
                     <Pencil className="h-4 w-4" />
                   </Button>
                   <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${

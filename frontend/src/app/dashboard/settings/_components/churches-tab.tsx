@@ -133,13 +133,13 @@ export function ChurchesTab() {
             <table className="w-full">
               <thead>
                 <tr className="border-b border-gray-100 bg-gray-50/50">
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">{lang === 'ar' ? 'اسم الكنيسة' : 'Church Name'}</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">{lang === 'ar' ? 'العنوان' : 'Address'}</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">{lang === 'ar' ? 'الكاهن المسؤول' : 'Responsible Priest'}</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">{lang === 'ar' ? 'اللغة' : 'Language'}</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">{lang === 'ar' ? 'المدارس' : 'Schools'}</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">{lang === 'ar' ? 'الحالة' : 'Status'}</th>
-                  <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500">{lang === 'ar' ? 'الإجراءات' : 'Actions'}</th>
+                  <th className="px-6 py-3 text-start text-xs font-medium uppercase tracking-wider text-gray-500">{lang === 'ar' ? 'اسم الكنيسة' : 'Church Name'}</th>
+                  <th className="px-6 py-3 text-start text-xs font-medium uppercase tracking-wider text-gray-500">{lang === 'ar' ? 'العنوان' : 'Address'}</th>
+                  <th className="px-6 py-3 text-start text-xs font-medium uppercase tracking-wider text-gray-500">{lang === 'ar' ? 'الكاهن المسؤول' : 'Responsible Priest'}</th>
+                  <th className="px-6 py-3 text-start text-xs font-medium uppercase tracking-wider text-gray-500">{lang === 'ar' ? 'اللغة' : 'Language'}</th>
+                  <th className="px-6 py-3 text-start text-xs font-medium uppercase tracking-wider text-gray-500">{lang === 'ar' ? 'المدارس' : 'Schools'}</th>
+                  <th className="px-6 py-3 text-start text-xs font-medium uppercase tracking-wider text-gray-500">{lang === 'ar' ? 'الحالة' : 'Status'}</th>
+                  <th className="px-6 py-3 text-end text-xs font-medium uppercase tracking-wider text-gray-500">{lang === 'ar' ? 'الإجراءات' : 'Actions'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -156,14 +156,14 @@ export function ChurchesTab() {
                         </div>
                         <div>
                           <div className="text-sm font-medium text-gray-900">{c.name}</div>
-                          {c.nameAr && <div className="text-xs text-gray-400">{c.nameAr}</div>}
+                          {c.nameAr && <div className="text-xs text-gray-500">{c.nameAr}</div>}
                         </div>
                       </div>
                     </td>
                     <td className="px-6 py-3.5 text-sm text-gray-600" data-label="Address">{c.address || '—'}</td>
                     <td className="px-6 py-3.5" data-label="Responsible Priest">
                       <div className="text-sm text-gray-900">{c.responsiblePriest || '—'}</div>
-                      {c.priestPhone && <div className="text-xs text-gray-400">{c.priestPhone}</div>}
+                      {c.priestPhone && <div className="text-xs text-gray-500">{c.priestPhone}</div>}
                     </td>
                     <td className="px-6 py-3.5 text-sm text-gray-600 uppercase" data-label="Language">{c.locale}</td>
                     <td className="px-6 py-3.5 text-sm text-gray-600" data-label="Schools">{c._count?.schools || 0}</td>
@@ -174,18 +174,18 @@ export function ChurchesTab() {
                         <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-500">{lang === 'ar' ? 'غير نشط' : 'Inactive'}</span>
                       )}
                     </td>
-                    <td className="px-6 py-3.5 text-right" data-label="Actions">
+                    <td className="px-6 py-3.5 text-end" data-label="Actions">
                       <div className="flex items-center justify-end gap-1">
                         <Button variant="ghost" size="icon" onClick={() => handleToggleActive(c)} disabled={togglingId === c.id} aria-label={lang === 'ar' ? (c.isActive ? `إيقاف ${c.name}` : `تفعيل ${c.name}`) : (c.isActive ? `Deactivate ${c.name}` : `Activate ${c.name}`)} title={lang === 'ar' ? (c.isActive ? 'إيقاف' : 'تفعيل') : (c.isActive ? 'Deactivate' : 'Activate')}
-                          className={`rounded-lg p-1.5 ${c.isActive ? 'text-gray-400 hover:bg-gray-50 active:bg-gray-100 hover:text-gray-600' : 'text-green-500 hover:bg-green-50'}`}>
+                          className={`rounded-lg p-1.5 ${c.isActive ? 'text-gray-500 hover:bg-gray-50 active:bg-gray-100 hover:text-gray-600' : 'text-green-500 hover:bg-green-50'}`}>
                           {c.isActive ? <Ban className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
                         </Button>
                         <Button variant="ghost" size="icon" onClick={() => openEdit(c)} aria-label={lang === 'ar' ? `تعديل ${c.name}` : `Edit ${c.name}`} title={lang === 'ar' ? 'تعديل' : 'Edit'}
-                          className="rounded-lg p-1.5 text-gray-400 hover:bg-amber-50 hover:text-amber-600">
+                          className="rounded-lg p-1.5 text-gray-500 hover:bg-amber-50 hover:text-amber-600">
                           <Pencil className="h-4 w-4" />
                         </Button>
                         <Button variant="ghost" size="icon" onClick={() => { setDeleting(c); setShowDelete(true) }} aria-label={lang === 'ar' ? `حذف ${c.name}` : `Delete ${c.name}`} title={lang === 'ar' ? 'حذف' : 'Delete'}
-                          className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600">
+                          className="rounded-lg p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600">
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
@@ -241,9 +241,9 @@ export function ChurchesTab() {
                   </label>
                   {form.logoUrl && (
                     <Button type="button" variant="ghost" size="sm" onClick={() => setForm(prev => ({ ...prev, logoUrl: '' }))}
-                      className="ml-2 text-xs text-red-500 hover:text-red-700">{lang === 'ar' ? 'إزالة' : 'Remove'}</Button>
+                      className="ms-2 text-xs text-red-500 hover:text-red-700">{lang === 'ar' ? 'إزالة' : 'Remove'}</Button>
                   )}
-                  <p className="text-xs text-gray-400 mt-1">{lang === 'ar' ? 'PNG, JPG, SVG (الحد الأقصى 5MB)' : 'PNG, JPG, SVG (max 5MB)'}</p>
+                  <p className="text-xs text-gray-500 mt-1">{lang === 'ar' ? 'PNG, JPG, SVG (الحد الأقصى 5MB)' : 'PNG, JPG, SVG (max 5MB)'}</p>
                 </div>
               </div>
             </div>

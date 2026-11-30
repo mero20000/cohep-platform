@@ -738,7 +738,7 @@ export default function SessionsPage() {
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative" ref={exportMenuRef}>
             <Button variant="outline" size="sm" onClick={() => setExportMenuOpen(!exportMenuOpen)}>
-              <Download className="h-3.5 w-3.5" />{lang === 'ar' ? 'تصدير' : 'Export'}<ChevronDown className="h-3 w-3 ml-1" />
+              <Download className="h-3.5 w-3.5" />{lang === 'ar' ? 'تصدير' : 'Export'}<ChevronDown className="h-3 w-3 ms-1" />
             </Button>
             {exportMenuOpen && <div className="absolute right-0 top-full mt-1 w-44 rounded-md border bg-white shadow-lg z-50">
               <button className="flex w-full items-center gap-2 px-3 py-2 text-sm hover:bg-gray-100" onClick={() => handleExport('xlsx')}><FileSpreadsheet className="h-4 w-4 text-green-600" />{lang === 'ar' ? 'تصدير XLSX' : 'Export XLSX'}</button>
@@ -774,7 +774,7 @@ export default function SessionsPage() {
 
       <div className="rounded-xl border border-gray-200 bg-white px-5 py-3">
         <div className="relative">
-          <Search className="pointer-events-none absolute inset-s-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" aria-hidden="true" />
+          <Search className="pointer-events-none absolute inset-s-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" aria-hidden="true" />
           <input
             type="search"
             value={studentQuery}
@@ -864,7 +864,7 @@ export default function SessionsPage() {
               className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-all ${statusTab === tab.key ? 'bg-white border border-gray-200 shadow-xs text-gray-900' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}>
               {Icon && <Icon className={`h-3.5 w-3.5 ${'color' in tab ? tab.color : ''}`} />}
               {tab.label}
-              {tab.count > 0 && <span className="text-xs text-gray-400">({tab.count})</span>}
+              {tab.count > 0 && <span className="text-xs text-gray-500">({tab.count})</span>}
             </button>
           )
         })}
@@ -930,7 +930,7 @@ export default function SessionsPage() {
             <DatePicker value={filterDateTo} onChange={setFilterDateTo}
               className="rounded-lg border border-gray-300 px-2 py-1.5 text-xs min-h-[40px] focus:border-gold-500 focus:outline-hidden w-full" />
             <div className="relative">
-              <Search className="absolute inset-s-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
+              <Search className="absolute inset-s-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-500" />
               <input type="text" value={search} onChange={e => setSearch(e.target.value)}
                 placeholder={lang === 'ar' ? 'بحث...' : 'Search...'}
                 aria-label={lang === 'ar' ? 'بحث في الجلسات' : 'Search sessions'}
@@ -953,7 +953,7 @@ export default function SessionsPage() {
         {/* Session stats summary (super_admin only) */}
         {isSuperAdmin && filteredSessions.length > 0 && (
           <div className="flex items-center gap-3 px-5 py-2.5 border-b border-gray-100 bg-linear-to-r from-gray-50 to-white overflow-x-auto">
-            <BarChart3 className="h-4 w-4 text-gray-400" />
+            <BarChart3 className="h-4 w-4 text-gray-500" />
             {[
               { key: 'scheduled', icon: Clock, color: 'text-blue-600 bg-blue-50', label: lang === 'ar' ? 'مجدول' : 'Scheduled' },
               { key: 'in_progress', icon: PlayCircle, color: 'text-amber-600 bg-amber-50', label: lang === 'ar' ? 'قيد التنفيذ' : 'In Progress' },
@@ -1086,7 +1086,7 @@ export default function SessionsPage() {
                             </p>
                           )}
                           {s.servant && (
-                            <p className="text-xs text-gray-400 mt-0.5 truncate">{lang === 'ar' ? 'بواسطة' : 'by'} {s.servant.firstName} {s.servant.lastName}</p>
+                            <p className="text-xs text-gray-500 mt-0.5 truncate">{lang === 'ar' ? 'بواسطة' : 'by'} {s.servant.firstName} {s.servant.lastName}</p>
                           )}
                         </div>
                       </button>
@@ -1224,7 +1224,7 @@ export default function SessionsPage() {
           <div role="dialog" aria-modal="true" aria-labelledby="batch-delete-title" className="bg-white rounded-2xl shadow-xl w-full max-w-sm mx-4 p-6 text-center" onClick={e => e.stopPropagation()}>
             <h3 id="batch-delete-title" className="font-semibold text-gray-900 mb-2">{lang === 'ar' ? 'حذف جلسات متعددة' : 'Delete Multiple Sessions'}</h3>
             <p className="text-sm text-gray-500 mb-2">{lang === 'ar' ? `هل أنت متأكد من حذف ${selectedSessionIds.size} جلسات؟` : `Are you sure you want to delete ${selectedSessionIds.size} sessions?`}</p>
-            <p className="text-xs text-gray-400 mb-6">{lang === 'ar' ? 'يتم حذف الجلسات غير المبلغ عنها فقط' : 'Only unscheduled/unReported sessions can be deleted'}</p>
+            <p className="text-xs text-gray-500 mb-6">{lang === 'ar' ? 'يتم حذف الجلسات غير المبلغ عنها فقط' : 'Only unscheduled/unReported sessions can be deleted'}</p>
             <div className="flex items-center justify-center gap-3">
               <Button variant="outline" onClick={() => setShowBatchDeleteConfirm(false)}>{lang === 'ar' ? 'إلغاء' : 'Cancel'}</Button>
               <Button variant="destructive" onClick={handleBatchDeleteSessions} disabled={batchDeleting}>

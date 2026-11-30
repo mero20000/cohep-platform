@@ -119,9 +119,9 @@ export function QrScanner({ onCheckIn, onClose }: QrScannerProps) {
       <div className="flex gap-2">
         <Button onClick={toggleScanner} variant={scanning ? 'destructive' : 'default'}>
           {scanning ? (
-            <><CameraOff className="h-4 w-4 mr-1" /> {lang === 'ar' ? 'إيقاف المسح' : 'Stop Scanner'}</>
+            <><CameraOff className="h-4 w-4 me-1" /> {lang === 'ar' ? 'إيقاف المسح' : 'Stop Scanner'}</>
           ) : (
-            <><Camera className="h-4 w-4 mr-1" /> {lang === 'ar' ? 'بدء المسح' : 'Start Scanner'}</>
+            <><Camera className="h-4 w-4 me-1" /> {lang === 'ar' ? 'بدء المسح' : 'Start Scanner'}</>
           )}
         </Button>
         {onClose && (

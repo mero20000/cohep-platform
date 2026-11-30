@@ -89,6 +89,7 @@ export function AllocationGrid({
   const sortedLevels = [...levels].sort((a, b) => a.number - b.number)
   const termWeeks = weeks.filter(w => w.term === selectedTerm)
   const [saving, setSaving] = useState<Set<string>>(new Set())
+  const [pendingSave, setPendingSave] = useState<{ weekNumber: number; levelNum: number; subjectName: string; lessonId: string | null; message: string } | null>(null)
 
   const lessonsByLevelAndSubject = (levelNum: number, subjectName: string) => {
     return lessons.filter(l => l.level.number === levelNum && l.subject.name === subjectName)
@@ -103,35 +104,43 @@ export function AllocationGrid({
     )
   }
 
-  const handleSave = useCallback(async (weekNumber: number, levelNum: number, subjectName: string, lessonId: string | null) => {
-    const existing = getAllocation(weekNumber, levelNum, subjectName)
+  const performSave = useCallback(async (weekNumber: number, levelNum: number, subjectName: string, lessonId: string | null) => {
     const key = `${weekNumber}-${levelNum}-${subjectName}`
-
-    if (existing && lessonId === null) {
-      const confirmed = window.confirm(
-        lang === 'ar'
-          ? `هل أنت متأكد من إزالة التوزيع للأسبوع ${weekNumber}، المستوى ${levelNum}، ${subjectName}؟`
-          : `Remove allocation for Week ${weekNumber}, Level ${levelNum}, ${subjectName}?`
-      )
-      if (!confirmed) return
-    }
-
-    if (existing && lessonId && existing.lesson.id !== lessonId) {
-      const confirmed = window.confirm(
-        lang === 'ar'
-          ? `تغيير توزيع الأسبوع ${weekNumber}، المستوى ${levelNum} من "${existing.lesson.title}" إلى التسبيحة الجديدة؟`
-          : `Change Week ${weekNumber}, Level ${levelNum} allocation from "${existing.lesson.title}"?`
-      )
-      if (!confirmed) return
-    }
-
     setSaving(prev => new Set(prev).add(key))
     try {
       await onSaveAllocation(weekNumber, levelNum, subjectName, lessonId)
     } finally {
       setSaving(prev => { const next = new Set(prev); next.delete(key); return next })
     }
-  }, [allocations, selectedTerm, onSaveAllocation, lang])
+  }, [onSaveAllocation])
+
+  // Removing or replacing an existing allocation asks first, via an in-page dialog (not window.confirm).
+  const handleSave = useCallback(async (weekNumber: number, levelNum: number, subjectName: string, lessonId: string | null) => {
+    const existing = getAllocation(weekNumber, levelNum, subjectName)
+    const args = { weekNumber, levelNum, subjectName, lessonId }
+
+    if (existing && lessonId === null) {
+      setPendingSave({
+        ...args,
+        message: lang === 'ar'
+          ? `هل أنت متأكد من إزالة التوزيع للأسبوع ${weekNumber}، المستوى ${levelNum}، ${subjectName}؟`
+          : `Remove allocation for Week ${weekNumber}, Level ${levelNum}, ${subjectName}?`,
+      })
+      return
+    }
+
+    if (existing && lessonId && existing.lesson.id !== lessonId) {
+      setPendingSave({
+        ...args,
+        message: lang === 'ar'
+          ? `تغيير توزيع الأسبوع ${weekNumber}، المستوى ${levelNum} من "${existing.lesson.title}" إلى التسبيحة الجديدة؟`
+          : `Change Week ${weekNumber}, Level ${levelNum} allocation from "${existing.lesson.title}"?`,
+      })
+      return
+    }
+
+    await performSave(weekNumber, levelNum, subjectName, lessonId)
+  }, [allocations, selectedTerm, performSave, lang])
 
   const displayLevels = selectedAllocLevelId
     ? sortedLevels.filter(l => l.id === selectedAllocLevelId)
@@ -245,6 +254,20 @@ export function AllocationGrid({
           <MobileAllocationCard key={`${week.id}-${level.id}`} week={week} level={level} allocations={allocations} lessons={lessons} onSave={handleSave} saving={saving.size > 0} subjects={subjects} />
         )))}
       </div>
+
+      <ConfirmDialog
+        open={pendingSave !== null}
+        onClose={() => setPendingSave(null)}
+        onConfirm={() => {
+          if (pendingSave) void performSave(pendingSave.weekNumber, pendingSave.levelNum, pendingSave.subjectName, pendingSave.lessonId)
+          setPendingSave(null)
+        }}
+        title={pendingSave?.lessonId === null ? (lang === 'ar' ? 'إزالة التوزيع' : 'Remove Allocation') : (lang === 'ar' ? 'تغيير التوزيع' : 'Change Allocation')}
+        message={pendingSave?.message ?? ''}
+        confirmLabel={pendingSave?.lessonId === null ? (lang === 'ar' ? 'إزالة' : 'Remove') : (lang === 'ar' ? 'تغيير' : 'Change')}
+        cancelLabel={lang === 'ar' ? 'إلغاء' : 'Cancel'}
+        variant={pendingSave?.lessonId === null ? 'danger' : 'warning'}
+      />
     </div>
   )
 }

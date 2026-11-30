@@ -154,7 +154,7 @@ export function DashboardHeader({
 
       <div className="hidden sm:flex flex-1 items-center mx-2">
         <div className="relative w-full max-w-lg">
-          <Search className={`absolute ${language === 'ar' ? 'right-3' : 'left-3'} top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400`} />
+          <Search className={`absolute ${language === 'ar' ? 'right-3' : 'left-3'} top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500`} />
           <input type="text" placeholder={language === 'ar' ? 'بحث بالاسم...' : 'Search by name...'}
             aria-label={language === 'ar' ? 'بحث بالاسم' : 'Search students by name'}
             onKeyDown={e => { if (e.key === 'Enter' && (e.target as HTMLInputElement).value.trim()) { router.push(`/dashboard/students?search=${encodeURIComponent((e.target as HTMLInputElement).value.trim())}`) } }}
@@ -178,22 +178,22 @@ export function DashboardHeader({
           {switchOpen && (
             <div className={`absolute ${language === 'ar' ? 'left-0' : 'right-0'} top-full mt-2 w-72 rounded-xl bg-white shadow-xl border border-gray-200 overflow-hidden z-50`}>
               <div className="px-4 py-2.5 border-b border-gray-100">
-                <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">{language === 'ar' ? 'عرض ك' : 'View as'}</p>
+                <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">{language === 'ar' ? 'عرض ك' : 'View as'}</p>
               </div>
               <div className="max-h-80 overflow-y-auto py-1">
                 <button onClick={() => { onSetActiveSchool(null); onSetSwitchOpen(false) }}
-                  className={`flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm hover:bg-gray-50 active:bg-gray-100 ${!activeSchoolId ? 'text-blue-700 font-medium bg-blue-50/40' : 'text-gray-700'}`}>
+                  className={`flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm hover:bg-gray-50 active:bg-gray-100 ${!activeSchoolId ? 'text-blue-700 font-medium bg-blue-50/40' : 'text-gray-700'}`}>
                   <Building2 className="h-4 w-4 text-gold-700 shrink-0" />
                   <span className="truncate">{language === 'ar' ? `مدرستي (${schoolName})` : `My School (${schoolName})`}</span>
                   {!activeSchoolId && <CheckCheck className={`h-4 w-4 ml-auto ${language === 'ar' ? 'mr-auto ml-0' : ''} text-blue-700`} />}
                 </button>
                 {switchSchools.map(s => (
                   <button key={s.id} onClick={() => { onSetActiveSchool(s.id); onSetSwitchOpen(false) }}
-                    className={`flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm hover:bg-gray-50 active:bg-gray-100 ${activeSchoolId === s.id ? 'text-blue-700 font-medium bg-blue-50/40' : 'text-gray-700'}`}>
-                    <Building2 className="h-4 w-4 text-gray-400 shrink-0" />
+                    className={`flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm hover:bg-gray-50 active:bg-gray-100 ${activeSchoolId === s.id ? 'text-blue-700 font-medium bg-blue-50/40' : 'text-gray-700'}`}>
+                    <Building2 className="h-4 w-4 text-gray-500 shrink-0" />
                     <span className="truncate">
                       {s.name}
-                      {s.churchName && <span className="block text-xs text-gray-400">{s.churchName}</span>}
+                      {s.churchName && <span className="block text-xs text-gray-500">{s.churchName}</span>}
                     </span>
                     {activeSchoolId === s.id && <CheckCheck className={`h-4 w-4 ml-auto ${language === 'ar' ? 'mr-auto ml-0' : ''} text-blue-700`} />}
                   </button>
@@ -218,7 +218,7 @@ export function DashboardHeader({
           {roleOpen && (
             <div className={`absolute ${language === 'ar' ? 'left-0' : 'right-0'} top-full mt-2 w-64 rounded-xl bg-white shadow-xl border border-gray-200 overflow-hidden z-50`}>
               <div className="px-4 py-2.5 border-b border-gray-100">
-                <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">{language === 'ar' ? 'عرض لوحة التحكم كـ' : 'View dashboard as'}</p>
+                <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">{language === 'ar' ? 'عرض لوحة التحكم كـ' : 'View dashboard as'}</p>
               </div>
               <div className="max-h-80 overflow-y-auto py-1">
                 {roleOptions.map(o => {
@@ -226,7 +226,7 @@ export function DashboardHeader({
                   const selected = effectiveRole === o.value
                   return (
                     <button key={o.value} onClick={() => { onSetRole(o.value); onSetRoleOpen(false) }}
-                      className={`flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm hover:bg-gray-50 active:bg-gray-100 ${selected ? 'text-blue-700 font-medium bg-blue-50/40' : 'text-gray-700'}`}>
+                      className={`flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm hover:bg-gray-50 active:bg-gray-100 ${selected ? 'text-blue-700 font-medium bg-blue-50/40' : 'text-gray-700'}`}>
                       <Icon className="h-4 w-4 text-gold-700 shrink-0" />
                       <span className="truncate">{language === 'ar' ? o.labelAr : o.label}</span>
                       {selected && <CheckCheck className={`h-4 w-4 ml-auto ${language === 'ar' ? 'mr-auto ml-0' : ''} text-blue-700`} />}
@@ -234,22 +234,22 @@ export function DashboardHeader({
                   )
                 })}
                 <div className="px-4 py-2 border-t border-gray-100">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">{language === 'ar' ? 'البوابات' : 'Portals'}</p>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">{language === 'ar' ? 'البوابات' : 'Portals'}</p>
                 </div>
                 <Link href="/portal/login" onClick={() => onSetRoleOpen(false)}
-                  className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-50 active:bg-gray-100">
+                  className="flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm text-gray-700 hover:bg-gray-50 active:bg-gray-100">
                   <Users className="h-4 w-4 text-gold-700 shrink-0" />
                   <span className="truncate">{language === 'ar' ? 'بوابة ولي الأمر' : 'Parent Portal'}</span>
                 </Link>
                 <Link href="/student-portal/login" onClick={() => onSetRoleOpen(false)}
-                  className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-50 active:bg-gray-100">
+                  className="flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm text-gray-700 hover:bg-gray-50 active:bg-gray-100">
                   <GraduationCap className="h-4 w-4 text-gold-700 shrink-0" />
                   <span className="truncate">{language === 'ar' ? 'بوابة الطالب' : 'Student Portal'}</span>
                 </Link>
                 {isViewingAs && (
                   <button onClick={() => { onClearRole(); onSetRoleOpen(false) }}
-                    className="flex w-full items-center gap-2 border-t border-gray-100 px-4 py-2.5 text-left text-sm text-gray-500 hover:bg-gray-50 active:bg-gray-100">
-                    <Crown className="h-4 w-4 text-gray-400 shrink-0" />
+                    className="flex w-full items-center gap-2 border-t border-gray-100 px-4 py-2.5 text-start text-sm text-gray-500 hover:bg-gray-50 active:bg-gray-100">
+                    <Crown className="h-4 w-4 text-gray-500 shrink-0" />
                     <span className="truncate">{language === 'ar' ? 'العودة لدوري الحقيقي' : 'Back to my real role'}</span>
                   </button>
                 )}
@@ -303,7 +303,7 @@ export function DashboardHeader({
                     <p className="text-sm font-semibold text-gray-700">
                       {language === 'ar' ? 'أنت متابع لكل شيء ✓' : "You're all caught up ✓"}
                     </p>
-                    <p className="text-xs text-gray-400 mt-0.5">
+                    <p className="text-xs text-gray-500 mt-0.5">
                       {language === 'ar' ? 'لا توجد إشعارات جديدة في الوقت الحالي.' : 'No new notifications right now.'}
                     </p>
                   </div>
@@ -326,7 +326,7 @@ export function DashboardHeader({
                             <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">
                               {language === 'ar' && n.bodyAr ? n.bodyAr : n.body}
                             </p>
-                            <time className="text-xs text-gray-400 mt-1 block">{relativeTime(n.createdAt)}</time>
+                            <time className="text-xs text-gray-500 mt-1 block">{relativeTime(n.createdAt)}</time>
                           </div>
                           {!n.isRead && <span className="h-2 w-2 rounded-full bg-blue-500 shrink-0 mt-2" />}
                         </div>
@@ -355,7 +355,7 @@ export function DashboardHeader({
               )}
             </div>
             <span className="hidden sm:block text-sm font-medium text-gray-900 max-w-[120px] truncate">{displayName}</span>
-            <ChevronDown className="h-3.5 w-3.5 text-gray-400" />
+            <ChevronDown className="h-3.5 w-3.5 text-gray-500" />
           </Button>
 
           {showUserMenu && (
@@ -367,11 +367,11 @@ export function DashboardHeader({
               <div className="py-1">
                 <Link href="/dashboard/settings" onClick={() => onSetShowUserMenu(false)}
                   className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 active:bg-gray-100">
-                  <User className="h-4 w-4 text-gray-400" /> {language === 'ar' ? 'الملف الشخصي' : 'Profile'}
+                  <User className="h-4 w-4 text-gray-500" /> {language === 'ar' ? 'الملف الشخصي' : 'Profile'}
                 </Link>
                 <Link href="/dashboard/settings" onClick={() => onSetShowUserMenu(false)}
                   className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 active:bg-gray-100">
-                  <Settings className="h-4 w-4 text-gray-400" /> {language === 'ar' ? 'الإعدادات' : 'Settings'}
+                  <Settings className="h-4 w-4 text-gray-500" /> {language === 'ar' ? 'الإعدادات' : 'Settings'}
                 </Link>
               </div>
               <div className="border-t border-gray-100 py-1">

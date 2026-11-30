@@ -172,7 +172,7 @@ export function ImportModal({ levels, subjects, onImport, onClose }: ImportModal
             <label htmlFor="im-file" className="block text-xs font-medium text-gray-500 mb-1">{lang === 'ar' ? 'ملف الاستيراد' : 'Import File'}</label>
             <input id="im-file" ref={fileInputRef} type="file" accept=".csv,.xlsx,.xls" onChange={handleImportFile}
               className="block w-full text-sm text-gray-500 file:me-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" />
-            <p className="text-xs text-gray-400 mt-1">{lang === 'ar' ? 'الأعمدة المدعومة: العنوان، العنوان_عربي، العنوان_قبطي، الوصف، المدة، الجلسات' : 'Supported columns: title, titleAr, titleCoptic, description, duration, sessions'}</p>
+            <p className="text-xs text-gray-500 mt-1">{lang === 'ar' ? 'الأعمدة المدعومة: العنوان، العنوان_عربي، العنوان_قبطي، الوصف، المدة، الجلسات' : 'Supported columns: title, titleAr, titleCoptic, description, duration, sessions'}</p>
           </div>
           {importData.length > 0 && (
             <div className="bg-gray-50 rounded-lg p-3">

@@ -51,7 +51,7 @@ export function Pagination({ page, totalPages, total, onPageChange, pageSize, on
           <ChevronLeft className="h-4 w-4" />
         </button>
         {pages.map((p, i) => p === '...' ? (
-          <span key={`dots-${i}`} className="px-2 text-gray-400">…</span>
+          <span key={`dots-${i}`} className="px-2 text-gray-500">…</span>
         ) : (
           <button key={p} onClick={() => onPageChange(p)} aria-label={t(`Page ${p}`,`صفحة ${p}`)} aria-current={p === page ? 'page' : undefined}
             className={`min-w-[44px] h-10 rounded-lg text-sm font-medium transition-colors ${p === page ? 'bg-blue-500 text-white' : 'text-gray-700 hover:bg-gray-100'}`}>

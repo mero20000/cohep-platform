@@ -68,7 +68,7 @@ export function TermReportModal({ childId, language, open, onClose }: Props) {
             <FileText className="w-5 h-5 text-amber-700" />
             <h2 className="text-lg font-bold text-gray-900">{t('Spiritual Growth Report', 'تقرير النمو الروحي')}</h2>
           </div>
-          <button onClick={onClose} className="p-1 rounded-lg hover:bg-gray-100 text-gray-400">
+          <button onClick={onClose} className="p-1 rounded-lg hover:bg-gray-100 text-gray-500">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -100,7 +100,7 @@ export function TermReportModal({ childId, language, open, onClose }: Props) {
                   <p className="text-2xl text-amber-700">✝</p>
                   <h1 className="text-xl font-bold text-gray-900">COHEP</h1>
                   <p className="text-sm text-gray-500">{t('Spiritual Growth Report', 'تقرير النمو الروحي')}</p>
-                  <p className="text-xs text-gray-400">{report.academicYear} — {t('Term', 'الفصل')} {report.term}</p>
+                  <p className="text-xs text-gray-500">{report.academicYear} — {t('Term', 'الفصل')} {report.term}</p>
                 </div>
 
                 <div className="grid grid-cols-3 gap-4 mb-6">
@@ -162,7 +162,7 @@ export function TermReportModal({ childId, language, open, onClose }: Props) {
                   </div>
                 )}
 
-                <div className="text-center mt-8 text-xs text-gray-400">
+                <div className="text-center mt-8 text-xs text-gray-500">
                   {t('Generated on', 'تم الإنشاء في')} {new Date().toLocaleDateString('en-GB')}
                 </div>
               </div>

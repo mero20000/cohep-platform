@@ -37,7 +37,7 @@ export function StudentFilters(p: Props) {
       {/* Primary filters - always visible */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative w-full sm:flex-1">
-          <Search className="absolute inset-s-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+          <Search className="absolute inset-s-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
           <input
             type="text"
             aria-label={t('Search students','بحث عن الطلاب')}
@@ -96,7 +96,7 @@ export function StudentFilters(p: Props) {
             >
               <Star className={`h-4 w-4 ${p.showFavoritesOnly ? 'fill-amber-500' : ''}`} />
               <span className="hidden sm:inline">{t('Favorites', 'المفضلة')}</span>
-              <span className="text-xs ml-1">({p.favorites?.length || 0})</span>
+              <span className="text-xs ms-1">({p.favorites?.length || 0})</span>
             </button>
           )}
 

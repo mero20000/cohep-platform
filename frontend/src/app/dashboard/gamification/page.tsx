@@ -143,9 +143,9 @@ function HowItWorksPanel({ lang }: { lang: string }) {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-gray-100">
-                <th className="text-left py-2 text-xs font-semibold text-gray-500">{t('Component', 'العنصر')}</th>
-                <th className="text-left py-2 text-xs font-semibold text-gray-500">{t('Default', 'الافتراضي')}</th>
-                <th className="text-left py-2 text-xs font-semibold text-gray-500">{t('How it works', 'كيف يعمل')}</th>
+                <th className="text-start py-2 text-xs font-semibold text-gray-500">{t('Component', 'العنصر')}</th>
+                <th className="text-start py-2 text-xs font-semibold text-gray-500">{t('Default', 'الافتراضي')}</th>
+                <th className="text-start py-2 text-xs font-semibold text-gray-500">{t('How it works', 'كيف يعمل')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
@@ -309,7 +309,7 @@ function GrowthMirrorPanel({ entry, lang }: { entry: LeaderboardEntry; lang: str
                     className="h-full rounded-md bg-linear-to-r from-gold-400 to-blue-500 transition-all duration-700"
                     style={{ width: `${Math.max(4, m.xp / maxMonthlyXp * 100)}%` }}
                   />
-                  <span className="absolute right-1.5 top-0.5 text-[10px] font-semibold text-gray-600">{m.xp}</span>
+                  <span className="absolute end-1.5 top-0.5 text-[10px] font-semibold text-gray-600">{m.xp}</span>
                 </div>
               </div>
             ))}
@@ -556,7 +556,7 @@ function GroupTrophyPanel({ lang, schoolId }: { lang: string; schoolId: string }
                   {trophy.totalStudents} {lang === 'ar' ? 'طالب' : 'students'} · {trophy.totalXp.toLocaleString('en-GB')} XP {lang === 'ar' ? 'مجمّعة' : 'combined'}
                 </p>
               </div>
-              <div className="text-right">
+              <div className="text-end">
                 <div className="text-2xl font-black text-gray-900">{trophy.achievedMilestones}/{trophy.totalMilestones}</div>
                 <div className="text-[10px] text-gray-500">{lang === 'ar' ? 'إنجازات' : 'milestones'}</div>
               </div>
@@ -1136,7 +1136,7 @@ export default function GamificationPage() {
                       <button
                         key={s.id}
                         onClick={() => setGrowthStudent(s)}
-                        className={`w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-blue-50 transition-colors ${growthStudent?.id === s.id ? 'bg-blue-50 border-r-2 border-gold-500' : ''}`}
+                        className={`w-full flex items-center gap-3 px-4 py-3 text-start hover:bg-blue-50 transition-colors ${growthStudent?.id === s.id ? 'bg-blue-50 border-e-2 border-gold-500' : ''}`}
                       >
                         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-bold text-gray-600">
                           {s.firstName[0]}{s.lastName[0]}
@@ -1168,7 +1168,7 @@ export default function GamificationPage() {
                       <h3 className="font-bold text-gray-900">{growthStudent.firstName} {growthStudent.lastName}</h3>
                       <p className="text-xs text-gray-500">{growthStudent.xp.toLocaleString('en-GB')} XP · Level {growthStudent.level} · {growthStudent.badgeCount} {t('badges', 'شارات')}</p>
                     </div>
-                    <div className="ml-auto flex gap-2">
+                    <div className="ms-auto flex gap-2">
                       <Button variant="outline" size="sm" onClick={() => openDrillDown(growthStudent)}>
                         <Eye className="h-3.5 w-3.5" /> {t('XP Log', 'سجل XP')}
                       </Button>
@@ -1206,9 +1206,9 @@ export default function GamificationPage() {
       <AnimatedTabPanel tabId="badges" activeTab={activeTab}>
           <div className="flex items-center justify-between mb-4 gap-3 flex-wrap">
             <div className="relative flex-1 max-w-xs min-w-[180px]">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
+              <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
               <input value={badgeSearch} onChange={e => setBadgeSearch(e.target.value)} placeholder={t('Search badges...', 'ابحث عن شارة...')}
-                className="w-full rounded-lg border border-gray-200 bg-white pl-9 pr-3 py-2 text-sm focus:border-gold-500 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20" />
+                className="w-full rounded-lg border border-gray-200 bg-white ps-9 pe-3 py-2 text-sm focus:border-gold-500 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20" />
             </div>
             <div className="flex items-center gap-2">
               <Button variant="outline" onClick={() => { setAwardError(''); setShowAwardModal(true) }}>
@@ -1233,7 +1233,7 @@ export default function GamificationPage() {
               {filteredBadges.map(badge => {
                 const Icon = ICON_MAP[badge.iconUrl]
                 return (
-                  <button key={badge.id} onClick={() => openBadgeStudents(badge.id)} className={`rounded-xl border p-4 transition-all hover:shadow-lg hover:border-gold-300 text-left group ${CATEGORY_COLORS[badge.category] || CATEGORY_COLORS.default}`}>
+                  <button key={badge.id} onClick={() => openBadgeStudents(badge.id)} className={`rounded-xl border p-4 transition-all hover:shadow-lg hover:border-gold-300 text-start group ${CATEGORY_COLORS[badge.category] || CATEGORY_COLORS.default}`}>
                     <div className="flex items-start justify-between">
                       <div className="text-2xl">{Icon ? <Icon className="h-7 w-7" /> : (badge.iconUrl || '🏅')}</div>
                       <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
@@ -1283,7 +1283,7 @@ export default function GamificationPage() {
                   <button
                     key={opt.id}
                     onClick={() => { setResetType(opt.id as 'student' | 'group' | 'school'); setResetSelectedId(''); setGamificationResetError('') }}
-                    className={`rounded-lg border-2 p-4 text-left transition-all ${resetType === opt.id ? 'border-blue-500 bg-blue-50' : 'border-gray-200 hover:border-gray-300'}`}
+                    className={`rounded-lg border-2 p-4 text-start transition-all ${resetType === opt.id ? 'border-blue-500 bg-blue-50' : 'border-gray-200 hover:border-gray-300'}`}
                   >
                     <p className="font-semibold text-gray-900">{opt.label}</p>
                     <p className="text-xs text-gray-500 mt-1">{opt.desc}</p>
@@ -1350,7 +1350,7 @@ export default function GamificationPage() {
                 variant="destructive"
                 className="flex-1"
               >
-                {resettingGamification && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+                {resettingGamification && <Loader2 className="h-4 w-4 animate-spin me-2" />}
                 {t('Reset Gamification', 'إعادة تعيين التلعيب')}
               </Button>
             </div>
@@ -1487,7 +1487,7 @@ export default function GamificationPage() {
                               <div className="font-medium text-gray-900 truncate">{TX_LABELS[tx.type] || tx.description || 'XP'}</div>
                               <div className="text-gray-500">{new Date(tx.createdAt).toLocaleString('en-GB')}</div>
                             </div>
-                            <div className="text-right shrink-0 ml-2">
+                            <div className="text-end shrink-0 ms-2">
                               <div className={`font-semibold ${tx.amount >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                                 {tx.amount >= 0 ? '+' : ''}{tx.amount}
                               </div>
@@ -1585,12 +1585,12 @@ export default function GamificationPage() {
           <div>
             <label className="block text-sm font-semibold text-gray-700 mb-1.5">{t('Student', 'الطالب')} *</label>
             <div className="relative mb-2">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-              <input value={awardSearch} onChange={e => setAwardSearch(e.target.value)} placeholder={t('Search student...', 'ابحث عن طالب...')} className="w-full rounded-lg border border-gray-200 bg-white pl-9 pr-3 py-2 text-sm focus:border-gold-500 focus:outline-hidden" />
+              <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
+              <input value={awardSearch} onChange={e => setAwardSearch(e.target.value)} placeholder={t('Search student...', 'ابحث عن طالب...')} className="w-full rounded-lg border border-gray-200 bg-white ps-9 pe-3 py-2 text-sm focus:border-gold-500 focus:outline-hidden" />
             </div>
             <div className="max-h-40 overflow-y-auto rounded-lg border border-gray-200 divide-y divide-gray-100 bg-white">
               {(awardSearch.trim() ? leaderboard.filter(s => `${s.firstName} ${s.lastName}`.toLowerCase().includes(awardSearch.toLowerCase())) : leaderboard).slice(0, 30).map(s => (
-                <button key={s.id} type="button" onClick={() => setAwardStudentId(s.id)} className={`w-full text-left px-3 py-2 text-sm flex items-center justify-between ${awardStudentId === s.id ? 'bg-blue-50 text-blue-700 font-semibold' : 'hover:bg-gray-50 text-gray-700'}`}>
+                <button key={s.id} type="button" onClick={() => setAwardStudentId(s.id)} className={`w-full text-start px-3 py-2 text-sm flex items-center justify-between ${awardStudentId === s.id ? 'bg-blue-50 text-blue-700 font-semibold' : 'hover:bg-gray-50 text-gray-700'}`}>
                   <span>{s.firstName} {s.lastName} <span className="text-xs text-gray-500">· {s.xp} XP</span></span>
                   {awardStudentId === s.id && <CheckCheck className="h-4 w-4 text-blue-600" />}
                 </button>

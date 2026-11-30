@@ -19,8 +19,8 @@ function loadSw({ fetchImpl, cacheStore }: { fetchImpl: typeof fetch; cacheStore
   }
   const caches: any = {
     open: vi.fn().mockResolvedValue(cache),
-    match: vi.fn().mockImplementation(async (req: Request) => {
-      return cacheStore?.get(String(req.url))
+    match: vi.fn().mockImplementation(async (req: Request | string) => {
+      return cacheStore?.get(typeof req === 'string' ? req : String(req.url))
     }),
     keys: vi.fn().mockResolvedValue([]),
     delete: vi.fn().mockResolvedValue(true),
@@ -80,6 +80,27 @@ describe('service worker fetch strategy (public/sw.js)', () => {
     const result = await response
 
     expect(result).toBe(cachedHtml)
+  })
+
+  it('shows the static offline page when offline and the route was never cached', async () => {
+    fetchImpl.mockRejectedValue(new TypeError('Failed to fetch'))
+    const offlinePage = htmlResponse()
+    cacheStore.set('/offline.html', offlinePage)
+    const { listeners } = loadSw({ fetchImpl, cacheStore })
+
+    let response: unknown
+    const event = { request: navigateRequest('https://app.example.com/dashboard/never-visited'), respondWith: (p: unknown) => { response = p } }
+    listeners.get('fetch')!(event)
+
+    expect(await response).toBe(offlinePage)
+  })
+
+  it('precaches the offline page on install', async () => {
+    const { listeners, cache } = loadSw({ fetchImpl, cacheStore })
+    let work: unknown
+    listeners.get('install')!({ waitUntil: (p: unknown) => { work = p } })
+    await work
+    expect(cache.addAll).toHaveBeenCalledWith(expect.arrayContaining(['/offline.html']))
   })
 
   it('keeps stale-while-revalidate for static assets: cached copy served immediately', async () => {

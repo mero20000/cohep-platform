@@ -1,5 +1,6 @@
 'use client'
 
+import { safeNextPath } from '@/lib/safe-next'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useState, useRef, useEffect, useCallback } from 'react'
@@ -183,7 +184,7 @@ export default function LoginPage() {
       if (schoolId) localStorage.setItem('remembered_school_id', schoolId)
       setShowSuccess(true)
       await new Promise((r) => setTimeout(r, 800))
-      router.replace('/dashboard')
+      router.replace(safeNextPath(new URLSearchParams(window.location.search).get('next')) || '/dashboard')
     } catch (err: any) {
       const msg = err?.message || ''
       if (msg.includes('429') || msg.includes('Too Many Requests') || msg.includes('ThrottlerException')) {
@@ -436,7 +437,7 @@ export default function LoginPage() {
                           setShowSuggestions(false)
                           setSchoolSuggestions([])
                         }}
-                        className="w-full flex items-start gap-3 px-4 py-3 text-left hover:bg-gold-50 border-b border-gray-50 last:border-0 transition-colors"
+                        className="w-full flex items-start gap-3 px-4 py-3 text-start hover:bg-gold-50 border-b border-gray-50 last:border-0 transition-colors"
                       >
                         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gold-50 mt-0.5">
                           <Cross className="h-4 w-4 text-gold-600" />

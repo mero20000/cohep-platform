@@ -145,11 +145,11 @@ export function SchoolTab() {
             <table className="w-full">
               <thead>
                 <tr className="border-b border-gray-100 bg-gray-50/50">
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">{lang === 'ar' ? 'اسم المدرسة' : 'School Name'}</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">{lang === 'ar' ? 'جهة الاتصال' : 'Contact'}</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">{lang === 'ar' ? 'اللغة' : 'Language'}</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">{lang === 'ar' ? 'الحالة' : 'Status'}</th>
-                  <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500">{lang === 'ar' ? 'الإجراءات' : 'Actions'}</th>
+                  <th className="px-6 py-3 text-start text-xs font-medium uppercase tracking-wider text-gray-500">{lang === 'ar' ? 'اسم المدرسة' : 'School Name'}</th>
+                  <th className="px-6 py-3 text-start text-xs font-medium uppercase tracking-wider text-gray-500">{lang === 'ar' ? 'جهة الاتصال' : 'Contact'}</th>
+                  <th className="px-6 py-3 text-start text-xs font-medium uppercase tracking-wider text-gray-500">{lang === 'ar' ? 'اللغة' : 'Language'}</th>
+                  <th className="px-6 py-3 text-start text-xs font-medium uppercase tracking-wider text-gray-500">{lang === 'ar' ? 'الحالة' : 'Status'}</th>
+                  <th className="px-6 py-3 text-end text-xs font-medium uppercase tracking-wider text-gray-500">{lang === 'ar' ? 'الإجراءات' : 'Actions'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -166,13 +166,13 @@ export function SchoolTab() {
                         </div>
                         <div>
                           <div className="text-sm font-medium text-gray-900">{s.name}</div>
-                          {s.nameAr && <div className="text-xs text-gray-400 arabic-text" dir="rtl">{s.nameAr}</div>}
+                          {s.nameAr && <div className="text-xs text-gray-500 arabic-text" dir="rtl">{s.nameAr}</div>}
                         </div>
                       </div>
                     </td>
                     <td className="px-6 py-3.5" data-label="Contact">
                       <div className="text-sm text-gray-900">{s.phone ? <PhoneLink phone={s.phone} lang={lang} /> : '—'}</div>
-                      <div className="text-xs text-gray-400">{s.email || ''}</div>
+                      <div className="text-xs text-gray-500">{s.email || ''}</div>
                     </td>
                     <td className="px-6 py-3.5 text-sm text-gray-600 uppercase" data-label="Language">{s.locale}</td>
                     <td className="px-6 py-3.5" data-label="Status">
@@ -182,22 +182,22 @@ export function SchoolTab() {
                         <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-500">{lang === 'ar' ? 'غير نشط' : 'Inactive'}</span>
                       )}
                     </td>
-                    <td className="px-6 py-3.5 text-right" data-label="Actions">
+                    <td className="px-6 py-3.5 text-end" data-label="Actions">
                       <div className="flex items-center justify-end gap-1">
                         <Button variant="ghost" size="icon" onClick={() => setQrSchool(s)} disabled={!s.slug} aria-label={lang === 'ar' ? `رابط تسجيل ${s.name}` : `Registration link for ${s.name}`} title={lang === 'ar' ? 'رابط التسجيل ورمز QR' : 'Registration link & QR'}
-                          className="rounded-lg p-1.5 text-gray-400 hover:bg-gold-50 hover:text-gold-700">
+                          className="rounded-lg p-1.5 text-gray-500 hover:bg-gold-50 hover:text-gold-700">
                           <Link2 className="h-4 w-4" />
                         </Button>
                         <Button variant="ghost" size="icon" onClick={() => handleToggleActive(s)} disabled={togglingId === s.id} aria-label={lang === 'ar' ? (s.isActive ? `إيقاف ${s.name}` : `تفعيل ${s.name}`) : (s.isActive ? `Deactivate ${s.name}` : `Activate ${s.name}`)} title={lang === 'ar' ? (s.isActive ? 'إيقاف' : 'تفعيل') : (s.isActive ? 'Deactivate' : 'Activate')}
-                          className={`rounded-lg p-1.5 ${s.isActive ? 'text-gray-400 hover:bg-gray-50 active:bg-gray-100 hover:text-gray-600' : 'text-green-500 hover:bg-green-50'}`}>
+                          className={`rounded-lg p-1.5 ${s.isActive ? 'text-gray-500 hover:bg-gray-50 active:bg-gray-100 hover:text-gray-600' : 'text-green-500 hover:bg-green-50'}`}>
                           {s.isActive ? <Ban className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
                         </Button>
                         <Button variant="ghost" size="icon" onClick={() => openEdit(s)} aria-label={lang === 'ar' ? `تعديل ${s.name}` : `Edit ${s.name}`} title={lang === 'ar' ? 'تعديل' : 'Edit'}
-                          className="rounded-lg p-1.5 text-gray-400 hover:bg-amber-50 hover:text-amber-600">
+                          className="rounded-lg p-1.5 text-gray-500 hover:bg-amber-50 hover:text-amber-600">
                           <Pencil className="h-4 w-4" />
                         </Button>
                         <Button variant="ghost" size="icon" onClick={() => { setDeleting(s); setShowDelete(true) }} aria-label={lang === 'ar' ? `حذف ${s.name}` : `Delete ${s.name}`} title={lang === 'ar' ? 'حذف' : 'Delete'}
-                          className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600">
+                          className="rounded-lg p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600">
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
@@ -251,7 +251,7 @@ export function SchoolTab() {
                   <Upload className="h-4 w-4" /> {lang === 'ar' ? 'رفع الشعار' : 'Upload Logo'}
                   <input type="file" accept="image/*" className="hidden" onChange={handleLogoUpload} />
                 </label>
-                <p className="text-xs text-gray-400">{lang === 'ar' ? 'JPG, PNG أو SVG. الحد الأقصى 5MB.' : 'JPG, PNG or SVG. Max 5MB.'}</p>
+                <p className="text-xs text-gray-500">{lang === 'ar' ? 'JPG, PNG أو SVG. الحد الأقصى 5MB.' : 'JPG, PNG or SVG. Max 5MB.'}</p>
                 {form.logoUrl && (
                   <Button type="button" variant="ghost" size="sm" onClick={() => setForm(prev => ({ ...prev, logoUrl: '' }))}
                     className="text-xs text-red-500 hover:text-red-600 p-0 h-auto">{lang === 'ar' ? 'إزالة الشعار' : 'Remove logo'}</Button>
@@ -322,7 +322,7 @@ function SchoolQrModal({ school, onClose }: { school: SchoolItem | null; onClose
           <div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2.5">
             <code className="flex-1 text-xs sm:text-sm text-gray-700 truncate" dir="ltr">{link}</code>
             <button onClick={copy} aria-label={t('Copy link', 'نسخ الرابط')}
-              className="shrink-0 rounded-lg p-1.5 text-gray-400 hover:text-gold-700 hover:bg-gold-50 transition-colors">
+              className="shrink-0 rounded-lg p-1.5 text-gray-500 hover:text-gold-700 hover:bg-gold-50 transition-colors">
               {copied ? <Check className="h-4 w-4 text-green-600" /> : <Copy className="h-4 w-4" />}
             </button>
           </div>
@@ -338,7 +338,7 @@ function SchoolQrModal({ school, onClose }: { school: SchoolItem | null; onClose
               <Button size="sm" variant="outline"><ExternalLink className="h-4 w-4" />{t('Open form', 'فتح النموذج')}</Button>
             </a>
           </div>
-          <p className="text-xs text-gray-400">{t('Parents open this link, fill the form, record hymns — applications appear under Dashboard → Registrations.', 'يفتح أولياء الأمور هذا الرابط ويملأون النموذج ويسجلون الألحان — تظهر الطلبات في لوحة التحكم → التسجيلات.')}</p>
+          <p className="text-xs text-gray-500">{t('Parents open this link, fill the form, record hymns — applications appear under Dashboard → Registrations.', 'يفتح أولياء الأمور هذا الرابط ويملأون النموذج ويسجلون الألحان — تظهر الطلبات في لوحة التحكم → التسجيلات.')}</p>
         </div>
       </div>
     </Modal>

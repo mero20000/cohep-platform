@@ -8,6 +8,7 @@ import { useLanguage } from '@/lib/use-language'
 import { ArrowLeft, Play, Pause, RotateCcw, Volume2, Loader2, Clock } from 'lucide-react'
 import Link from 'next/link'
 import { useToast } from '@/components/ui/toast'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { AttemptChip } from '@/components/assessments/attempt-chip'
 
 interface SubmissionData {
@@ -95,8 +96,10 @@ export default function SubmissionReview() {
     if (code && submissionId && assessmentId) load()
   }, [code, submissionId, assessmentId])
 
+  const [confirmRetake, setConfirmRetake] = useState(false)
+
   const handleRetake = async () => {
-    if (!window.confirm(t('Start a new attempt? Your previous submission will still be saved.', 'هل تريد محاولة جديدة؟ سيبقى إرسالك السابق محفوظاً.'))) return
+    setConfirmRetake(false)
     setRetaking(true)
     try {
       await ensurePortalSession(code)
@@ -129,7 +132,7 @@ export default function SubmissionReview() {
       <div className="sticky top-0 z-10 bg-white border-b border-gray-200">
         <div className="max-w-4xl mx-auto px-4 py-4 flex items-center gap-3">
           <button onClick={() => router.back()} className="p-2 hover:bg-gray-100 rounded-lg">
-            <ArrowLeft className="h-5 w-5" />
+            <ArrowLeft className="h-5 w-5 rtl-flip" />
           </button>
           <div className="flex-1">
             <h1 className="text-lg font-bold text-gray-900">{assessment.titleAr || assessment.title}</h1>
@@ -314,7 +317,7 @@ export default function SubmissionReview() {
         <div className="flex gap-3 pt-4">
           {attempt.canRetry && (
             <button
-              onClick={handleRetake}
+              onClick={() => setConfirmRetake(true)}
               disabled={retaking}
               className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-6 py-3 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-50">
               {retaking ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}
@@ -344,6 +347,16 @@ export default function SubmissionReview() {
           </Link>
         </div>
       </div>
+      <ConfirmDialog
+        open={confirmRetake}
+        onClose={() => setConfirmRetake(false)}
+        onConfirm={() => void handleRetake()}
+        variant="warning"
+        title={t('Start a new attempt?', 'محاولة جديدة؟')}
+        message={t('Start a new attempt? Your previous submission will still be saved.', 'هل تريد محاولة جديدة؟ سيبقى إرسالك السابق محفوظاً.')}
+        confirmLabel={t('Start', 'ابدأ')}
+        cancelLabel={t('Cancel', 'إلغاء')}
+      />
     </div>
   )
 }

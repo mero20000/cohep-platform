@@ -170,14 +170,17 @@ export default function StudentDashboard() {
     return () => { cancelled = true }
   }, [code, showName])
 
+  const [subjectItemsError, setSubjectItemsError] = useState(false)
+  const [subjectItemsReload, setSubjectItemsReload] = useState(0)
   useEffect(() => {
     if (!code) return
     let cancelled = false
+    setSubjectItemsError(false)
     portalGet<SubjectItemEntry[]>(code, `/student-portal/${encodeURIComponent(code)}/subject-items`)
       .then(items => { if (!cancelled) setSubjectItems(Array.isArray(items) ? items : []) })
-      .catch(() => {})
+      .catch(() => { if (!cancelled) setSubjectItemsError(true) })
     return () => { cancelled = true }
-  }, [code])
+  }, [code, subjectItemsReload])
 
   // Practice hooks
   const { data: hymnMap, isLoading: hymnMapLoading } = useStudentHymnMap(code)
@@ -316,7 +319,7 @@ export default function StudentDashboard() {
               </button>
               {menuOpen && (
                 <div className="absolute right-0 rtl:left-0 rtl:right-auto top-full mt-2 w-44 rounded-xl bg-white shadow-xl border border-gray-200 overflow-hidden z-50">
-                  <button onClick={() => { toggleName(); setMenuOpen(false) }} className="flex w-full items-center gap-2 px-3 py-2.5 text-sm text-gray-700 hover:bg-gray-50 text-left">
+                  <button onClick={() => { toggleName(); setMenuOpen(false) }} className="flex w-full items-center gap-2 px-3 py-2.5 text-sm text-gray-700 hover:bg-gray-50 text-start">
                     {showName ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     {showName ? (lang === 'ar' ? 'إخفاء الاسم' : 'Hide Name') : (lang === 'ar' ? 'إظهار الاسم' : 'Show Name')}
                   </button>
@@ -438,7 +441,7 @@ export default function StudentDashboard() {
               // assessment is waiting on a servant, not on them.
               const pendingCount = assessments.filter(a => a.submissionStatus !== 'completed' && a.submissionStatus !== 'submitted').length
               const badge = tab === 'assessments' && pendingCount > 0
-                ? <span className="ml-1 inline-flex items-center justify-center h-5 min-w-5 rounded-full bg-red-500 px-1 text-xs font-bold text-white align-middle">{pendingCount}</span>
+                ? <span className="ms-1 inline-flex items-center justify-center h-5 min-w-5 rounded-full bg-red-500 px-1 text-xs font-bold text-white align-middle">{pendingCount}</span>
                 : null
               return (
                 <button
@@ -496,7 +499,7 @@ export default function StudentDashboard() {
                     if (!last) return null
                     return (
                       <button onClick={() => setPracticeLesson(last)}
-                        className={`w-full text-left rounded-2xl border border-gold-300 bg-linear-to-r from-gold-neutral-50 to-white p-4 hover:shadow-md motion-safe:active:scale-[0.98] motion-safe:transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[rgb(var(--gold-500))]`}>
+                        className={`w-full text-start rounded-2xl border border-gold-300 bg-linear-to-r from-gold-neutral-50 to-white p-4 hover:shadow-md motion-safe:active:scale-[0.98] motion-safe:transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[rgb(var(--gold-500))]`}>
                         <div className="flex items-center gap-3">
                           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[rgb(var(--gold-500))] text-white shadow-xs">
                             <Play className="h-5 w-5 fill-white" />
@@ -561,7 +564,7 @@ export default function StudentDashboard() {
                           </svg>
                           <div className="absolute inset-0 flex flex-col items-center justify-center">
                             <span className="text-lg font-black text-gray-900 tabular-nums">{masteryPct}%</span>
-                            <span className="text-xs font-medium text-gray-400">{lang === 'ar' ? 'إتقان' : 'mastery'}</span>
+                            <span className="text-xs font-medium text-gray-500">{lang === 'ar' ? 'إتقان' : 'mastery'}</span>
                           </div>
                         </div>
                         <div className="min-w-0 flex-1">
@@ -655,7 +658,7 @@ export default function StudentDashboard() {
                               <p className="text-sm font-semibold text-gray-900 truncate">{lang === 'ar' && b.nameAr ? b.nameAr : b.name}</p>
                             </div>
                             {b.reason && <p className="text-xs text-gray-600 line-clamp-2 mb-1">{b.reason}</p>}
-                            <p className="text-xs text-gray-400">
+                            <p className="text-xs text-gray-500">
                               {lang === 'ar' ? 'من' : 'from'} {b.awardedBy}
                               {' · '}
                               {new Date(b.earnedAt).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short' })}
@@ -699,7 +702,7 @@ export default function StudentDashboard() {
                           <div className="min-w-0">
                             <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">{lang === 'ar' ? 'أحدث شارة' : 'Latest badge'}</p>
                             <p className="text-sm font-semibold text-gray-900 truncate">{lang === 'ar' && badges[0].nameAr ? badges[0].nameAr : badges[0].name}</p>
-                            {badges[0].awardedBy && <p className="text-xs text-gray-400">{lang === 'ar' ? 'من' : 'from'} {badges[0].awardedBy}</p>}
+                            {badges[0].awardedBy && <p className="text-xs text-gray-500">{lang === 'ar' ? 'من' : 'from'} {badges[0].awardedBy}</p>}
                           </div>
                         </div>
                       )}
@@ -820,7 +823,7 @@ export default function StudentDashboard() {
                   )
                 })}
                 {recentAttendance.length === 0 && (
-                  <div className="px-4 py-6 text-center text-sm text-gray-400">No attendance records yet</div>
+                  <div className="px-4 py-6 text-center text-sm text-gray-500">No attendance records yet</div>
                 )}
               </div>
             </section>
@@ -839,7 +842,7 @@ export default function StudentDashboard() {
                         <Star className="h-5 w-5 text-amber-500" />
                       </div>
                       <div className="text-sm font-medium text-gray-900 truncate" title={b.name || ''}>{b.name}</div>
-                      <div className="text-xs text-gray-400 mt-0.5">
+                      <div className="text-xs text-gray-500 mt-0.5">
                         {new Date(b.earnedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
                       </div>
                     </div>
@@ -853,7 +856,7 @@ export default function StudentDashboard() {
               <summary className="flex items-center gap-2 px-4 py-3 cursor-pointer select-none text-sm font-semibold text-indigo-800 hover:bg-indigo-50/50 transition-colors">
                 <Sparkles className="h-4 w-4 text-indigo-500" />
                 {lang === 'ar' ? 'كيف أحصل على النقاط والخبرة؟' : 'How do I earn points & XP?'}
-                <ChevronRight className="h-4 w-4 text-indigo-400 ml-auto transition-transform group-open:rotate-90 rtl:rotate-180 group-open:rtl:rotate-90" />
+                <ChevronRight className="h-4 w-4 text-indigo-400 ms-auto transition-transform group-open:rotate-90 rtl:rotate-180 group-open:rtl:rotate-90" />
               </summary>
               <div className="px-4 pb-4 space-y-2 text-xs text-gray-700">
                 <div className="rounded-lg bg-white/80 border border-gray-100 p-3 space-y-1.5">
@@ -875,6 +878,12 @@ export default function StudentDashboard() {
               </div>
             </details>
 
+            {subjectItemsError && (
+              <div role="alert" className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                <span>{lang === 'ar' ? 'تعذر تحميل تقدمك في الألحان.' : 'Could not load your hymn progress.'}</span>
+                <button type="button" onClick={() => setSubjectItemsReload(n => n + 1)} className="font-semibold underline hover:no-underline">{lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}</button>
+              </div>
+            )}
             {/* ── My Hymn Journey — progress summary card ── */}
             {(() => {
               const t = (en: string, ar: string) => (lang === 'ar' ? ar : en)
@@ -995,13 +1004,13 @@ export default function StudentDashboard() {
                       const lastDate = (lastPass as any)?.passedAt ?? (lastPass as any)?.date
                       return (
                         <div key={i.subjectItem.id} className="flex items-center gap-3 rounded-xl bg-gray-50 border border-gray-200 px-4 py-3 opacity-70">
-                          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gray-100 text-gray-400 shrink-0">
+                          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gray-100 text-gray-500 shrink-0">
                             <Music className="h-4 w-4" />
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="text-sm font-medium text-gray-500 line-through truncate">{name}</div>
                             {lastDate && (
-                              <div className="text-xs text-gray-400">
+                              <div className="text-xs text-gray-500">
                                 {lang === 'ar' ? 'اجتاز سابقاً في' : 'Previously passed'} {new Date(lastDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
                               </div>
                             )}
@@ -1037,11 +1046,11 @@ export default function StudentDashboard() {
               const pct = total > 0 ? Math.round((done.length / total) * 100) : 0
               const subjectStyle = (name: string) => {
                 const n = (name || '').toLowerCase()
-                if (n.includes('hymn')) return { accent: 'border-l-amber-400', bg: 'bg-amber-50', chip: 'bg-amber-100 text-amber-700' }
-                if (n.includes('rite')) return { accent: 'border-l-purple-400', bg: 'bg-purple-50', chip: 'bg-purple-100 text-purple-700' }
-                if (n.includes('language') || n.includes('coptic')) return { accent: 'border-l-sky-400', bg: 'bg-sky-50', chip: 'bg-sky-100 text-sky-700' }
-                if (n.includes('bible') || n.includes('study')) return { accent: 'border-l-emerald-400', bg: 'bg-emerald-50', chip: 'bg-emerald-100 text-emerald-700' }
-                return { accent: 'border-l-indigo-400', bg: 'bg-indigo-50', chip: 'bg-indigo-100 text-indigo-700' }
+                if (n.includes('hymn')) return { accent: 'border-s-amber-400', bg: 'bg-amber-50', chip: 'bg-amber-100 text-amber-700' }
+                if (n.includes('rite')) return { accent: 'border-s-purple-400', bg: 'bg-purple-50', chip: 'bg-purple-100 text-purple-700' }
+                if (n.includes('language') || n.includes('coptic')) return { accent: 'border-s-sky-400', bg: 'bg-sky-50', chip: 'bg-sky-100 text-sky-700' }
+                if (n.includes('bible') || n.includes('study')) return { accent: 'border-s-emerald-400', bg: 'bg-emerald-50', chip: 'bg-emerald-100 text-emerald-700' }
+                return { accent: 'border-s-indigo-400', bg: 'bg-indigo-50', chip: 'bg-indigo-100 text-indigo-700' }
               }
               // Titles and subject names exist in both languages. Preferring the Arabic
               // one unconditionally meant English readers were shown Arabic; prefer the
@@ -1189,7 +1198,7 @@ export default function StudentDashboard() {
                               return (
                                 <Link key={a.id} href={`/student-portal/${code}/assessment/${a.id}/take`}
                                   className={`block rounded-2xl border-2 bg-white p-4 transition-all hover:shadow-md motion-safe:active:scale-[0.98]`}
-                                  style={{ borderColor: ss.accent.replace('border-l-', '').replace('-400', '-300') }}>
+                                  style={{ borderColor: ss.accent.replace('border-s-', '').replace('-400', '-300') }}>
                                   <div className="flex items-start gap-3">
                                     <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${ss.bg}`}>
                                       <BookOpen className={`h-5 w-5 ${ss.chip.split(' ')[1]}`} />
@@ -1376,7 +1385,7 @@ export default function StudentDashboard() {
                           const hymn = hymnMap?.find(h => h.id === item.lesson.id)
                           if (hymn) setPracticeLesson(hymn)
                         }}
-                        className="flex items-center gap-3 w-full px-5 py-3 text-left hover:bg-amber-100/50 transition-colors">
+                        className="flex items-center gap-3 w-full px-5 py-3 text-start hover:bg-amber-100/50 transition-colors">
                         <div className="flex-1 min-w-0">
                           <div className="text-sm font-medium text-gray-900">{item.lesson.title}</div>
                           {item.lesson.titleCoptic && <div className="text-xs text-gray-500 mt-0.5">{item.lesson.titleCoptic}</div>}
@@ -1406,10 +1415,10 @@ export default function StudentDashboard() {
               {/* Search & Filter */}
               <div className="flex gap-2 mb-3">
                 <div className="relative flex-1">
-                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
+                  <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-500" />
                   <input type="text" value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
                     placeholder="Search hymns..."
-                    className="w-full rounded-xl border border-gray-200 bg-white pl-9 pr-3 py-2.5 text-base focus:border-gold-500 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[rgb(var(--gold-500))]" />
+                    className="w-full rounded-xl border border-gray-200 bg-white ps-9 pe-3 py-2.5 text-base focus:border-gold-500 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[rgb(var(--gold-500))]" />
                 </div>
                 <select value={filterMastery} onChange={e => setFilterMastery(e.target.value)}
                   className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs focus:border-blue-500 focus:outline-hidden">
@@ -1423,7 +1432,7 @@ export default function StudentDashboard() {
               {hymnMapLoading ? (
                 <div className="flex items-center justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-gold-700" /></div>
               ) : Object.keys(groupedByLevel).length === 0 ? (
-                <div className="text-center py-8 text-sm text-gray-400">No hymns found</div>
+                <div className="text-center py-8 text-sm text-gray-500">No hymns found</div>
               ) : (
                 <div className="space-y-2">
                   {Object.entries(groupedByLevel).map(([level, hymns]) => {
@@ -1431,11 +1440,11 @@ export default function StudentDashboard() {
                     return (
                       <div key={level} className="rounded-xl border border-gray-200 bg-white overflow-hidden">
                         <button onClick={() => toggleLevel(level)}
-                          className="flex items-center justify-between w-full px-4 py-3 text-left hover:bg-gray-50">
+                          className="flex items-center justify-between w-full px-4 py-3 text-start hover:bg-gray-50">
                           <div className="flex items-center gap-2">
-                            {isExpanded ? <ChevronDown className="h-4 w-4 text-gray-400" /> : <ChevronRight className="h-4 w-4 text-gray-400" />}
+                            {isExpanded ? <ChevronDown className="h-4 w-4 text-gray-500" /> : <ChevronRight className="h-4 w-4 text-gray-500" />}
                             <span className="text-sm font-medium text-gray-900">{level}</span>
-                            <span className="text-xs text-gray-400">({hymns.length})</span>
+                            <span className="text-xs text-gray-500">({hymns.length})</span>
                           </div>
                           <div className="flex -space-x-1">
                             {hymns.slice(0, 5).map(h => {
@@ -1452,11 +1461,11 @@ export default function StudentDashboard() {
                               const isKnown = mastery === 'known' || mastery === 'mastered'
                               return (
                                 <button key={hymn.id} onClick={() => setPracticeLesson(hymn)}
-                                  className={`group text-left rounded-2xl border overflow-hidden bg-white hover:shadow-md motion-safe:active:scale-[0.97] motion-safe:transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[rgb(var(--gold-500))] ${isKnown ? 'border-gold-300' : 'border-gray-200'}`}>
+                                  className={`group text-start rounded-2xl border overflow-hidden bg-white hover:shadow-md motion-safe:active:scale-[0.97] motion-safe:transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[rgb(var(--gold-500))] ${isKnown ? 'border-gold-300' : 'border-gray-200'}`}>
                                   {/* Color-art header — pickable by color before reading */}
                                   <div className="relative h-16 flex items-end p-2"
                                     style={{ background: `linear-gradient(135deg, ${hymn.subject?.color || '#3b82f6'}22, ${hymn.subject?.color || '#3b82f6'}55)` }}>
-                                    <Music className="absolute top-2 right-2 h-4 w-4 opacity-40" style={{ color: hymn.subject?.color || '#3b82f6' }} aria-hidden="true" />
+                                    <Music className="absolute top-2 end-2 h-4 w-4 opacity-40" style={{ color: hymn.subject?.color || '#3b82f6' }} aria-hidden="true" />
                                     {isKnown && (
                                       <span className="inline-flex items-center gap-0.5 rounded-full bg-white/90 px-1.5 py-0.5 text-xs font-bold text-gold-700">
                                         <Star className="h-3 w-3 fill-gold-500 text-gold-500" /> {lang === 'ar' ? 'متقن' : 'Mastered'}
@@ -1519,20 +1528,20 @@ export default function StudentDashboard() {
                       <li key={i} className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 px-3 py-2.5">
                         <div className="min-w-0">
                           <p className="text-sm font-medium text-gray-900 truncate">{t.description || t.type}</p>
-                          <p className="text-xs text-gray-400">{new Date(t.date).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short' })}</p>
+                          <p className="text-xs text-gray-500">{new Date(t.date).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short' })}</p>
                         </div>
-                        <div className="text-right shrink-0">
+                        <div className="text-end shrink-0">
                           <span className={`text-sm font-bold tabular-nums ${t.amount >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                             {t.amount >= 0 ? '+' : ''}{t.amount} XP
                           </span>
                           {t.balanceAfter != null && (
-                            <p className="text-xs text-gray-400 tabular-nums">{lang === 'ar' ? 'الرصيد' : 'Balance'}: {t.balanceAfter}</p>
+                            <p className="text-xs text-gray-500 tabular-nums">{lang === 'ar' ? 'الرصيد' : 'Balance'}: {t.balanceAfter}</p>
                           )}
                         </div>
                       </li>
                     ))}
                   </ul>
-                : <p className="py-8 text-center text-sm text-gray-400">{lang === 'ar' ? 'لا توجد نقاط بعد — تدرّب لتبدأ!' : 'No XP yet — practice to start earning!'}</p>
+                : <p className="py-8 text-center text-sm text-gray-500">{lang === 'ar' ? 'لا توجد نقاط بعد — تدرّب لتبدأ!' : 'No XP yet — practice to start earning!'}</p>
             )}
 
             {drill === 'badges' && (
@@ -1544,11 +1553,11 @@ export default function StudentDashboard() {
                           ? <Image src={b.iconUrl.startsWith('http') ? b.iconUrl : `${API_ORIGIN}${b.iconUrl}`} alt="" width={40} height={40} className="mx-auto h-10 w-10 rounded-full object-cover mb-1.5" />
                           : <Award className="mx-auto h-8 w-8 text-blue-400 mb-1.5" />}
                         <p className="text-sm font-medium text-gray-900 truncate">{lang === 'ar' && b.nameAr ? b.nameAr : b.name}</p>
-                        {b.awardedBy && <p className="text-xs text-gray-400">{lang === 'ar' ? 'من' : 'from'} {b.awardedBy}</p>}
+                        {b.awardedBy && <p className="text-xs text-gray-500">{lang === 'ar' ? 'من' : 'from'} {b.awardedBy}</p>}
                       </li>
                     ))}
                   </ul>
-                : <p className="py-8 text-center text-sm text-gray-400">{lang === 'ar' ? 'لم تُمنح شارات بعد.' : 'No badges yet.'}</p>
+                : <p className="py-8 text-center text-sm text-gray-500">{lang === 'ar' ? 'لم تُمنح شارات بعد.' : 'No badges yet.'}</p>
             )}
 
             {drill === 'attendance' && (
@@ -1562,7 +1571,7 @@ export default function StudentDashboard() {
                           <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${color}`}><Icon className="h-4 w-4" /></div>
                           <div className="flex-1">
                             <p className="text-sm text-gray-900">{lang === 'ar' ? (STATUS_LABELS[r.status]?.ar ?? r.status) : (STATUS_LABELS[r.status]?.en ?? r.status)}</p>
-                            <p className="text-xs text-gray-400">{new Date(r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+                            <p className="text-xs text-gray-500">{new Date(r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
                           </div>
                           {r.homeworkStatus && r.homeworkStatus !== 'not_assigned' && (
                             <span className={`text-xs px-2 py-0.5 rounded-full ${HW_COLORS[r.homeworkStatus] || 'bg-gray-100 text-gray-600'}`}>{r.homeworkStatus.replace('_', ' ')}</span>
@@ -1571,7 +1580,7 @@ export default function StudentDashboard() {
                       )
                     })}
                   </ul>
-                : <p className="py-8 text-center text-sm text-gray-400">{lang === 'ar' ? 'لا توجد سجلات حضور بعد.' : 'No attendance records yet.'}</p>
+                : <p className="py-8 text-center text-sm text-gray-500">{lang === 'ar' ? 'لا توجد سجلات حضور بعد.' : 'No attendance records yet.'}</p>
             )}
 
             {drill === 'homework' && (
@@ -1584,7 +1593,7 @@ export default function StudentDashboard() {
                       </li>
                     ))}
                   </ul>
-                : <p className="py-8 text-center text-sm text-gray-400">{lang === 'ar' ? 'لا توجد واجبات بعد.' : 'No homework yet.'}</p>
+                : <p className="py-8 text-center text-sm text-gray-500">{lang === 'ar' ? 'لا توجد واجبات بعد.' : 'No homework yet.'}</p>
             )}
           </div>
         </div>

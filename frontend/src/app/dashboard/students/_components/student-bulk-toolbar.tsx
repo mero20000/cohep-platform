@@ -48,7 +48,7 @@ export function StudentBulkToolbar({ selectedCount, onDelete, onChangeStatus, on
         </Button>
       </div>
 
-      <Button variant="ghost" size="sm" onClick={onClear} className="ml-auto text-gray-500 hover:bg-gray-200 whitespace-nowrap text-xs sm:text-sm px-2 sm:px-3 py-1.5 sm:py-2 h-auto sm:h-9">{t('Clear','مسح')}</Button>
+      <Button variant="ghost" size="sm" onClick={onClear} className="ms-auto text-gray-500 hover:bg-gray-200 whitespace-nowrap text-xs sm:text-sm px-2 sm:px-3 py-1.5 sm:py-2 h-auto sm:h-9">{t('Clear','مسح')}</Button>
     </div>
   )
 }

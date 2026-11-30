@@ -282,10 +282,11 @@ export function SubjectsTab() {
     if (allFilteredSelected) setSelectedItems(new Set())
     else setSelectedItems(new Set(filteredItems.map(i => i.id)))
   }
+  const [showBatchDelete, setShowBatchDelete] = useState(false)
   const handleBatchDelete = async () => {
+    setShowBatchDelete(false)
     const count = selectedItems.size
     if (!count) return
-    if (!confirm(lang === 'ar' ? `حذف ${count} عنصر؟` : `Delete ${count} item(s)?`)) return
     setSaving(true)
     try {
       for (const id of selectedItems) {
@@ -544,10 +545,10 @@ export function SubjectsTab() {
           {/* Filters */}
           <div className="border-b border-gray-100 px-6 py-3 flex flex-wrap items-center gap-3">
             <div className="relative flex-1 min-w-[180px] max-w-xs">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-500" />
+              <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-500" />
               <input type="text" placeholder={lang === 'ar' ? 'البحث عن اسم التسبيحة...' : 'Search hymn name...'} value={filterSearch}
                 onChange={e => setFilterSearch(e.target.value)}
-                className="w-full rounded-lg border border-gray-200 bg-white pl-8 pr-3 py-1.5 text-xs focus:border-gold-500 focus:outline-hidden" />
+                className="w-full rounded-lg border border-gray-200 bg-white ps-8 pe-3 py-1.5 text-xs focus:border-gold-500 focus:outline-hidden" />
             </div>
             <select value={filterWhen} onChange={e => setFilterWhen(e.target.value)}
               className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs focus:border-gold-500 focus:outline-hidden">
@@ -570,9 +571,9 @@ export function SubjectsTab() {
           {/* Batch Actions Toolbar */}
           <div className="flex items-center gap-2 py-2 px-1">
             {selectedItems.size > 0 && (
-              <span className="text-xs text-gray-500 mr-2">{selectedItems.size} {lang === 'ar' ? 'محدد' : 'selected'}</span>
+              <span className="text-xs text-gray-500 me-2">{selectedItems.size} {lang === 'ar' ? 'محدد' : 'selected'}</span>
             )}
-            <Button variant="destructive" size="sm" onClick={handleBatchDelete} disabled={selectedItems.size === 0}
+            <Button variant="destructive" size="sm" onClick={() => setShowBatchDelete(true)} disabled={selectedItems.size === 0}
               className="gap-1">
               <Trash2 className="h-3 w-3" /> {lang === 'ar' ? 'حذف المحدد' : 'Delete Selected'}
             </Button>
@@ -606,13 +607,13 @@ export function SubjectsTab() {
                         className="h-3.5 w-3.5 rounded border-gray-300 text-blue-700 focus:ring-blue-500" />
                     </th>
                     <th className="px-2 py-2 text-center font-medium text-gray-500 w-10">{lang === 'ar' ? 'م' : 'Sn.'}</th>
-                    <th className="px-2 py-2 text-left font-medium text-gray-500 w-28">{lang === 'ar' ? 'الوقت' : 'When'}</th>
-                    <th className="px-2 py-2 text-left font-medium text-gray-500">{lang === 'ar' ? 'التسابيح' : 'Hymns'}</th>
+                    <th className="px-2 py-2 text-start font-medium text-gray-500 w-28">{lang === 'ar' ? 'الوقت' : 'When'}</th>
+                    <th className="px-2 py-2 text-start font-medium text-gray-500">{lang === 'ar' ? 'التسابيح' : 'Hymns'}</th>
                     <th className="px-2 py-2 text-center font-medium text-gray-500 w-14">{lang === 'ar' ? 'الحالة' : 'Active'}</th>
                     <th className="px-2 py-2 text-center font-medium text-gray-500 w-12">{lang === 'ar' ? 'المستوى' : 'Level'}</th>
                     <th className="px-2 py-2 text-center font-medium text-gray-500 w-20">{lang === 'ar' ? 'الحصص' : 'Sessions'}</th>
                     <th className="px-2 py-2 text-center font-medium text-gray-500 w-28">{lang === 'ar' ? 'لغة التعليم' : 'Teaching Lang'}</th>
-                    <th className="px-2 py-2 text-right font-medium text-gray-500 w-16">{lang === 'ar' ? 'الإجراءات' : 'Actions'}</th>
+                    <th className="px-2 py-2 text-end font-medium text-gray-500 w-16">{lang === 'ar' ? 'الإجراءات' : 'Actions'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -636,12 +637,12 @@ export function SubjectsTab() {
                         <td className="px-2 py-1.5 font-medium text-gray-900 coptic-text" data-label="Hymns">
                           {item.name}
                           {(item.presentationData || item.presentationUrl) && (
-                            <Presentation className="h-3 w-3 inline ml-1.5 text-purple-500" />
+                            <Presentation className="h-3 w-3 inline ms-1.5 text-purple-500" />
                           )}
                           {item.recordingUrl && (
                             <button
                               onClick={e => { e.stopPropagation(); setPlayingItemId(prev => (prev === item.id ? null : item.id)) }}
-                              className="inline-flex items-center justify-center h-4 w-4 ml-1.5 rounded-full bg-blue-50 text-blue-600 hover:bg-blue-100 align-middle"
+                              className="inline-flex items-center justify-center h-4 w-4 ms-1.5 rounded-full bg-blue-50 text-blue-600 hover:bg-blue-100 align-middle"
                               aria-label={lang === 'ar' ? 'تشغيل التسجيل المرجعي' : 'Play reference recording'}>
                               <Play className="h-2.5 w-2.5" />
                             </button>
@@ -685,8 +686,8 @@ export function SubjectsTab() {
                             </span>
                           ) : <span className="text-gray-300">—</span>}
                         </td>
-                        <td className="px-2 py-1.5 text-right" data-label="Actions" onClick={e => e.stopPropagation()}>
-                          <Button variant="ghost" size="icon" aria-label="Edit Item" onClick={() => startEditItem(item)} className="rounded p-1 text-gray-500 hover:bg-amber-50 hover:text-amber-600 mr-1">
+                        <td className="px-2 py-1.5 text-end" data-label="Actions" onClick={e => e.stopPropagation()}>
+                          <Button variant="ghost" size="icon" aria-label="Edit Item" onClick={() => startEditItem(item)} className="rounded p-1 text-gray-500 hover:bg-amber-50 hover:text-amber-600 me-1">
                             <Pencil className="h-3.5 w-3.5" />
                           </Button>
                           <Button variant="ghost" size="icon" onClick={() => { setDeleteItemTarget(item); setShowDeleteItem(true) }} className="rounded p-1 text-gray-500 hover:bg-red-50 hover:text-red-600">
@@ -1063,8 +1064,8 @@ export function SubjectsTab() {
                     <div className="max-h-48 overflow-y-auto space-y-1">
                       {drawerItem.presentationData.verses.slice(0, 10).map((v, i) => (
                         <div key={i} className="text-xs text-gray-600 border-b border-gray-100 pb-1 last:border-0">
-                          <span className="text-gray-500 mr-1">{i + 1}.</span>
-                          {v.cop && <span className="coptic-text mr-2">{toDisplayCoptic(v.cop)}</span>}
+                          <span className="text-gray-500 me-1">{i + 1}.</span>
+                          {v.cop && <span className="coptic-text me-2">{toDisplayCoptic(v.cop)}</span>}
                           {v.en && <span className="text-gray-500">{v.en}</span>}
                         </div>
                       ))}
@@ -1104,6 +1105,10 @@ export function SubjectsTab() {
 
       <ConfirmDialog open={showDelete} onClose={() => setShowDelete(false)} onConfirm={handleDelete}
         title={lang === 'ar' ? 'حذف المادة' : 'Delete Subject'} message={deleteTarget ? (lang === 'ar' ? `هل أنت متأكد أنك تريد حذف "${deleteTarget.name}"؟ سيؤدي ذلك أيضًا إلى إزالة جميع العناصر المرتبطة.` : `Are you sure you want to delete "${deleteTarget.name}"? This will also remove all associated items.`) : ''} />
+
+      <ConfirmDialog open={showBatchDelete} onClose={() => setShowBatchDelete(false)} onConfirm={handleBatchDelete}
+        title={lang === 'ar' ? 'حذف العناصر' : 'Delete Items'} message={lang === 'ar' ? `حذف ${selectedItems.size} عنصر؟` : `Delete ${selectedItems.size} item(s)?`}
+        confirmLabel={lang === 'ar' ? 'حذف' : 'Delete'} cancelLabel={lang === 'ar' ? 'إلغاء' : 'Cancel'} />
 
       <ConfirmDialog open={showDeleteItem} onClose={() => setShowDeleteItem(false)} onConfirm={handleDeleteItem}
         title={lang === 'ar' ? 'حذف العنصر' : 'Delete Item'} message={deleteItemTarget ? (lang === 'ar' ? `هل أنت متأكد أنك تريد حذف "${deleteItemTarget.name}"؟` : `Are you sure you want to delete "${deleteItemTarget.name}"?`) : ''} />

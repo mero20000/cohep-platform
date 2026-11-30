@@ -6,6 +6,7 @@ import { useLanguage } from '@/lib/use-language'
 import { useToast } from '@/components/ui/toast'
 import { Button } from '@/components/ui/button'
 import { TableSkeleton } from '@/components/ui/skeleton'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 
 interface Subscriber {
   id: string
@@ -49,8 +50,11 @@ export default function SubscribersPage() {
 
   useEffect(() => { fetchList(page) }, [page, fetchList])
 
+  const [pendingRemove, setPendingRemove] = useState<string | null>(null)
+  const [removing, setRemoving] = useState(false)
+
   const handleUnsubscribe = async (email: string) => {
-    if (!confirm(t('Remove this subscriber?', 'إزالة هذا المشترك؟'))) return
+    setRemoving(true)
     try {
       await http.post('/newsletter/unsubscribe', { email })
       toast('success', t('Subscriber removed', 'تم إزالة المشترك'))
@@ -58,6 +62,8 @@ export default function SubscribersPage() {
     } catch (e: any) {
       toast('error', t('Failed to remove', 'فشل الإزالة'), e?.message || '')
     }
+    setRemoving(false)
+    setPendingRemove(null)
   }
 
   return (
@@ -79,10 +85,10 @@ export default function SubscribersPage() {
           <table className="w-full">
             <thead>
               <tr className="border-b border-gray-100 bg-gray-50/80">
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">{t('Email', 'البريد الإلكتروني')}</th>
-                <th className="hidden md:table-cell px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">{t('Status', 'الحالة')}</th>
-                <th className="hidden md:table-cell px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">{t('Subscribed At', 'تاريخ الاشتراك')}</th>
-                <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500">{t('Actions', 'إجراءات')}</th>
+                <th className="px-4 py-3 text-start text-xs font-medium uppercase tracking-wider text-gray-500">{t('Email', 'البريد الإلكتروني')}</th>
+                <th className="hidden md:table-cell px-4 py-3 text-start text-xs font-medium uppercase tracking-wider text-gray-500">{t('Status', 'الحالة')}</th>
+                <th className="hidden md:table-cell px-4 py-3 text-start text-xs font-medium uppercase tracking-wider text-gray-500">{t('Subscribed At', 'تاريخ الاشتراك')}</th>
+                <th className="px-4 py-3 text-end text-xs font-medium uppercase tracking-wider text-gray-500">{t('Actions', 'إجراءات')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -105,9 +111,9 @@ export default function SubscribersPage() {
                   <td className="hidden md:table-cell px-4 py-3 text-sm text-gray-600">
                     {new Date(s.createdAt).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB')}
                   </td>
-                  <td className="px-4 py-3 text-right">
-                    <Button variant="ghost" size="icon" onClick={() => handleUnsubscribe(s.email)}
-                      className="text-gray-400 hover:bg-red-50 hover:text-red-600">
+                  <td className="px-4 py-3 text-end">
+                    <Button variant="ghost" size="icon" onClick={() => setPendingRemove(s.email)}
+                      className="text-gray-500 hover:bg-red-50 hover:text-red-600">
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </td>
@@ -126,6 +132,16 @@ export default function SubscribersPage() {
           )}
         </div>
       )}
+      <ConfirmDialog
+        open={pendingRemove !== null}
+        onClose={() => { if (!removing) setPendingRemove(null) }}
+        onConfirm={() => { if (pendingRemove) void handleUnsubscribe(pendingRemove) }}
+        title={t('Remove subscriber?', 'إزالة المشترك؟')}
+        message={t('Remove this subscriber?', 'إزالة هذا المشترك؟')}
+        confirmLabel={t('Remove', 'إزالة')}
+        cancelLabel={t('Cancel', 'إلغاء')}
+        loading={removing}
+      />
     </div>
   )
 }

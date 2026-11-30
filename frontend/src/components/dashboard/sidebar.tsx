@@ -72,7 +72,7 @@ export function DashboardSidebar({
       )}
       <div className="flex items-center gap-3 border-b border-gray-200 px-4 h-[72px]">
         <Image src="/cohep-logo.png" alt="COHEP" width={56} height={56} className="h-14 w-14 rounded-lg object-contain shrink-0" />
-        <Button variant="ghost" size="icon" onClick={() => onSetSidebarOpen(false)} aria-label={language === 'ar' ? 'إغلاق' : 'Close sidebar'} className={`lg:hidden text-gray-400 hover:text-gray-600 h-11 w-11 shrink-0 ${language === 'ar' ? 'mr-auto' : 'ml-auto'}`}>
+        <Button variant="ghost" size="icon" onClick={() => onSetSidebarOpen(false)} aria-label={language === 'ar' ? 'إغلاق' : 'Close sidebar'} className={`lg:hidden text-gray-500 hover:text-gray-600 h-11 w-11 shrink-0 ${language === 'ar' ? 'mr-auto' : 'ml-auto'}`}>
           <X className="h-4 w-4" />
         </Button>
       </div>
@@ -85,7 +85,7 @@ export function DashboardSidebar({
               <Link key={item.name} href={item.href} onClick={() => onSetSidebarOpen(false)}
                 aria-current={isActive ? 'page' : undefined}
                 className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all ${isActive ? `bg-blue-50 text-blue-700 ${language === 'ar' ? 'border-l-2' : 'border-r-2'} border-gold-500` : `text-gray-600 hover:bg-gray-100 hover:text-gray-900 ${language === 'ar' ? 'border-l-2' : 'border-r-2'} border-transparent`}`}>
-                <item.icon className={`h-5 w-5 ${isActive ? 'text-blue-700' : 'text-gray-400'}`} />
+                <item.icon className={`h-5 w-5 ${isActive ? 'text-blue-700' : 'text-gray-500'}`} />
                 <span className="flex-1">{language === 'ar' ? item.nameAr || item.name : item.name}</span>
                 {item.badge > 0 && <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-500 px-1.5 text-xs font-bold text-white">{item.badge > 9 ? '9+' : item.badge}</span>}
               </Link>
@@ -98,17 +98,17 @@ export function DashboardSidebar({
           {!isParent && secondaryNav.map((item: any) => (
             <Link key={item.name} href={item.href}
               className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900">
-              <item.icon className="h-5 w-5 text-gray-400" />
+              <item.icon className="h-5 w-5 text-gray-500" />
               {language === 'ar' ? item.nameAr || item.name : item.name}
             </Link>
           ))}
           <Button variant="ghost" onClick={onSignOut}
             className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-gray-600 hover:bg-red-50 hover:text-red-600 transition-colors justify-start">
-            <LogOut className="h-5 w-5 text-gray-400" />
+            <LogOut className="h-5 w-5 text-gray-500" />
             {language === 'ar' ? 'تسجيل الخروج' : 'Sign Out'}
           </Button>
           <Button variant="ghost" onClick={() => { onSetAutoHide(!autoHide); localStorage.setItem('niangelos_sidebar_autohide', String(!autoHide)) }}
-            className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-xs font-medium text-gray-400 hover:text-gray-600 transition-colors justify-start"
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-xs font-medium text-gray-500 hover:text-gray-600 transition-colors justify-start"
             title={language === 'ar' ? (autoHide ? 'إخفاء تلقائي: تشغيل (حرك المؤشر للإظهار)' : 'إخفاء تلقائي: إيقاف (الشريط الجانبي ظاهر دائمًا)') : (autoHide ? 'Auto-hide: ON (hover edge to show)' : 'Auto-hide: OFF (sidebar always visible)')}>
             {autoHide ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeft className="h-4 w-4" />}
             {autoHide ? (language === 'ar' ? 'إخفاء تلقائي: تشغيل' : 'Auto-hide: ON') : (language === 'ar' ? 'إخفاء تلقائي: إيقاف' : 'Auto-hide: OFF')}

@@ -136,6 +136,7 @@ export default function ServantsPage() {
   const [activeGroups, setActiveGroups] = useState<GroupOption[]>([])
   const [grades, setGrades] = useState<GradeItem[]>([])
   const [subjects, setSubjects] = useState<CurriculumSubject[]>([])
+  const [refLoadError, setRefLoadError] = useState(false)
 
   const [showForm, setShowForm] = useState(false)
   const [showImport, setShowImport] = useState(false)
@@ -202,9 +203,15 @@ export default function ServantsPage() {
 
   useEffect(() => {
     fetchServants(); fetchLevels()
-    fetchActiveGrades().then(setGrades).catch(() => {})
-    http.get<CurriculumSubject[]>('/curriculum/subjects', { schoolId: getSchoolId() }).then(setSubjects).catch(() => {})
   }, [fetchServants, fetchLevels])
+
+  const loadReferenceData = useCallback(() => {
+    setRefLoadError(false)
+    fetchActiveGrades().then(setGrades).catch(() => setRefLoadError(true))
+    http.get<CurriculumSubject[]>('/curriculum/subjects', { schoolId: getSchoolId() }).then(setSubjects).catch(() => setRefLoadError(true))
+  }, [])
+
+  useEffect(() => { loadReferenceData() }, [loadReferenceData])
 
   useEffect(() => {
     http.get<any>('/users/schools/me').then(s => {
@@ -741,7 +748,7 @@ export default function ServantsPage() {
           )}
           {canExport && <div className="relative" ref={exportMenuRef}>
             <Button variant="outline" size="sm" onClick={() => setExportMenuOpen(!exportMenuOpen)}>
-              <Download className="h-4 w-4" />{lang === 'ar' ? 'تصدير' : 'Export'}<ChevronDown className="h-3 w-3 ml-1" />
+              <Download className="h-4 w-4" />{lang === 'ar' ? 'تصدير' : 'Export'}<ChevronDown className="h-3 w-3 ms-1" />
             </Button>
             {exportMenuOpen && <div className="absolute right-0 top-full mt-1 w-44 rounded-md border bg-white shadow-lg z-50">
               <button className="flex w-full items-center gap-2 px-3 py-2 text-sm hover:bg-gray-100" onClick={() => handleFormatExport('xlsx')}><FileSpreadsheet className="h-4 w-4 text-green-600" />{lang === 'ar' ? 'تصدير XLSX' : 'Export XLSX'}</button>
@@ -773,6 +780,12 @@ export default function ServantsPage() {
 
       {/* Filters */}
       <div className="rounded-xl border border-gray-200 bg-white">
+        {refLoadError && (
+          <div role="alert" className="flex flex-wrap items-center gap-2 border-b border-amber-200 bg-amber-50 px-6 py-2 text-sm text-amber-800">
+            <span>{lang === 'ar' ? 'تعذر تحميل المراحل والمواد. قد تكون قوائم التصفية ناقصة.' : 'Could not load grades and subjects. Filter lists may be incomplete.'}</span>
+            <button type="button" onClick={loadReferenceData} className="font-semibold underline hover:no-underline">{lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}</button>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-3 px-6 py-3">
           <div className="relative flex-1 min-w-[200px] max-w-xs">
             <Search className="absolute inset-s-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
@@ -941,7 +954,7 @@ export default function ServantsPage() {
                         <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium border ${badgeStyle.bg} ${badgeStyle.text} border-transparent`}>
                           {role?.displayName || (lang === 'ar' ? 'خادم' : 'Servant')}
                         </span>
-                        <span className="text-xs text-gray-500 ml-1">{ROLE_BADGE[role?.name || 'servant']?.hierarchy || '—'}</span>
+                        <span className="text-xs text-gray-500 ms-1">{ROLE_BADGE[role?.name || 'servant']?.hierarchy || '—'}</span>
                       </td>
                       <td data-label="Gender" className="px-6 py-3.5 hidden md:table-cell">
                         {s.gender ? (
@@ -954,7 +967,7 @@ export default function ServantsPage() {
                         {s.school ? (
                           <div className="flex flex-col">
                             {s.school.church?.name && <span>{s.school.church.name}</span>}
-                            <span className="text-xs text-gray-400">{s.school.name}</span>
+                            <span className="text-xs text-gray-500">{s.school.name}</span>
                           </div>
                         ) : '—'}
                       </td>
@@ -972,12 +985,12 @@ export default function ServantsPage() {
                                   </span>
                                 )
                               })
-                            : <span className="text-sm text-gray-400">—</span>}
+                            : <span className="text-sm text-gray-500">—</span>}
                         </div>
                       </td>
                       <td data-label="Contact" className="px-6 py-3.5 hidden lg:table-cell">
                         <div className="text-sm text-gray-600">
-                          {s.phone ? <PhoneLink phone={s.phone} lang={lang} /> : <span className="text-sm text-gray-400">&mdash;</span>}
+                          {s.phone ? <PhoneLink phone={s.phone} lang={lang} /> : <span className="text-sm text-gray-500">&mdash;</span>}
                         </div>
                       </td>
                        {(canEdit || canDelete || canCreate) && (
@@ -1069,7 +1082,7 @@ export default function ServantsPage() {
                     <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium border ${badgeStyle.bg} ${badgeStyle.text} border-transparent`}>
                       {role?.displayName || (lang === 'ar' ? 'خادم' : 'Servant')}
                     </span>
-                    <span className="text-xs text-gray-500 ml-1">{ROLE_BADGE[role?.name || 'servant']?.hierarchy || '—'}</span>
+                    <span className="text-xs text-gray-500 ms-1">{ROLE_BADGE[role?.name || 'servant']?.hierarchy || '—'}</span>
                     {s.gender && (
                       <span className={`ms-2 inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${s.gender === 'female' ? 'bg-pink-50 text-pink-700' : 'bg-blue-50 text-blue-700'}`}>
                         {lang === 'ar' ? (s.gender === 'female' ? 'أنثى' : 'ذكر') : s.gender === 'female' ? 'Female' : 'Male'}
@@ -1100,7 +1113,7 @@ export default function ServantsPage() {
                         )
                       })}
                       {(meta.teachingSubjects!.length > 2) && (
-                        <span className="text-xs text-gray-400">+{meta.teachingSubjects!.length - 2}</span>
+                        <span className="text-xs text-gray-500">+{meta.teachingSubjects!.length - 2}</span>
                       )}
                     </div>
                   )}
@@ -1109,7 +1122,7 @@ export default function ServantsPage() {
                     {s.phone ? (
                       <PhoneLink phone={s.phone} lang={lang} />
                     ) : (
-                      <span className="text-sm text-gray-400">{lang === 'ar' ? 'لا يوجد رقم' : 'No phone'}</span>
+                      <span className="text-sm text-gray-500">{lang === 'ar' ? 'لا يوجد رقم' : 'No phone'}</span>
                     )}
                   </div>
                 </div>
@@ -1297,7 +1310,7 @@ export default function ServantsPage() {
               {schoolIdentity?.churchName && <p>🏛️ {schoolIdentity.churchName}</p>}
               {schoolIdentity?.name && <p>🏫 {schoolIdentity.name}</p>}
             </div>
-            <p className="mt-1 text-xs text-gray-400">{lang === 'ar' ? 'يتم تعيين الخادم تلقائيًا لكنيسته ومدرسته' : 'Servant is automatically linked to their church and school'}</p>
+            <p className="mt-1 text-xs text-gray-500">{lang === 'ar' ? 'يتم تعيين الخادم تلقائيًا لكنيسته ومدرسته' : 'Servant is automatically linked to their church and school'}</p>
           </div>
         </div>
       </Modal>

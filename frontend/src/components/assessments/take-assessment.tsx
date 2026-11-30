@@ -7,6 +7,7 @@ import { assetUrl } from '@/lib/asset-url'
 import { attemptLabel, computeResult, formatCountdown, recordingBlocksSubmit, type TakeQuestion } from '../../app/dashboard/assessments/take-helpers'
 import { Loader2, AlertCircle, CheckCircle2, XCircle, Clock, ClipboardCheck, Music, Presentation, StickyNote, Mic, Square, Trash2, ArrowLeft, RotateCcw } from 'lucide-react'
 import { AudioPlayer } from '@/components/audio-player'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { HymnReader } from '@/components/hymn-learning/hymn-reader'
 
 interface TakePayload {
@@ -107,6 +108,20 @@ export default function TakeAssessment(props: TakeProps) {
 function TakeAssessmentBody({ assessmentId, mode, accessKey, studentId, lang = 'en', onRetry }: TakeProps & { onRetry: () => void }) {
   const router = useRouter()
   const [payload, setPayload] = useState<TakePayload | null>(null)
+  // In-page replacement for window.confirm (RTL-aware, not suppressed by in-app browsers/PWAs).
+  const [confirmReq, setConfirmReq] = useState<{ title: string; message: string; confirmLabel: string } | null>(null)
+  const confirmResolveRef = useRef<((ok: boolean) => void) | null>(null)
+  const askConfirm = (req: { title: string; message: string; confirmLabel: string }) =>
+    new Promise<boolean>((resolve) => {
+      confirmResolveRef.current = resolve
+      setConfirmReq(req)
+    })
+  const settleConfirm = (ok: boolean) => {
+    const resolve = confirmResolveRef.current
+    confirmResolveRef.current = null
+    setConfirmReq(null)
+    resolve?.(ok)
+  }
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [answers, setAnswers] = useState<AnswerMap>({})
@@ -257,7 +272,12 @@ function TakeAssessmentBody({ assessmentId, mode, accessKey, studentId, lang = '
             setSubmitting(false)
             return
           }
-          if (!window.confirm(lang === 'ar' ? 'فشل رفع التسجيل الصوتي. التسليم بدونه؟' : 'Voice upload failed. Submit without it?')) {
+          const proceed = await askConfirm({
+            title: lang === 'ar' ? 'فشل رفع التسجيل' : 'Upload failed',
+            message: lang === 'ar' ? 'فشل رفع التسجيل الصوتي. التسليم بدونه؟' : 'Voice upload failed. Submit without it?',
+            confirmLabel: lang === 'ar' ? 'تسليم' : 'Submit',
+          })
+          if (!proceed) {
             submittedRef.current = false
             setUploadingAudio(false)
             setSubmitting(false)
@@ -304,11 +324,16 @@ function TakeAssessmentBody({ assessmentId, mode, accessKey, studentId, lang = '
     [payload, answers],
   )
 
-  const confirmSubmit = () => {
+  const confirmSubmit = async () => {
     if (submitBlocked) return
     const unanswered = payload?.questions.filter((q) => (answers[q.id] ?? '').trim().length === 0).length ?? 0
-    if (unanswered > 0 && !window.confirm(`${lang === 'ar' ? 'لديك' : 'You have'} ${unanswered} ${lang === 'ar' ? 'سؤال بدون إجابة. تأكيد التسليم؟' : 'unanswered question(s). Submit anyway?'}`)) {
-      return
+    if (unanswered > 0) {
+      const ok = await askConfirm({
+        title: lang === 'ar' ? 'أسئلة بدون إجابة' : 'Unanswered questions',
+        message: `${lang === 'ar' ? 'لديك' : 'You have'} ${unanswered} ${lang === 'ar' ? 'سؤال بدون إجابة. تأكيد التسليم؟' : 'unanswered question(s). Submit anyway?'}`,
+        confirmLabel: lang === 'ar' ? 'تسليم' : 'Submit',
+      })
+      if (!ok) return
     }
     submit()
   }
@@ -505,7 +530,7 @@ function TakeAssessmentBody({ assessmentId, mode, accessKey, studentId, lang = '
                 <li key={q.id} className={`rounded-lg border p-4 ${r.status === 'incorrect' ? 'border-red-200 bg-red-50' : 'border-gray-200 bg-white'}`}>
                   <div className="flex items-start justify-between gap-3">
                     <p className="text-sm font-medium text-gray-900">
-                      <span className="me-2 text-gray-400 tabular-nums">{i + 1}.</span>{q.text}
+                      <span className="me-2 text-gray-500 tabular-nums">{i + 1}.</span>{q.text}
                     </p>
                     <div className="shrink-0">
                       {r.status === 'correct' && <CheckCircle2 className="h-5 w-5 text-green-600" aria-label={ar ? 'صحيحة' : 'Correct'} role="img" />}
@@ -560,7 +585,7 @@ function TakeAssessmentBody({ assessmentId, mode, accessKey, studentId, lang = '
         {/* Reference materials */}
         {(payload.assessment.referenceRecordingUrl || payload.assessment.presentationUrl) && (
           <div className="rounded-xl border border-gold-200 bg-gold-50/60 p-4">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gray-400">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gray-500">
               <Music className="h-4 w-4" /> {lang === 'ar' ? 'مراجع للمراجعة قبل التسليم' : 'Reference materials'}
             </div>
             <div className="mt-3 space-y-3">
@@ -602,7 +627,7 @@ function TakeAssessmentBody({ assessmentId, mode, accessKey, studentId, lang = '
         {/* Voice recording */}
         {showRecording && (
         <div className="rounded-xl border border-gray-200 bg-white p-4">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gray-400">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gray-500">
             <Mic className="h-4 w-4" />
             {recordingRequired
               ? (lang === 'ar' ? 'تسجيل صوتي (مطلوب)' : 'Voice recording (required)')
@@ -643,7 +668,7 @@ function TakeAssessmentBody({ assessmentId, mode, accessKey, studentId, lang = '
 
         {/* Notes */}
         <div className="rounded-xl border border-gray-200 bg-white p-4">
-          <label htmlFor="assessment-notes" className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gray-400">
+          <label htmlFor="assessment-notes" className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gray-500">
             <StickyNote className="h-4 w-4" /> {lang === 'ar' ? 'ملاحظات (اختياري)' : 'Notes (optional)'}
           </label>
           <textarea
@@ -658,7 +683,7 @@ function TakeAssessmentBody({ assessmentId, mode, accessKey, studentId, lang = '
 
         {payload.questions.map((q, i) => (
           <div key={q.id} className="rounded-xl border border-gray-200 bg-white p-4">
-            <p className="text-sm font-medium text-gray-900">{i + 1}. {q.text} <span className="text-xs font-normal text-gray-400">({q.points} pts)</span></p>
+            <p className="text-sm font-medium text-gray-900">{i + 1}. {q.text} <span className="text-xs font-normal text-gray-500">({q.points} pts)</span></p>
             {q.type === 'multiple_choice' && (
               <div className="mt-3 space-y-2">
                 {(q.options ?? []).map((opt) => (
@@ -723,6 +748,16 @@ function TakeAssessmentBody({ assessmentId, mode, accessKey, studentId, lang = '
           {submitting ? (lang === 'ar' ? 'جارٍ التسليم…' : 'Submitting…') : (lang === 'ar' ? 'تسليم' : 'Submit')}
         </button>
       </div>
+      <ConfirmDialog
+        open={confirmReq !== null}
+        onClose={() => settleConfirm(false)}
+        onConfirm={() => settleConfirm(true)}
+        variant="warning"
+        title={confirmReq?.title ?? ''}
+        message={confirmReq?.message ?? ''}
+        confirmLabel={confirmReq?.confirmLabel}
+        cancelLabel={lang === 'ar' ? 'إلغاء' : 'Cancel'}
+      />
     </div>
   )
 }

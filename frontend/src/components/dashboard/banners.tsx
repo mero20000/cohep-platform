@@ -42,7 +42,7 @@ export function DashboardBanners({
           <div className="flex items-center justify-center gap-2 bg-blue-50 border-b border-blue-200 px-4 py-1.5 text-xs text-blue-800">
             <Building2 className="h-3.5 w-3.5" />
             <span>{language === 'ar' ? 'عرض ك' : 'Viewing as'}: <span className="font-semibold">{active?.name || (language === 'ar' ? 'مدرسة' : 'School')}</span>{active?.churchName ? ` · ${active.churchName}` : ''}</span>
-            <Button variant="ghost" size="sm" onClick={() => onSetActiveSchool(null)} className="ml-1 h-auto px-1.5 py-0.5 font-medium text-blue-700 hover:bg-blue-100">{language === 'ar' ? 'مسح' : 'Clear'}</Button>
+            <Button variant="ghost" size="sm" onClick={() => onSetActiveSchool(null)} className="ms-1 h-auto px-1.5 py-0.5 font-medium text-blue-700 hover:bg-blue-100">{language === 'ar' ? 'مسح' : 'Clear'}</Button>
           </div>
         )
       })()}
@@ -53,7 +53,7 @@ export function DashboardBanners({
           <div className="flex items-center justify-center gap-2 bg-blue-50 border-b border-blue-200 px-4 py-1.5 text-xs text-blue-800">
             <Crown className="h-3.5 w-3.5" />
             <span>{language === 'ar' ? 'عرض لوحة التحكم كـ' : 'Viewing dashboard as'}: <span className="font-semibold">{language === 'ar' ? opt?.labelAr || effectiveRole : opt?.label || effectiveRole}</span></span>
-            <Button variant="ghost" size="sm" onClick={() => onClearRole()} className="ml-1 h-auto px-1.5 py-0.5 font-medium text-blue-700 hover:bg-blue-100">{language === 'ar' ? 'مسح' : 'Clear'}</Button>
+            <Button variant="ghost" size="sm" onClick={() => onClearRole()} className="ms-1 h-auto px-1.5 py-0.5 font-medium text-blue-700 hover:bg-blue-100">{language === 'ar' ? 'مسح' : 'Clear'}</Button>
           </div>
         )
       })()}

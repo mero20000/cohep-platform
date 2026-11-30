@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
+import { useLanguage } from '@/lib/use-language'
 import { X } from 'lucide-react'
 
 interface DetailDrawerProps {
@@ -14,6 +15,8 @@ interface DetailDrawerProps {
 }
 
 export function DetailDrawer({ open, onClose, title, subtitle, children, footer }: DetailDrawerProps) {
+  const lang = useLanguage()
+  const hiddenX = lang === 'ar' ? '-100%' : '100%'
   const panelRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -51,21 +54,21 @@ export function DetailDrawer({ open, onClose, title, subtitle, children, footer 
           <motion.div
             ref={panelRef}
             tabIndex={-1}
-            initial={{ x: '100%' }}
+            initial={{ x: hiddenX }}
             animate={{ x: 0 }}
-            exit={{ x: '100%' }}
+            exit={{ x: hiddenX }}
             transition={{ type: 'spring', stiffness: 400, damping: 35 }}
             onClick={e => e.stopPropagation()}
-            className="fixed inset-y-0 right-0 z-50 w-full max-w-xl bg-white shadow-xl flex flex-col outline-hidden"
+            className="fixed inset-y-0 end-0 z-50 w-full max-w-xl bg-white shadow-xl flex flex-col outline-hidden"
           >
             {/* Header */}
             <div className="flex items-start justify-between px-6 py-5 border-b border-gray-100">
-              <div className="min-w-0 flex-1 pr-4">
+              <div className="min-w-0 flex-1 pe-4">
                 {title && <h2 className="text-lg font-semibold text-gray-900 truncate">{title}</h2>}
                 {subtitle && <p className="mt-0.5 text-sm text-gray-500 truncate">{subtitle}</p>}
               </div>
-              <button onClick={onClose} aria-label="Close"
-                className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors shrink-0">
+              <button onClick={onClose} aria-label={lang === 'ar' ? 'إغلاق' : 'Close'}
+                className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-600 transition-colors shrink-0">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -91,7 +94,7 @@ export function DetailDrawer({ open, onClose, title, subtitle, children, footer 
 export function DetailSection({ label, children }: { label?: string; children: React.ReactNode }) {
   return (
     <div>
-      {label && <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">{label}</h3>}
+      {label && <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">{label}</h3>}
       {children}
     </div>
   )
@@ -101,7 +104,7 @@ export function DetailRow({ label, value, className }: { label: string; value: R
   return (
     <div className={`flex items-start justify-between py-2 border-b border-gray-50 last:border-0 ${className ?? ''}`}>
       <span className="text-sm text-gray-500">{label}</span>
-      <span className="text-sm font-medium text-gray-900 text-right ml-4">{value}</span>
+      <span className="text-sm font-medium text-gray-900 text-end ms-4">{value}</span>
     </div>
   )
 }
