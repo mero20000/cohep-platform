@@ -204,7 +204,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          # Vitest 4 (mobile) fails on older Node 20 builds (webidl.util.markAsUncloneable); 22 is what it is developed on.
+          node-version: 22
           cache: npm
           cache-dependency-path: mobile/package-lock.json
       - name: Install dependencies
