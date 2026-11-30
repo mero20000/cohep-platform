@@ -1,3 +1,4 @@
+import { loginUrlWithNext } from './safe-next'
 import { getSchoolId } from './school'
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api'
@@ -50,7 +51,7 @@ class HttpClient {
       localStorage.removeItem('demo')
       localStorage.removeItem('demo_expires_at')
     }
-    window.location.href = wasDemo ? '/auth/login?demoExpired=1' : '/auth/login'
+    window.location.href = wasDemo ? '/auth/login?demoExpired=1' : loginUrlWithNext(window.location.pathname, window.location.search)
   }
 
   /**

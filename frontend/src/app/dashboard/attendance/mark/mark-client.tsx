@@ -6,6 +6,8 @@ import { CheckCircle2, Clock, XCircle, AlertCircle, Search, X, Settings2 } from 
 import { useLanguage } from '@/lib/use-language'
 import { useToast } from '@/components/ui/toast'
 import { Button } from '@/components/ui/button'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { useDirtyForm } from '@/hooks/use-dirty-form'
 import { StudentAvatar } from '@/components/ui/student-avatar'
 import { http } from '@/lib/http-client'
 import { matchesNameQuery } from '@/lib/name-search'
@@ -45,7 +47,10 @@ function displayName(student: any, lang: 'en' | 'ar'): string {
   return (lang === 'ar' ? ar || en : en || ar)
 }
 
-const FALLBACK_USER_ID = '00000000-0000-0000-0000-000000000000'
+/** The signed-in user's id, or '' when it can't be read. Never substitute a placeholder id: it would be written into the attendance audit trail. */
+function currentUserId(): string {
+  try { return JSON.parse(localStorage.getItem('user') || '{}').id || '' } catch { return '' }
+}
 
 // Read-only chips mirror the legacy completed-session pattern (static status
 // indicators with an sr-only label on the active one — no interactive buttons).
@@ -73,6 +78,8 @@ export function MarkClient() {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [saveError, setSaveError] = useState('')
+  /** Number of unmarked students awaiting the user's OK to be saved as absent on finalize; null = no dialog. */
+  const [finalizeUnmarked, setFinalizeUnmarked] = useState<number | null>(null)
   const [saving, setSaving] = useState(false)
   const [reopening, setReopening] = useState(false)
   const [starting, setStarting] = useState(false)
@@ -207,31 +214,29 @@ export function MarkClient() {
     void startClassManually(item.groupId, item.levelId ?? undefined, undefined, undefined, item.date)
   }
 
-  const save = async (finalize = false) => {
+  const save = async (finalize = false, confirmedUnmarked = false) => {
     if (!session || saving || sessionLocked(session)) return
+    const userId = currentUserId()
+    if (!userId) {
+      // Without a user id the audit trail would record nobody. Stop and ask for a fresh sign-in.
+      const msg = lang === 'ar' ? 'تعذّر تحديد المستخدم الحالي. سجّل الدخول مرة أخرى ثم أعد المحاولة.' : 'Could not identify the signed-in user. Please sign in again and retry.'
+      setSaveError(msg)
+      toast('error', lang === 'ar' ? 'فشل حفظ الحضور' : 'Failed to save attendance', msg)
+      return
+    }
+    if (finalize && !confirmedUnmarked) {
+      const unmarked = (session.attendanceRecords || []).filter((r: any) => {
+        const m = marking.marks[r.student?.id]; return !m || m === 'unmarked'
+      }).length
+      // Anyone still unmarked is saved as absent when the session is finalized — ask first.
+      if (unmarked > 0) { setFinalizeUnmarked(unmarked); return }
+    }
     setSaving(true); setSaveError('')
-    let userId = FALLBACK_USER_ID
-    try { userId = JSON.parse(localStorage.getItem('user') || '{}').id || FALLBACK_USER_ID } catch {}
     // buildSavePayload returns records WITHOUT recordedBy — recordedBy is top-level per API shape.
     const records = marking.buildSavePayload(userId)
     try {
       if (finalize) {
         // One atomic call: saves marks and completes the session together.
-        const type = sessionType(session)
-        const unmarked = (session.attendanceRecords || []).filter((r: any) => {
-          const m = marking.marks[r.student?.id]; return !m || m === 'unmarked'
-        }).length
-        // Anyone still unmarked is saved as absent when the session is finalized.
-        if (unmarked > 0) {
-          const ok = window.confirm(type === 'class'
-            ? (lang === 'ar'
-                ? `سيتم تسجيل ${unmarked} طالب لم يُسجَّل حاضرًا أو متأخرًا أو معذورًا كغائب. هل تريد الإنهاء؟`
-                : `${unmarked} student(s) not marked present, late or excused will be saved as absent. Finalize?`)
-            : (lang === 'ar'
-                ? `سيتم تسجيل ${unmarked} طالب غير حاضر كغائب. هل تريد الإنهاء؟`
-                : `${unmarked} student(s) not marked present will be saved as absent. Finalize?`))
-          if (!ok) { setSaving(false); return }
-        }
         await http.post(`/attendance/sessions/${session.id}/finalize`, { records, recordedBy: userId })
       } else {
         await http.post(`/attendance/sessions/${session.id}/mark`, { records, recordedBy: userId })
@@ -285,6 +290,16 @@ export function MarkClient() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  // Warn before closing/refreshing the tab with marks that haven't reached the server.
+  useDirtyForm(marking.dirty && !!session && !sessionLocked(session))
+
+  // Poor signal: when the connection returns, push the marks that failed to save.
+  useEffect(() => {
+    const onOnline = () => { void saveRef.current(false) }
+    window.addEventListener('online', onOnline)
+    return () => window.removeEventListener('online', onOnline)
   }, [])
 
   // Auto-save: debounce 3s after any marking change
@@ -739,6 +754,7 @@ export function MarkClient() {
       </div>
       <div className="sticky top-0 z-10 space-y-2 bg-white/95 py-2 backdrop-blur-sm">
         <MarkSummaryBar {...counts} binary={isBinary} dirty={marking.dirty} error={saveError} onRetry={() => save(false)} lang={lang} />
+        {saveError && <p role="alert" className="px-1 text-sm text-red-700">{saveError}</p>}
         {!readOnly && (
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
@@ -934,6 +950,23 @@ export function MarkClient() {
           </div>
         </div>
       )}
+      {/* Finalize with unmarked students: they are saved as absent, so ask first (ConfirmDialog, not window.confirm — RTL-aware and never suppressed by in-app browsers). */}
+      <ConfirmDialog
+        open={finalizeUnmarked !== null}
+        onClose={() => setFinalizeUnmarked(null)}
+        onConfirm={() => { setFinalizeUnmarked(null); void save(true, true) }}
+        variant="warning"
+        title={lang === 'ar' ? 'إنهاء الحضور؟' : 'Finalize attendance?'}
+        message={session && sessionType(session) === 'class'
+          ? (lang === 'ar'
+              ? `سيتم تسجيل ${finalizeUnmarked} طالب لم يُسجَّل حاضرًا أو متأخرًا أو معذورًا كغائب. هل تريد الإنهاء؟`
+              : `${finalizeUnmarked} student(s) not marked present, late or excused will be saved as absent. Finalize?`)
+          : (lang === 'ar'
+              ? `سيتم تسجيل ${finalizeUnmarked} طالب غير حاضر كغائب. هل تريد الإنهاء؟`
+              : `${finalizeUnmarked} student(s) not marked present will be saved as absent. Finalize?`)}
+        confirmLabel={lang === 'ar' ? 'إنهاء' : 'Finalize'}
+        cancelLabel={lang === 'ar' ? 'إلغاء' : 'Cancel'}
+      />
       {/* Mark-all confirm — same dialog pattern as Sessions delete confirms. */}
       {markAllTarget && !readOnly && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={() => setMarkAllTarget(null)}>

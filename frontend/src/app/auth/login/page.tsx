@@ -1,5 +1,6 @@
 'use client'
 
+import { safeNextPath } from '@/lib/safe-next'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useState, useRef, useEffect, useCallback } from 'react'
@@ -183,7 +184,7 @@ export default function LoginPage() {
       if (schoolId) localStorage.setItem('remembered_school_id', schoolId)
       setShowSuccess(true)
       await new Promise((r) => setTimeout(r, 800))
-      router.replace('/dashboard')
+      router.replace(safeNextPath(new URLSearchParams(window.location.search).get('next')) || '/dashboard')
     } catch (err: any) {
       const msg = err?.message || ''
       if (msg.includes('429') || msg.includes('Too Many Requests') || msg.includes('ThrottlerException')) {
