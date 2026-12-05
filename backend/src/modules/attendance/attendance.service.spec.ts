@@ -1688,6 +1688,44 @@ describe('AttendanceService', () => {
         });
       });
 
+      describe('date-only sessions (as stored by the Sessions page) in a zone behind UTC', () => {
+        // The Sessions page posts "YYYY-MM-DD", stored as UTC midnight. In New York that
+        // instant is the previous evening, but the date the servant picked is the class day.
+        const newYork = () => {
+          prisma.school.findUnique.mockResolvedValue({ timezone: 'America/New_York' });
+          jest.useFakeTimers({ now: new Date('2026-12-05T15:00:00Z') }); // Dec 5, 10:00 in New York
+        };
+        const rosterWhere = async (scheduledDate: Date) => {
+          (service as any).syncSessionStudents.mockRestore();
+          prisma.attendanceSession.findUnique.mockResolvedValue({ ...classSession, scheduledDate, status: 'in_progress', allGroups: false });
+          prisma.user.findUnique.mockResolvedValue({ metadata: {} });
+          prisma.student.findMany.mockResolvedValue([]);
+          prisma.attendanceRecord.findMany.mockResolvedValue([]);
+          prisma.attendanceRecord.deleteMany.mockResolvedValue({ count: 0 });
+          await (service as any).syncSessionStudents('c1', 'u1');
+          return prisma.student.findMany.mock.calls[0][0].where;
+        };
+        afterEach(() => { jest.useRealTimers(); prisma.school.findUnique.mockResolvedValue({ timezone: 'UTC' }); });
+
+        it('a session dated today still picks up a student added after it was created', async () => {
+          newYork();
+          const where = await rosterWhere(new Date('2026-12-05'));
+          expect(where.createdAt).toBeUndefined();
+        });
+
+        it('a session dated yesterday still cuts the roster off at the end of that day', async () => {
+          newYork();
+          const where = await rosterWhere(new Date('2026-12-04'));
+          expect(where.createdAt.lte.toISOString()).toBe('2026-12-05T04:59:59.999Z'); // Dec 4, 23:59:59.999 in New York
+        });
+
+        it('finalizing a session dated today is not labelled as a late entry', async () => {
+          newYork();
+          const data = await finalize({ ...classSession, scheduledDate: new Date('2026-12-05') });
+          expect(data.metadata?.lateEntry).toBeUndefined();
+        });
+      });
+
       it('roster sync for today\'s session adds no createdAt filter', async () => {
         (service as any).syncSessionStudents.mockRestore();
         prisma.attendanceSession.findUnique.mockResolvedValue({ ...classSession, scheduledDate: new Date(), status: 'in_progress', allGroups: false });

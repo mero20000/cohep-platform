@@ -561,7 +561,7 @@ export class AttendanceService {
     // A past-day session's roster is who existed that day, not who exists now.
     const timeZone = await this.schoolTimezone(session.schoolId);
     if (this.daysLateFor(session.scheduledDate, timeZone) >= 1) {
-      const day = localToday(new Date(session.scheduledDate), timeZone);
+      const day = this.sessionDay(session.scheduledDate, timeZone);
       const nextDayStart = zonedTimeToUtc(new Date(day.getTime() + 86_400_000), 0, timeZone);
       studentWhere.createdAt = { lte: new Date(nextDayStart.getTime() - 1) };
     }
@@ -1313,11 +1313,24 @@ export class AttendanceService {
     return school?.timezone || 'UTC';
   }
 
+  /**
+   * The calendar day a session belongs to, as a UTC-midnight Date (like `localToday`).
+   * The Sessions page stores a picked date as "YYYY-MM-DD", i.e. exactly UTC midnight:
+   * that is a date, not an instant, so reading it in a zone behind UTC (New York) would
+   * shift it to the previous evening and make today's class look a day old. Every other
+   * session is a real instant (start-class "now", a backfilled day at local noon) and is
+   * read in the school's timezone.
+   */
+  private sessionDay(scheduledDate: Date, timeZone: string): Date {
+    const when = new Date(scheduledDate);
+    return when.getTime() % 86_400_000 === 0 ? when : localToday(when, timeZone);
+  }
+
   /** Whole calendar days, in the school's timezone, between a session's day and now (never negative). */
   private daysLateFor(scheduledDate: Date, timeZone: string, now: Date = new Date()): number {
     const when = new Date(scheduledDate);
     if (Number.isNaN(when.getTime())) return 0;
-    const diff = localToday(now, timeZone).getTime() - localToday(when, timeZone).getTime();
+    const diff = localToday(now, timeZone).getTime() - this.sessionDay(when, timeZone).getTime();
     return Math.max(0, Math.round(diff / 86_400_000));
   }
 
