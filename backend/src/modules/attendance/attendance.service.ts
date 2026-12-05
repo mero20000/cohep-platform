@@ -558,13 +558,8 @@ export class AttendanceService {
       ...(session.allGroups ? { schoolId: session.schoolId } : {}),
       ...(fragments.length === 1 ? fragments[0] : { OR: fragments }),
     };
-    // A past-day session's roster is who existed that day, not who exists now.
-    const timeZone = await this.schoolTimezone(session.schoolId);
-    if (this.daysLateFor(session.scheduledDate, timeZone) >= 1) {
-      const day = this.sessionDay(session.scheduledDate, timeZone);
-      const nextDayStart = zonedTimeToUtc(new Date(day.getTime() + 86_400_000), 0, timeZone);
-      studentWhere.createdAt = { lte: new Date(nextDayStart.getTime() - 1) };
-    }
+    // No creation-date cutoff, even for a past-day session: a student added after the
+    // class day still joins the roster when the session is re-opened, so they can be marked.
     const sessionGenderFilter = (session.metadata as any)?.genderFilter;
     if (sessionGenderFilter && sessionGenderFilter !== 'both') {
       studentWhere.gender = sessionGenderFilter;
@@ -1358,7 +1353,6 @@ export class AttendanceService {
     return {
       dayStart,
       dayEnd,
-      lastMoment: new Date(dayEnd.getTime() - 1),
       scheduledDate: daysLate >= 1 ? zonedTimeToUtc(day, 12, timeZone) : new Date(),
       daysLate,
     };
@@ -1483,8 +1477,6 @@ export class AttendanceService {
     const studentWhere: any = { groupId, schoolId: servant.schoolId, deletedAt: null, status: 'active' };
     if (levelId) studentWhere.levelId = levelId;
     if (gradeId) studentWhere.gradeId = gradeId;
-    // A past-day roster only has students who already existed on that day.
-    if (backfill) studentWhere.createdAt = { lte: backfill.lastMoment };
     if (selectedGender && selectedGender !== 'both') {
       studentWhere.gender = selectedGender;
     } else {
@@ -1497,9 +1489,9 @@ export class AttendanceService {
       where: studentWhere,
       select: { id: true },
     });
-    // A past day nobody was enrolled on would only leave an empty, unfinishable session behind.
+    // A past day for a class with no students would only leave an empty, unfinishable session behind.
     if (backfill && students.length === 0) {
-      throw new BadRequestException('No students were enrolled in this class on that date.');
+      throw new BadRequestException('There are no students in this class to record.');
     }
 
     const session = await this.prisma.attendanceSession.create({
