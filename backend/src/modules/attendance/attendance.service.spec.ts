@@ -304,14 +304,14 @@ describe('AttendanceService', () => {
         expect(where.status).toEqual({ not: 'cancelled' });
       });
 
-      it('leaves out students who joined after that day', async () => {
+      it('includes students who joined after that day', async () => {
         await start(ymd(daysAgo(3)));
 
         const where = prisma.student.findMany.mock.calls[0][0].where;
-        expect(where.createdAt.lte.toISOString()).toBe(`${ymd(daysAgo(3))}T23:59:59.999Z`);
+        expect(where.createdAt).toBeUndefined();
       });
 
-      it('refuses to create an empty session when nobody was enrolled on that day', async () => {
+      it('refuses to create an empty session when the class has no students', async () => {
         prisma.student.findMany.mockResolvedValue([]);
         await expect(start(ymd(daysAgo(40)))).rejects.toBeInstanceOf(BadRequestException);
         expect(prisma.attendanceSession.create).not.toHaveBeenCalled();
@@ -1647,17 +1647,17 @@ describe('AttendanceService', () => {
         expect(data.metadata?.lateEntry ?? lateEntry).toEqual(lateEntry);
       });
 
-      it('roster sync for a past-day session only includes students who existed that day', async () => {
+      it('roster sync for a past-day session also picks up students who joined after that day', async () => {
         (service as any).syncSessionStudents.mockRestore();
-        const when = daysAgoDate(3);
-        prisma.attendanceSession.findUnique.mockResolvedValue({ ...classSession, scheduledDate: when, status: 'in_progress', allGroups: false });
+        prisma.attendanceSession.findUnique.mockResolvedValue({ ...classSession, scheduledDate: daysAgoDate(3), status: 'in_progress', allGroups: false });
         prisma.user.findUnique.mockResolvedValue({ metadata: {} });
-        prisma.student.findMany.mockResolvedValue([]);
+        prisma.student.findMany.mockResolvedValue([{ id: 'joined-later' }]);
         prisma.attendanceRecord.findMany.mockResolvedValue([]);
         prisma.attendanceRecord.deleteMany.mockResolvedValue({ count: 0 });
         await (service as any).syncSessionStudents('c1', 'u1');
         const where = prisma.student.findMany.mock.calls[0][0].where;
-        expect(where.createdAt.lte.toISOString()).toBe(`${when.toISOString().slice(0, 10)}T23:59:59.999Z`);
+        expect(where.createdAt).toBeUndefined();
+        expect(prisma.attendanceRecord.createMany.mock.calls[0][0].data.map((r: any) => r.studentId)).toEqual(['joined-later']);
       });
 
       describe('uses the school timezone', () => {
@@ -1672,19 +1672,6 @@ describe('AttendanceService', () => {
           cairoNight();
           const data = await finalize({ ...classSession, scheduledDate: noonYesterdayCairo });
           expect(data.metadata.lateEntry.daysLate).toBe(1);
-        });
-
-        it('roster sync cuts off at the end of the session\'s local day', async () => {
-          cairoNight();
-          (service as any).syncSessionStudents.mockRestore();
-          prisma.attendanceSession.findUnique.mockResolvedValue({ ...classSession, scheduledDate: noonYesterdayCairo, status: 'in_progress', allGroups: false });
-          prisma.user.findUnique.mockResolvedValue({ metadata: {} });
-          prisma.student.findMany.mockResolvedValue([]);
-          prisma.attendanceRecord.findMany.mockResolvedValue([]);
-          prisma.attendanceRecord.deleteMany.mockResolvedValue({ count: 0 });
-          await (service as any).syncSessionStudents('c1', 'u1');
-          const where = prisma.student.findMany.mock.calls[0][0].where;
-          expect(where.createdAt.lte.toISOString()).toBe('2026-11-20T21:59:59.999Z');
         });
       });
 
@@ -1713,10 +1700,12 @@ describe('AttendanceService', () => {
           expect(where.createdAt).toBeUndefined();
         });
 
-        it('a session dated yesterday still cuts the roster off at the end of that day', async () => {
+        it('a session dated yesterday is labelled one day late but still has no roster cutoff', async () => {
           newYork();
           const where = await rosterWhere(new Date('2026-12-04'));
-          expect(where.createdAt.lte.toISOString()).toBe('2026-12-05T04:59:59.999Z'); // Dec 4, 23:59:59.999 in New York
+          expect(where.createdAt).toBeUndefined();
+          const data = await finalize({ ...classSession, scheduledDate: new Date('2026-12-04') });
+          expect(data.metadata.lateEntry.daysLate).toBe(1);
         });
 
         it('finalizing a session dated today is not labelled as a late entry', async () => {
