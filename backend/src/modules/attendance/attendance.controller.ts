@@ -8,12 +8,55 @@ import { CreateAttendanceSessionDto } from './dto/create-attendance-session.dto'
 import { UpdateAttendanceSessionDto } from './dto/update-attendance-session.dto';
 import { MarkAttendanceDto, FinalizeAttendanceDto } from './dto/mark-attendance.dto';
 import { QrCheckInDto } from './dto/qr-checkin.dto';
+import { CreateServantFollowUpDto } from './dto/servant-follow-up.dto';
+import { ServantAttendanceInsightsService } from './servant-attendance-insights.service';
 
 @ApiTags('attendance')
 @Roles(...STAFF_ROLES)
 @Controller('attendance')
 export class AttendanceController {
-  constructor(private readonly attendanceService: AttendanceService) {}
+  constructor(
+    private readonly attendanceService: AttendanceService,
+    private readonly servantInsights: ServantAttendanceInsightsService,
+  ) {}
+
+  // Servant attendance insights. The two static routes come first, ahead of the
+  // `servants/:id/...` ones, so a servant id can never shadow them.
+
+  @Get('servants/summary')
+  @ApiOperation({ summary: 'Every in-scope servant with attendance rate, missed streak and needs-check-in flag' })
+  async getServantSummary(
+    @Req() req: any,
+    @Query('groupId') groupId?: string,
+    @Query('levelId') levelId?: string,
+  ) {
+    return this.servantInsights.getSummary(req.user, { groupId, levelId });
+  }
+
+  @Get('servants/roster-search')
+  @ApiOperation({ summary: 'Search servants and priests school-wide by name (for adding a substitute)' })
+  async searchServantRoster(@Req() req: any, @Query('q') q?: string | string[]) {
+    // A repeated ?q=a&q=b arrives as an array, ?q[x]=y as an object: take the first string, never throw.
+    const first = Array.isArray(q) ? q[0] : q;
+    const query = typeof first === 'string' ? first.trim().slice(0, 100) : '';
+    return this.servantInsights.searchRoster(req.user, query);
+  }
+
+  @Get('servants/:id/history')
+  @ApiOperation({ summary: 'A servant\'s recorded sessions, stats and follow-up log' })
+  async getServantHistory(@Param('id') id: string, @Req() req: any) {
+    return this.servantInsights.getHistory(req.user, id);
+  }
+
+  @Post('servants/:id/follow-ups')
+  @ApiOperation({ summary: 'Log that a servant was contacted after missing classes' })
+  async addServantFollowUp(
+    @Param('id') id: string,
+    @Body() dto: CreateServantFollowUpDto,
+    @Req() req: any,
+  ) {
+    return this.servantInsights.addFollowUp(req.user, id, dto.note);
+  }
 
   @Get('sessions')
   @ApiOperation({ summary: 'Get attendance sessions' })

@@ -24,7 +24,8 @@ interface ServantStats {
   groupNameAr?: string
   levelId?: string
   levelName?: string
-  attendanceRate: number
+  /** 0-100, or null when the servant has no completed-session records yet. */
+  attendanceRate: number | null
   studentsManaged: number
   role?: string
 }
@@ -207,15 +208,27 @@ export default function MyServantsPage() {
                     <Calendar className="h-3.5 w-3.5 text-gray-500" />
                     <div className="flex-1">
                       <div className="h-1.5 w-full rounded-full bg-gray-200 overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-emerald-500 transition-all"
-                          style={{ width: `${servant.attendanceRate}%` }}
-                        />
+                        {servant.attendanceRate !== null && (
+                          <div
+                            className="h-full rounded-full bg-emerald-500 transition-all"
+                            style={{ width: `${servant.attendanceRate}%` }}
+                          />
+                        )}
                       </div>
                     </div>
-                    <span className="text-xs font-medium text-gray-600">
-                      {Math.round(servant.attendanceRate)}%
-                    </span>
+                    {servant.attendanceRate === null ? (
+                      <span
+                        role="img"
+                        className="text-xs font-medium text-gray-600"
+                        aria-label={t('No attendance records yet', 'لا توجد سجلات حضور بعد')}
+                      >
+                        —
+                      </span>
+                    ) : (
+                      <span className="text-xs font-medium text-gray-600">
+                        {Math.round(servant.attendanceRate)}%
+                      </span>
+                    )}
                   </div>
                 </div>
 

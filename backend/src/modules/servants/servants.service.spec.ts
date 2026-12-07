@@ -24,6 +24,8 @@ describe('ServantsService.listServants', () => {
     // names.
     group: { findMany: jest.fn() },
     level: { findMany: jest.fn() },
+    // One query feeds every listed servant's attendance rate.
+    servantAttendanceRecord: { findMany: jest.fn() },
   };
 
   beforeEach(async () => {
@@ -41,6 +43,7 @@ describe('ServantsService.listServants', () => {
     jest.clearAllMocks();
     prisma.group.findMany.mockResolvedValue([]);
     prisma.level.findMany.mockResolvedValue([]);
+    prisma.servantAttendanceRecord.findMany.mockResolvedValue([]);
   });
 
   const staff = { id: 'staff-1', schoolId: 'school-1', roles: ['admin'] };
@@ -122,6 +125,82 @@ describe('ServantsService.listServants', () => {
     const out = await service.listServants(staff, { role: 'group_leader', levelId: 'L1', groupId: 'G1', teachingSubject: 'coptic_hymns' });
 
     expect(out.map(r => r.id)).toEqual(['b']);
+  });
+
+  describe('attendanceRate', () => {
+    const daysAgo = (n: number) => new Date(Date.now() - n * 24 * 3600 * 1000);
+
+    it('attendanceRate is computed from completed-session servant records', async () => {
+      prisma.user.findMany.mockResolvedValue([S({ id: 'u1' }), S({ id: 'u2' })]);
+      prisma.servantAttendanceRecord.findMany.mockResolvedValue([
+        { servantId: 'u1', status: 'present', attendanceSession: { scheduledDate: daysAgo(14) } },
+        { servantId: 'u1', status: 'absent', attendanceSession: { scheduledDate: daysAgo(7) } },
+      ]);
+
+      const result = await service.listServants(staff, {});
+
+      expect(result.find(r => r.id === 'u1')!.attendanceRate).toBe(50);
+      expect(result.find(r => r.id === 'u2')!.attendanceRate).toBeNull();
+    });
+
+    describe('who sees whose rate', () => {
+      const withRates = () => {
+        prisma.user.findMany.mockResolvedValue([S({ id: 'me' }), S({ id: 'peer' })]);
+        prisma.servantAttendanceRecord.findMany.mockResolvedValue([
+          { servantId: 'me', status: 'present', attendanceSession: { scheduledDate: daysAgo(7) } },
+          { servantId: 'peer', status: 'absent', attendanceSession: { scheduledDate: daysAgo(7) } },
+        ]);
+      };
+
+      it('a plain servant sees their own rate and null for peers', async () => {
+        withRates();
+        const result = await service.listServants({ id: 'me', schoolId: 'school-1', roles: ['servant'] }, {});
+        expect(result.find(r => r.id === 'me')!.attendanceRate).toBe(100);
+        expect(result.find(r => r.id === 'peer')!.attendanceRate).toBeNull();
+      });
+
+      it.each(['admin', 'super_admin', 'principal', 'priest', 'group_leader', 'level_leader'])('%s sees every rate', async (role) => {
+        withRates();
+        const result = await service.listServants({ id: 'someone', schoolId: 'school-1', roles: [role] }, {});
+        expect(result.find(r => r.id === 'me')!.attendanceRate).toBe(100);
+        expect(result.find(r => r.id === 'peer')!.attendanceRate).toBe(0);
+      });
+    });
+
+    it('reads records with one school-scoped query limited to completed, non-deleted class sessions', async () => {
+      prisma.user.findMany.mockResolvedValue([S({ id: 'u1' }), S({ id: 'u2' }), S({ id: 'u3' })]);
+
+      await service.listServants(staff, {});
+
+      expect(prisma.servantAttendanceRecord.findMany).toHaveBeenCalledTimes(1);
+      const arg = prisma.servantAttendanceRecord.findMany.mock.calls[0][0];
+      expect(arg.where.servantId).toEqual({ in: ['u1', 'u2', 'u3'] });
+      expect(arg.where.attendanceSession).toEqual(expect.objectContaining({
+        schoolId: 'school-1',
+        status: 'completed',
+        deletedAt: null,
+        AND: [expect.objectContaining({ type: 'class' })],
+      }));
+    });
+
+    it('ignores records older than the rate window and excused records', async () => {
+      prisma.user.findMany.mockResolvedValue([S({ id: 'u1' }), S({ id: 'u2' })]);
+      prisma.servantAttendanceRecord.findMany.mockResolvedValue([
+        { servantId: 'u1', status: 'absent', attendanceSession: { scheduledDate: daysAgo(200) } },
+        { servantId: 'u2', status: 'excused', attendanceSession: { scheduledDate: daysAgo(7) } },
+      ]);
+
+      const result = await service.listServants(staff, {});
+
+      expect(result.map(r => r.attendanceRate)).toEqual([null, null]);
+    });
+
+    it('does not query records when no servants are listed', async () => {
+      prisma.user.findMany.mockResolvedValue([]);
+
+      expect(await service.listServants(staff, {})).toEqual([]);
+      expect(prisma.servantAttendanceRecord.findMany).not.toHaveBeenCalled();
+    });
   });
 });
 

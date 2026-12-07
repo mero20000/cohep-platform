@@ -228,6 +228,19 @@ describe('NotificationsService', () => {
       expect(data.channel).toBe('in_app');
     });
 
+    it('passes linkPath, referenceType and referenceId through to the row', async () => {
+      prisma.notification.create.mockResolvedValue({ id: 'n-ref' });
+
+      await service.createNotification({
+        schoolId, userId, type: 'servant_absence', title: 't', body: 'b',
+        linkPath: '/dashboard/attendance/insights', referenceType: 'servant', referenceId: 'sv1:sess-1',
+      });
+
+      expect(prisma.notification.create.mock.calls[0][0].data).toMatchObject({
+        linkPath: '/dashboard/attendance/insights', referenceType: 'servant', referenceId: 'sv1:sess-1',
+      });
+    });
+
     it('returns the created notification', async () => {
       const created = { id: 'n-3', schoolId, userId, type: 'alert', title: 'Alert', body: 'Urgent' };
       prisma.notification.create.mockResolvedValue(created);

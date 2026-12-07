@@ -84,6 +84,7 @@ model School {
   auditLogs                AuditLog[]
   fileUploads              FileUpload[]
   attendanceSessions       AttendanceSession[]
+  servantContactLogs       ServantContactLog[]
   hymnSessions             HymnPracticeSession[]
   servantProfiles          ServantProfile[]
   registrationApplications RegistrationApplication[]
@@ -225,6 +226,10 @@ model User {
   studentParents        StudentParent[]
   attendanceSessions    AttendanceSession[]
   attendanceRecords     AttendanceRecord[]
+  servantAttendanceRecords ServantAttendanceRecord[] @relation("ServantAttendanceServant")
+  servantAttendanceRecorded ServantAttendanceRecord[] @relation("ServantAttendanceRecorder")
+  servantContactLogs    ServantContactLog[]       @relation("ContactLogServant")
+  servantContactLogsLogged ServantContactLog[]    @relation("ContactLogContactor")
   assessments           Assessment[]
   grades                Grade[]
   messages              Message[]                 @relation("MessageSender")
@@ -892,6 +897,7 @@ model AttendanceSession {
   group             Group?                    @relation(fields: [groupId], references: [id], onDelete: Restrict)
   grade             SchoolGrade?              @relation(fields: [gradeId], references: [id])
   attendanceRecords AttendanceRecord[]
+  servantAttendanceRecords ServantAttendanceRecord[]
   targets           AttendanceSessionTarget[]
 
   @@index([schoolId, servantId, scheduledDate])
@@ -946,6 +952,47 @@ model AttendanceRecord {
   @@index([studentId])
   @@index([attendanceSessionId])
   @@map("attendance_records")
+}
+
+/// Per-servant attendance for a class session (the servants, not the students).
+model ServantAttendanceRecord {
+  id                  String   @id @default(uuid())
+  attendanceSessionId String   @map("attendance_session_id")
+  servantId           String   @map("servant_id")
+  status              String
+  note                String?
+  /// True when the system wrote the row (unmarked servant absent on Finalize), not a person.
+  autoMarked          Boolean  @default(false) @map("auto_marked")
+  recordedBy          String   @map("recorded_by")
+  recordedAt          DateTime @default(now()) @map("recorded_at")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  attendanceSession AttendanceSession @relation(fields: [attendanceSessionId], references: [id], onDelete: Restrict)
+  servant           User              @relation("ServantAttendanceServant", fields: [servantId], references: [id])
+  recorder          User              @relation("ServantAttendanceRecorder", fields: [recordedBy], references: [id])
+
+  @@unique([attendanceSessionId, servantId])
+  @@index([servantId])
+  @@map("servant_attendance_records")
+}
+
+/// A logged follow-up contact with a servant (e.g. after repeated absences).
+model ServantContactLog {
+  id          String   @id @default(uuid())
+  schoolId    String   @map("school_id")
+  servantId   String   @map("servant_id")
+  contactedBy String   @map("contacted_by")
+  note        String?
+  contactedAt DateTime @default(now()) @map("contacted_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  school    School @relation(fields: [schoolId], references: [id])
+  servant   User   @relation("ContactLogServant", fields: [servantId], references: [id])
+  contactor User   @relation("ContactLogContactor", fields: [contactedBy], references: [id])
+
+  @@index([servantId, contactedAt])
+  @@map("servant_contact_logs")
 }
 
 // ============================================

@@ -14,12 +14,19 @@ import { matchesNameQuery } from '@/lib/name-search'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useMarkingState } from '../lib/use-marking-state'
 import { StatusSegment } from '../components/status-segment'
+import { useServantMarking, type RosterEntry } from '../lib/use-servant-marking'
+import { ServantsStrip, servantName } from '../components/servants-strip'
 import { MarkSummaryBar } from '../components/mark-summary-bar'
 import { DetailExpander } from '../components/detail-expander'
 import { SessionTypeBadge } from '../components/session-type-badge'
 import { audienceSummary, isFinalStatus, isFutureDay, sessionTitle, sessionType, typeLabel } from '../lib/session-types'
 
 /** Final (completed/legacy recorded), or a liturgy/event that is scheduled for a later day. */
+/** The servant strip, and servantRecords in the payload, exist only on class sessions whose response carries a roster. */
+function hasServantStrip(s: any): boolean {
+  return !!s && sessionType(s) === 'class' && s.servantRoster !== undefined
+}
+
 function sessionLocked(s: any): boolean {
   if (!s) return false
   return isFinalStatus(s.status) || s.status === 'cancelled' || (sessionType(s) !== 'class' && isFutureDay(s.scheduledDate))
@@ -78,8 +85,8 @@ export function MarkClient() {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [saveError, setSaveError] = useState('')
-  /** Number of unmarked students awaiting the user's OK to be saved as absent on finalize; null = no dialog. */
-  const [finalizeUnmarked, setFinalizeUnmarked] = useState<number | null>(null)
+  /** Unmarked students (count) and servants (expected, still unmarked) awaiting the user's OK to be saved as absent on finalize; null = no dialog. */
+  const [finalizeUnmarked, setFinalizeUnmarked] = useState<{ students: number; servants: RosterEntry[]; noServantsMarked: boolean } | null>(null)
   const [saving, setSaving] = useState(false)
   const [reopening, setReopening] = useState(false)
   const [starting, setStarting] = useState(false)
@@ -106,6 +113,9 @@ export function MarkClient() {
   // The date a class is being started for (''= today); kept across the group-picker steps.
   const startDateRef = useRef('')
   const marking = useMarkingState([])
+  const servantMarking = useServantMarking()
+  // Unsaved changes to either list.
+  const dirty = marking.dirty || servantMarking.dirty
 
   useEffect(() => {
     try {
@@ -115,7 +125,9 @@ export function MarkClient() {
     } catch {}
   }, [])
 
-  const loadSession = async (sid: string, quiet = false) => {
+  // `prefill` ticks the signed-in servant present: on by default for a fresh (non-quiet) load, and
+  // switched on explicitly after Start Class, whose reload is quiet but is the moment the class opens.
+  const loadSession = async (sid: string, quiet = false, prefill = !quiet) => {
     if (!quiet) setLoading(true)
     setLoadError('')
     try {
@@ -125,6 +137,11 @@ export function MarkClient() {
       if (!quiet && params?.get('prefill') === 'present') {
         marking.markAll('present', (detail.attendanceRecords || []).map((r: any) => r.student?.id).filter(Boolean))
       }
+      // The signed-in servant is ticked present on the first load of an open (in-progress) class only; a scheduled
+      // class is not prefilled (the first save would start it), and Start Class loads again with the prefill on.
+      // Every later load (including the one after a save) re-baselines the hook to the server roster, with no prefill.
+      const prefillServant = prefill && hasServantStrip(detail) && detail.status !== 'scheduled' && !sessionLocked(detail) ? currentUserId() : ''
+      servantMarking.initFromRoster(hasServantStrip(detail) ? detail.servantRoster : [], prefillServant || undefined)
     } catch (e: any) {
       setLoadError(e?.message || (lang === 'ar' ? 'فشل تحميل الجلسة' : 'Failed to load session'))
     } finally { setLoading(false) }
@@ -229,20 +246,29 @@ export function MarkClient() {
         const m = marking.marks[r.student?.id]; return !m || m === 'unmarked'
       }).length
       // Anyone still unmarked is saved as absent when the session is finalized — ask first.
-      if (unmarked > 0) { setFinalizeUnmarked(unmarked); return }
+      // Expected servants still unmarked are recorded absent by the server on finalize — same rule, same dialog.
+      const servants = hasServantStrip(session) ? servantMarking.unmarkedExpected() : []
+      if (unmarked > 0 || servants.length > 0) {
+        setFinalizeUnmarked({ students: unmarked, servants, noServantsMarked: servants.length > 0 && servantMarking.markedCount() === 0 })
+        return
+      }
     }
     setSaving(true); setSaveError('')
     // buildSavePayload returns records WITHOUT recordedBy — recordedBy is top-level per API shape.
     const records = marking.buildSavePayload(userId)
+    // Sessions without a servant roster (liturgy / event) never carry servantRecords.
+    const servantRecords = hasServantStrip(session) ? { servantRecords: servantMarking.buildPayload() } : {}
     try {
       if (finalize) {
         // One atomic call: saves marks and completes the session together.
-        await http.post(`/attendance/sessions/${session.id}/finalize`, { records, recordedBy: userId })
+        await http.post(`/attendance/sessions/${session.id}/finalize`, { records, recordedBy: userId, ...servantRecords })
       } else {
-        await http.post(`/attendance/sessions/${session.id}/mark`, { records, recordedBy: userId })
+        await http.post(`/attendance/sessions/${session.id}/mark`, { records, recordedBy: userId, ...servantRecords })
       }
       toast('success', lang === 'ar' ? 'تم حفظ الحضور' : 'Attendance saved')
       marking.setDirty(false)
+      servantMarking.setDirty(false)
+      // Reloading re-baselines both hooks to what the server now holds (needed so un-marking a just-saved row is sent next time).
       await loadSession(session.id, true)
     } catch (e: any) {
       setSaveError(e?.message || 'Failed to save attendance')
@@ -271,7 +297,8 @@ export function MarkClient() {
     try {
       await http.post(`/attendance/sessions/${session.id}/start`)
       toast('success', lang === 'ar' ? 'بدأت الحصة' : 'Class started')
-      await loadSession(session.id, true)
+      // Quiet reload, but the class is now open, so the signed-in servant is prefilled from here.
+      await loadSession(session.id, true, true)
     } catch (e: any) {
       setSaveError(e?.message || 'Failed to start session')
       toast('error', lang === 'ar' ? 'فشل بدء الحصة' : 'Failed to start session', e?.message || '')
@@ -293,7 +320,7 @@ export function MarkClient() {
   }, [])
 
   // Warn before closing/refreshing the tab with marks that haven't reached the server.
-  useDirtyForm(marking.dirty && !!session && !sessionLocked(session))
+  useDirtyForm(dirty && !!session && !sessionLocked(session))
 
   // Poor signal: when the connection returns, push the marks that failed to save.
   useEffect(() => {
@@ -309,9 +336,9 @@ export function MarkClient() {
     autoSaveTimer.current = setTimeout(() => { void saveRef.current(false) }, 3000)
   }, [])
   useEffect(() => {
-    if (marking.dirty && session && !sessionLocked(session)) autoSave()
+    if (dirty && session && !sessionLocked(session)) autoSave()
     return () => { if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current) }
-  }, [marking.dirty, marking.marks, marking.behavior, marking.participation, marking.notes, session, autoSave])
+  }, [dirty, marking.marks, marking.behavior, marking.participation, marking.notes, servantMarking.marks, servantMarking.notes, session, autoSave])
 
   const handleRecordKeyDown = (e: React.KeyboardEvent, record: any) => {
     const id = record.student?.id
@@ -752,8 +779,22 @@ export function MarkClient() {
           </Link>
         </p>
       </div>
+      {hasServantStrip(session) && (
+        <ServantsStrip
+          entries={servantMarking.entries}
+          marks={servantMarking.marks}
+          notes={servantMarking.notes}
+          autoMarked={servantMarking.autoMarked}
+          readOnly={readOnly}
+          lang={lang}
+          onSet={servantMarking.setStatus}
+          onNote={servantMarking.setNote}
+          onAllPresent={servantMarking.markAllPresent}
+          onAdd={servantMarking.addEntry}
+        />
+      )}
       <div className="sticky top-0 z-10 space-y-2 bg-white/95 py-2 backdrop-blur-sm">
-        <MarkSummaryBar {...counts} binary={isBinary} dirty={marking.dirty} error={saveError} onRetry={() => save(false)} lang={lang} />
+        <MarkSummaryBar {...counts} binary={isBinary} dirty={dirty} error={saveError} onRetry={() => save(false)} lang={lang} />
         {saveError && <p role="alert" className="px-1 text-sm text-red-700">{saveError}</p>}
         {!readOnly && (
           <div className="flex items-center gap-2">
@@ -943,7 +984,7 @@ export function MarkClient() {
         </div>
       ) : (
         <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-gray-100 bg-white p-3 lg:bottom-0">
-          {marking.dirty && <p className="text-center text-xs text-amber-600 mb-1">{saving ? (lang === 'ar' ? 'جاري الحفظ التلقائي...' : 'Auto-saving...') : (lang === 'ar' ? 'سيتم الحفظ تلقائياً' : 'Auto-save in a moment...')}</p>}
+          {dirty && <p className="text-center text-xs text-amber-600 mb-1">{saving ? (lang === 'ar' ? 'جاري الحفظ التلقائي...' : 'Auto-saving...') : (lang === 'ar' ? 'سيتم الحفظ تلقائياً' : 'Auto-save in a moment...')}</p>}
           <div className="flex gap-2">
             <Button onClick={() => save(false)} disabled={saving} className="min-h-[44px] flex-1">{lang === 'ar' ? 'حفظ' : 'Save'}</Button>
             <Button onClick={() => save(true)} disabled={saving} variant="outline" className="min-h-[44px] flex-1">{lang === 'ar' ? 'حفظ وإنهاء' : 'Save & Finalize'}</Button>
@@ -957,13 +998,34 @@ export function MarkClient() {
         onConfirm={() => { setFinalizeUnmarked(null); void save(true, true) }}
         variant="warning"
         title={lang === 'ar' ? 'إنهاء الحضور؟' : 'Finalize attendance?'}
-        message={session && sessionType(session) === 'class'
-          ? (lang === 'ar'
-              ? `سيتم تسجيل ${finalizeUnmarked} طالب لم يُسجَّل حاضرًا أو متأخرًا أو معذورًا كغائب. هل تريد الإنهاء؟`
-              : `${finalizeUnmarked} student(s) not marked present, late or excused will be saved as absent. Finalize?`)
-          : (lang === 'ar'
-              ? `سيتم تسجيل ${finalizeUnmarked} طالب غير حاضر كغائب. هل تريد الإنهاء؟`
-              : `${finalizeUnmarked} student(s) not marked present will be saved as absent. Finalize?`)}
+        message={finalizeUnmarked && (() => {
+          const { students, servants, noServantsMarked } = finalizeUnmarked
+          const studentLine = session && sessionType(session) === 'class'
+            ? (lang === 'ar'
+                ? `سيتم تسجيل ${students} طالب لم يُسجَّل حاضرًا أو متأخرًا أو معذورًا كغائب. هل تريد الإنهاء؟`
+                : `${students} student(s) not marked present, late or excused will be saved as absent. Finalize?`)
+            : (lang === 'ar'
+                ? `سيتم تسجيل ${students} طالب غير حاضر كغائب. هل تريد الإنهاء؟`
+                : `${students} student(s) not marked present will be saved as absent. Finalize?`)
+          if (servants.length === 0) return studentLine
+          // Servant names are Arabic or English text inside either UI language: dir="auto" keeps each name correctly ordered.
+          const names = servants.map((s, i) => (
+            <span key={s.servantId}>{i > 0 && (lang === 'ar' ? '، ' : ', ')}<bdi dir="auto">{servantName(s, lang)}</bdi></span>
+          ))
+          const finalizeQ = students === 0 ? (lang === 'ar' ? ' هل تريد الإنهاء؟' : ' Finalize?') : ''
+          return (
+            <div className="space-y-2 text-sm text-gray-500">
+              {students > 0 && <p>{studentLine}</p>}
+              {noServantsMarked
+                ? <p>{lang === 'ar'
+                    ? `لم تسجّل حضور أي خادم. سيتم تسجيل جميع الخدام (${servants.length}) كغائبين.`
+                    : `You haven't recorded any servants. All ${servants.length} will be recorded absent.`}{finalizeQ}</p>
+                : <p>{lang === 'ar'
+                    ? `سيتم تسجيل ${servants.length} من الخدام غير المسجَّلين كغائبين: `
+                    : `${servants.length} servant${servants.length === 1 ? '' : 's'} not marked will be recorded absent: `}{names}.{finalizeQ}</p>}
+            </div>
+          )
+        })()}
         confirmLabel={lang === 'ar' ? 'إنهاء' : 'Finalize'}
         cancelLabel={lang === 'ar' ? 'إلغاء' : 'Cancel'}
       />
