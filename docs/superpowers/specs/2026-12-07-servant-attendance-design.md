@@ -49,7 +49,7 @@ The user chose A. C's self check-in is a later add-on.
 - `id`, `attendanceSessionId` → `AttendanceSession`, `servantId` → `User`, `status` (`present | late | absent | excused`), `note?`, `autoMarked` (bool, default false: true when set by Finalize because the servant was expected but not marked), `recordedBy` → `User`, `recordedAt`, timestamps.
 - Unique `(attendanceSessionId, servantId)`. Index on `servantId`.
 
-**`ServantFollowUp`** — a log of leader contact, per servant (not per session)
+**`ServantContactLog`** — a log of leader contact, per servant (not per session)
 - `id`, `schoolId`, `servantId` → `User`, `contactedBy` → `User`, `note?`, `contactedAt`, `createdAt`.
 - Index `(servantId, contactedAt)`.
 
@@ -67,7 +67,7 @@ The user chose A. C's self check-in is a later add-on.
 
 **Missed streak.** Consecutive most-recent recorded (completed-session) records with status `absent`; `excused` is skipped (neither breaks nor extends it); `present`/`late` break it. It is a **count of classes, not calendar weeks**, and the UI labels it honestly ("missed last 2 classes"), never "weeks". Gaps (holidays, cancelled classes, classes where nobody marked servants) are simply not counted.
 
-**Needs a check-in.** Streak ≥ 2 (constant `SERVANT_ABSENCE_THRESHOLD = 2`), **and** the most recent absence is within the last 6 weeks (so an old streak with nothing recorded since does not linger), **and** no `ServantFollowUp` after the date of that most recent absence.
+**Needs a check-in.** Streak ≥ 2 (constant `SERVANT_ABSENCE_THRESHOLD = 2`), **and** the most recent absence is within the last 6 weeks (so an old streak with nothing recorded since does not linger), **and** no `ServantContactLog` after the date of that most recent absence.
 
 **Notification.** On Finalize, if a servant recorded absent in this session has now reached the threshold, send an in-app notification (bilingual EN/AR, type `servant_absence`, same style as the existing student `absence_cascade`). Recipients are resolved from the **servant's own assignment** (their resolved group(s) and `metadata.levelId`), not the session's ids, so substitutes added with "+ Add" still reach their real leaders: group leaders of that group, level leaders of that level, and priests in the school. Auto-marked absences count towards the streak and alert like any other absence (the explicit confirm above is the guard). If nobody matches, nothing is sent and nothing errors. At most one per servant per 7 days. Fire-and-forget, never blocks the finalize.
 
