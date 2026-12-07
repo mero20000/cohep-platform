@@ -35,14 +35,12 @@ interface ServantRow {
   needsCheckIn: boolean
   lastFollowUpAt: string | null
 }
-/** The summary is a bare array on older backends, or `{ viewer, <rows> }` once the viewer flag exists. */
-interface ServantSummary { viewer?: { canFollowUp: boolean }; [rows: string]: unknown }
-function parseSummary(data: unknown): { rows: ServantRow[]; canFollowUp: boolean } {
-  if (Array.isArray(data)) return { rows: data as ServantRow[], canFollowUp: true }
-  const d = (data ?? {}) as ServantSummary
-  const rows = [d.servants, d.rows, d.data, d.items].find(Array.isArray) as ServantRow[] | undefined
-  // A missing viewer field means an older backend: assume the viewer may log follow-ups.
-  return { rows: rows ?? [], canFollowUp: d.viewer?.canFollowUp !== false }
+/** GET /attendance/servants/summary. An older backend returned the bare array, which is still tolerated. */
+interface ServantSummary { viewer?: { canFollowUp: boolean }; servants?: ServantRow[] }
+function parseSummary(data: ServantSummary | ServantRow[] | null | undefined): { rows: ServantRow[]; canFollowUp: boolean } {
+  if (Array.isArray(data)) return { rows: data, canFollowUp: true }
+  // A missing viewer field means the viewer may log follow-ups (the server still enforces it).
+  return { rows: data?.servants ?? [], canFollowUp: data?.viewer?.canFollowUp !== false }
 }
 
 const currentUserId = () => {
@@ -117,7 +115,7 @@ export function ServantsInsights({ lang }: { lang: Lang }) {
   const load = useCallback(async () => {
     setLoadError('')
     try {
-      const parsed = parseSummary(await http.get<unknown>('/attendance/servants/summary'))
+      const parsed = parseSummary(await http.get<ServantSummary>('/attendance/servants/summary'))
       setRows(parsed.rows)
       setCanFollowUp(parsed.canFollowUp)
     } catch (e: any) {

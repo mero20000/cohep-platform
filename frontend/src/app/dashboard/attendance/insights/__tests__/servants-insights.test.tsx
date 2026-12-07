@@ -43,12 +43,14 @@ const history = {
 }
 
 let summary: any[]
+let viewer: { canFollowUp: boolean }
 beforeEach(() => {
   state.lang = 'en'; state.search = ''
   mockGet.mockReset(); mockPost.mockReset(); mockToast.mockReset(); mockReplace.mockReset()
   summary = [checkIn(), row(), fresh]
+  viewer = { canFollowUp: true }
   mockGet.mockImplementation(async (url: string) => {
-    if (url.endsWith('/attendance/servants/summary')) return summary
+    if (url.endsWith('/attendance/servants/summary')) return { viewer, servants: summary }
     if (url.includes('/history')) return history
     if (url.endsWith('/attendance/stats')) return { totalSessions: 1, averageAttendanceRate: 90, totalRecords: 1, presentCount: 1, lateCount: 0, absentCount: 0, excusedCount: 0, completedSessions: 1 }
     return []
@@ -127,15 +129,20 @@ describe('ServantsInsights', () => {
   })
 
   it('hides Contacted on every card when viewer.canFollowUp is false', async () => {
-    summary = { viewer: { canFollowUp: false }, servants: [checkIn(), checkIn({ servantId: 's4', name: 'Other Absent' })] } as any
+    viewer = { canFollowUp: false }
+    summary = [checkIn(), checkIn({ servantId: 's4', name: 'Other Absent' })]
     render(<ServantsInsights lang="en" />)
     await screen.findByTestId('checkin-s4')
     expect(screen.getByTestId('checkin-s2')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /contacted/i })).not.toBeInTheDocument()
   })
 
-  it('shows Contacted when the payload has viewer.canFollowUp true', async () => {
-    summary = { viewer: { canFollowUp: true }, servants: [checkIn()] } as any
+  it('treats a missing viewer field, or an old bare-array response, as allowed to follow up', async () => {
+    mockGet.mockImplementation(async () => ({ servants: [checkIn()] }))
+    const { unmount } = render(<ServantsInsights lang="en" />)
+    expect(await screen.findByRole('button', { name: /contacted/i })).toBeInTheDocument()
+    unmount()
+    mockGet.mockImplementation(async () => [checkIn()])
     render(<ServantsInsights lang="en" />)
     expect(await screen.findByRole('button', { name: /contacted/i })).toBeInTheDocument()
   })
@@ -223,7 +230,7 @@ describe('ServantsInsights history drawer', () => {
     summary = [row(), row({ servantId: 's5', name: 'Beta Person' })]
     const a = deferred<any>(), b = deferred<any>()
     mockGet.mockImplementation(async (url: string) => {
-      if (url.endsWith('/servants/summary')) return summary
+      if (url.endsWith('/servants/summary')) return { viewer, servants: summary }
       if (url.includes('/servants/s1/history')) return a.promise
       if (url.includes('/servants/s5/history')) return b.promise
       return []
@@ -272,7 +279,7 @@ describe('ServantsInsights history drawer', () => {
   it('history error shows the message and Retry reloads it', async () => {
     let calls = 0
     mockGet.mockImplementation(async (url: string) => {
-      if (url.endsWith('/servants/summary')) return summary
+      if (url.endsWith('/servants/summary')) return { viewer, servants: summary }
       if (url.includes('/history')) { if (++calls === 1) throw new Error('History unavailable'); return history }
       return []
     })
