@@ -145,10 +145,63 @@ describe('ServantAttendanceService', () => {
       });
     });
 
-    it('a level leader with no group assignment is not expected', async () => {
-      prismaMock.user.findMany.mockResolvedValue([u('ll', 'Levi', { levelId: 'l1' })]);
+    it('a level leader with no group assignment is not listed (never expected)', async () => {
+      prismaMock.user.findMany.mockImplementation(async ({ where }: any) => (where.id ? [] : [u('ll', 'Levi', { levelId: 'l1' })]));
       const roster = await service.getRoster(session);
-      expect(roster).toEqual([expect.objectContaining({ servantId: 'll', expected: false })]);
+      expect(roster).toEqual([]);
+    });
+
+    describe('lists only expected servants (plus the owner and record holders)', () => {
+      const withGender = (id: string, first: string, meta: any) => u(id, first, meta);
+      const pool = [
+        withGender('ok1', 'Okay', { groupId: 'g1', levelId: 'l1' }),
+        withGender('ok2', 'Both', { groupId: 'g1', teachingGender: 'both' }),
+        withGender('unassigned', 'Nogroup', {}),
+        withGender('otherLevel', 'Lvl', { groupId: 'g1', levelId: 'l2' }),
+        withGender('otherGender', 'Gen', { groupId: 'g1', teachingGender: 'female' }),
+        withGender('otherGroup', 'Grp', { groupId: 'g2' }),
+        withGender('leader', 'Lead', { levelId: 'l1' }),
+      ];
+      const arrange = (extras: any[] = []) => {
+        prismaMock.user.findMany.mockImplementation(async ({ where }: any) =>
+          where.id ? extras.filter((x) => where.id.in.includes(x.id)) : pool,
+        );
+        prismaMock.user.findUnique.mockResolvedValue({ metadata: { teachingGender: 'male' } });
+      };
+
+      it('contains exactly the servants matching group, level, grade and gender', async () => {
+        arrange();
+        const roster = await service.getRoster(session);
+        expect(roster.map((r) => r.servantId).sort()).toEqual(['ok1', 'ok2']);
+        expect(roster.every((r) => r.expected)).toBe(true);
+      });
+
+      it('still lists the owner and a record holder who are not expected, as expected:false', async () => {
+        arrange([withGender('owner', 'Owner', { groupId: 'g2' })]);
+        pool.push(withGender('holder', 'Holder', { groupId: 'g2' }));
+        prismaMock.servantAttendanceRecord.findMany.mockResolvedValue([
+          { servantId: 'holder', status: 'late', note: null, autoMarked: false },
+        ]);
+        prismaMock.user.findMany.mockImplementation(async ({ where }: any) =>
+          where.id ? [withGender('owner', 'Owner', { groupId: 'g2' }), withGender('holder', 'Holder', { groupId: 'g2' })].filter((x) => where.id.in.includes(x.id)) : pool,
+        );
+        try {
+          const roster = await service.getRoster(session);
+          const by = Object.fromEntries(roster.map((r) => [r.servantId, r]));
+          expect(Object.keys(by).sort()).toEqual(['holder', 'ok1', 'ok2', 'owner']);
+          expect(by.owner).toEqual(expect.objectContaining({ expected: false, status: 'unmarked' }));
+          expect(by.holder).toEqual(expect.objectContaining({ expected: false, status: 'late' }));
+        } finally {
+          pool.pop();
+        }
+      });
+
+      it('a non-expected servant who holds no record is not in the roster', async () => {
+        arrange();
+        const roster = await service.getRoster(session);
+        const ids = roster.map((r) => r.servantId);
+        for (const id of ['unassigned', 'otherLevel', 'otherGender', 'otherGroup', 'leader']) expect(ids).not.toContain(id);
+      });
     });
   });
 

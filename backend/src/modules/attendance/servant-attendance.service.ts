@@ -114,7 +114,9 @@ export class ServantAttendanceService {
           { groupIds: await groupIdsFor(meta), levelId: meta.levelId, gradeId: meta.gradeId, teachingGender: meta.teachingGender },
           { groupId: session.groupId, levelId: session.levelId, gradeId: session.gradeId, ownerTeachingGender },
         );
-      entries.set(user.id, entryFor(user, expected));
+      // Candidates who do not match this session are not listed. The owner and
+      // anyone already holding a record still appear below, as not expected.
+      if (expected) entries.set(user.id, entryFor(user, true));
     }
 
     // The owner and record holders who are not expected (priest added ad hoc,
