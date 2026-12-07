@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
 import { MarkClient } from '../mark-client'
 
 const state = vi.hoisted(() => ({
@@ -12,6 +12,8 @@ const state = vi.hoisted(() => ({
   missed: [] as any[],
   missedFails: false,
   lang: 'en' as 'en' | 'ar',
+  /** Roster returned as `servantRoster`; undefined = a session without servant attendance. */
+  roster: undefined as any[] | undefined,
 }))
 
 const TWO = [
@@ -26,12 +28,20 @@ const mockGet = vi.fn(async (url: string) => {
     return state.missed
   }
   if (url.startsWith('/attendance/sessions/')) {
-    if (state.saved) return { id: 'sess-1', status: state.status, ...state.extra, attendanceRecords: state.saved }
-    return { id: 'sess-1', status: state.status, ...state.extra, attendanceRecords: state.records ?? (state.twoStudents ? TWO : ONE) }
+    const servants = state.roster ? { servantRoster: state.roster } : {}
+    if (state.saved) return { id: 'sess-1', status: state.status, ...state.extra, ...servants, attendanceRecords: state.saved }
+    return { id: 'sess-1', status: state.status, ...state.extra, ...servants, attendanceRecords: state.records ?? (state.twoStudents ? TWO : ONE) }
   }
   return []
 })
 const mockPost = vi.fn(async (url: string, body?: any) => {
+  if ((url.endsWith('/mark') || url.endsWith('/finalize')) && body?.servantRecords && state.roster) {
+    // The server stores what was posted: `unmarked` deletes the saved row.
+    state.roster = state.roster.map((e: any) => {
+      const row = body.servantRecords.find((r: any) => r.servantId === e.servantId)
+      return row ? { ...e, status: row.status, note: row.note ?? null, autoMarked: false } : e
+    })
+  }
   if ((url.endsWith('/mark') || url.endsWith('/finalize')) && body?.records) {
     state.saved = body.records.map((r: any) => ({
       student: r.studentId === 's2' ? { id: 's2', firstName: 'John', lastName: 'D' } : { id: 's1', firstName: 'Mina', lastName: 'G' },
@@ -58,6 +68,7 @@ beforeEach(() => {
   state.missed = []
   state.missedFails = false
   state.lang = 'en'
+  state.roster = undefined
   localStorage.setItem('user', JSON.stringify({ id: 'user-1' }))
   mockGet.mockClear()
   mockPost.mockClear()
@@ -529,5 +540,150 @@ describe('MarkClient — finding students by name', () => {
     render(<MarkClient />)
     expect(await screen.findByText('Mina Gerges')).toBeInTheDocument()
     expect(screen.queryByText('مينا جرجس')).toBeNull()
+  })
+})
+
+describe('MarkClient servant attendance', () => {
+  const servant = (id: string, first: string, over: Record<string, any> = {}) => ({
+    servantId: id, firstName: first, lastName: 'Smith', firstNameAr: null, lastNameAr: null,
+    status: 'unmarked', note: null, autoMarked: false, expected: true, ...over,
+  })
+  const servantBody = (url: string) => mockPost.mock.calls.find(c => String(c[0]).endsWith(url))?.[1]
+  const open = async () => {
+    render(<MarkClient />)
+    await waitFor(() => expect(screen.getByRole('group', { name: /Status - Mina G/i })).toBeInTheDocument())
+  }
+
+  it('strip is hidden when the response has no servantRoster', async () => {
+    await open()
+    expect(screen.queryByText(/Servants \(/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/i }))
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/attendance/sessions/sess-1/mark', expect.anything()))
+    expect(servantBody('/mark')).not.toHaveProperty('servantRecords')
+  })
+
+  it('logged-in user is prefilled present and Save posts servantRecords including them', async () => {
+    localStorage.setItem('user', JSON.stringify({ id: 'sv-1' }))
+    state.roster = [servant('sv-1', 'Peter'), servant('sv-2', 'Paul')]
+    await open()
+    expect(await screen.findByText('Servants (2)')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Peter Smith/ })).toHaveAttribute('aria-pressed', 'true'))
+    expect(screen.getByRole('button', { name: /^Paul Smith/ })).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/i }))
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/attendance/sessions/sess-1/mark', expect.anything()))
+    expect(servantBody('/mark').servantRecords).toEqual([{ servantId: 'sv-1', status: 'present' }])
+  })
+
+  it("tapping a servant chip then Save posts that servant's status", async () => {
+    state.roster = [servant('sv-1', 'Peter'), servant('sv-2', 'Paul')]
+    await open()
+    fireEvent.click(await screen.findByRole('button', { name: /^Paul Smith/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/i }))
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/attendance/sessions/sess-1/mark', expect.anything()))
+    expect(servantBody('/mark').servantRecords).toEqual([{ servantId: 'sv-2', status: 'present' }])
+  })
+
+  it('Save & Finalize with unmarked expected servants shows the confirm listing names and does not post until confirmed', async () => {
+    state.roster = [servant('sv-1', 'Peter'), servant('sv-2', 'Paul'), servant('sv-3', 'Mark')]
+    await open()
+    fireEvent.click(await screen.findByRole('button', { name: /^Peter Smith/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Present - Mina G/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Save & Finalize/i }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog.textContent).toMatch(/2 servants not marked will be recorded absent/i)
+    expect(dialog.textContent).toMatch(/Paul Smith/)
+    expect(dialog.textContent).toMatch(/Mark Smith/)
+    expect(dialog.textContent).not.toMatch(/Peter Smith/)
+    // Every student is marked, so there is no student line.
+    expect(dialog.textContent).not.toMatch(/student\(s\)/)
+    expect(mockPost).not.toHaveBeenCalledWith(expect.stringContaining('/finalize'), expect.anything())
+    fireEvent.click(screen.getByRole('button', { name: /^Finalize$/i }))
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/attendance/sessions/sess-1/finalize', expect.anything()))
+    expect(servantBody('/finalize').servantRecords).toEqual([{ servantId: 'sv-1', status: 'present' }])
+  })
+
+  it('the confirm lists students and servants together when both have unmarked entries', async () => {
+    state.twoStudents = true
+    state.roster = [servant('sv-1', 'Peter'), servant('sv-2', 'Paul')]
+    await open()
+    fireEvent.click(await screen.findByRole('button', { name: /^Peter Smith/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Late - Mina G/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Save & Finalize/i }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog.textContent).toMatch(/1 student\(s\) not marked present, late or excused will be saved as absent/)
+    expect(dialog.textContent).toMatch(/1 servant not marked will be recorded absent: Paul Smith/)
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+  })
+
+  it('confirm text switches to "haven\'t recorded any servants" when none are marked', async () => {
+    state.roster = [servant('sv-1', 'Peter'), servant('sv-2', 'Paul')]
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: /Present - Mina G/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Save & Finalize/i }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog.textContent).toMatch(/You haven't recorded any servants\. All 2 will be recorded absent/)
+  })
+
+  it('Cancel in the confirm posts nothing', async () => {
+    state.roster = [servant('sv-1', 'Peter')]
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: /Present - Mina G/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Save & Finalize/i }))
+    await screen.findByRole('dialog')
+    fireEvent.click(screen.getByRole('button', { name: /^Cancel/i }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(mockPost).not.toHaveBeenCalled()
+  })
+
+  it('finalize with all servants marked skips the confirm', async () => {
+    state.roster = [servant('sv-1', 'Peter'), servant('sv-2', 'Paul', { expected: false })]
+    await open()
+    fireEvent.click(await screen.findByRole('button', { name: /^Peter Smith/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Present - Mina G/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Save & Finalize/i }))
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/attendance/sessions/sess-1/finalize', expect.anything()))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(servantBody('/finalize').servantRecords).toEqual([{ servantId: 'sv-1', status: 'present' }])
+  })
+
+  it('completed session renders the strip read-only', async () => {
+    state.status = 'completed'
+    state.roster = [servant('sv-1', 'Peter', { status: 'late' })]
+    render(<MarkClient />)
+    expect(await screen.findByText('Servants (1)')).toBeInTheDocument()
+    const strip = screen.getByRole('region', { name: 'Servants' })
+    expect(within(strip).getByText('Peter Smith')).toBeInTheDocument()
+    expect(within(strip).getByText('Late')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Peter Smith/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /All present/i })).not.toBeInTheDocument()
+  })
+
+  it('un-marking a just-saved servant and saving again posts unmarked', async () => {
+    localStorage.setItem('user', JSON.stringify({ id: 'sv-9' }))
+    state.roster = [servant('sv-1', 'Peter')]
+    await open()
+    fireEvent.click(await screen.findByRole('button', { name: /^Peter Smith/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/i }))
+    await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(1))
+    // The save reloads the session, which re-baselines the servant hook to what the server now holds.
+    await waitFor(() => expect(mockGet.mock.calls.filter(c => String(c[0]).startsWith('/attendance/sessions/')).length).toBeGreaterThanOrEqual(2))
+    // Everyone expected is marked, so the strip is collapsed: expand it, then tap the chip again to un-mark.
+    fireEvent.click(await screen.findByRole('button', { name: /^Servants 1\/1/ }))
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Peter Smith/ })).toHaveAttribute('aria-pressed', 'true'))
+    fireEvent.click(screen.getByRole('button', { name: /^Peter Smith/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/i }))
+    await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(2))
+    expect(mockPost.mock.calls[1][1].servantRecords).toEqual([{ servantId: 'sv-1', status: 'unmarked' }])
+  })
+
+  it('shows servant names in Arabic in the Arabic UI confirm', async () => {
+    state.lang = 'ar'
+    state.roster = [servant('sv-1', 'Peter'), servant('sv-2', 'Paul', { firstNameAr: 'بولس', lastNameAr: 'سمير' })]
+    render(<MarkClient />)
+    await screen.findByText('الخدام (2)')
+    fireEvent.click(screen.getByRole('button', { name: /^Peter Smith/ }))
+    fireEvent.click(screen.getByRole('button', { name: /حفظ وإنهاء/ }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog.textContent).toMatch(/بولس سمير/)
   })
 })

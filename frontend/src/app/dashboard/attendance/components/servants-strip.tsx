@@ -60,7 +60,7 @@ function rowToEntry(row: SearchRow): RosterEntry {
   }
 }
 
-function servantName(e: RosterEntry, lang: Lang): string {
+export function servantName(e: RosterEntry, lang: Lang): string {
   const en = `${e.firstName} ${e.lastName}`.trim()
   const ar = e.firstNameAr && e.lastNameAr ? `${e.firstNameAr} ${e.lastNameAr}` : ''
   return lang === 'ar' ? ar || en : en || ar
