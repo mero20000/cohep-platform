@@ -5,6 +5,9 @@ import { GamificationService } from '../gamification/gamification.service';
 import { StudentNotificationsService } from '../student-notifications/student-notifications.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { buildUserSearchClauses } from '../../common/utils/search';
+// Imported by path (pure, dependency-free files) rather than via AttendanceModule to avoid a module cycle.
+import { CLASS_SESSION_FILTER } from '../attendance/attendance-metrics';
+import { computeServantStats, ServantStatus } from '../attendance/servant-attendance.util';
 
 const SERVANT_ROLE_NAMES = ['servant', 'group_leader', 'level_leader'] as const;
 
@@ -227,6 +230,30 @@ export class ServantsService {
     const groupMap = new Map(groups.map(g => [g.id, g]));
     const levelMap = new Map(levels.map(l => [l.id, l]));
 
+    // One query for every listed servant's records, grouped in memory. Only completed, non-deleted
+    // class sessions count, matching the attendance insights numbers.
+    const recordsByServant = new Map<string, Array<{ status: ServantStatus; sessionDate: Date }>>();
+    if (filtered.length > 0) {
+      const records = await this.prisma.servantAttendanceRecord.findMany({
+        where: {
+          servantId: { in: filtered.map((u: any) => u.id) },
+          attendanceSession: {
+            ...(!isSuperAdmin && user.schoolId ? { schoolId: user.schoolId } : {}),
+            status: 'completed',
+            deletedAt: null,
+            AND: [CLASS_SESSION_FILTER],
+          },
+        },
+        select: { servantId: true, status: true, attendanceSession: { select: { scheduledDate: true } } },
+      });
+      for (const r of records) {
+        const list = recordsByServant.get(r.servantId) ?? [];
+        list.push({ status: r.status as ServantStatus, sessionDate: r.attendanceSession.scheduledDate });
+        recordsByServant.set(r.servantId, list);
+      }
+    }
+    const now = new Date();
+
     return filtered.map((u: any) => {
       const meta = (u.metadata as any) || {};
       const group = meta.groupId ? groupMap.get(meta.groupId) : null;
@@ -246,7 +273,8 @@ export class ServantsService {
         levelId: meta.levelId,
         levelName: level?.name,
         levelNameAr: level?.nameAr,
-        attendanceRate: 80, // Placeholder: can be calculated from attendance sessions later
+        // null = no countable records in the window ("nothing to measure"), not 0%.
+        attendanceRate: computeServantStats(recordsByServant.get(u.id) ?? [], now).rate,
         studentsManaged: 0, // Placeholder: calculated from group students
         role: u.userRoles?.[0]?.role?.name,
       };
