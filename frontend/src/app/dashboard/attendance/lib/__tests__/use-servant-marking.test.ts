@@ -1,0 +1,80 @@
+import { describe, it, expect } from 'vitest'
+import { renderHook, act } from '@testing-library/react'
+import { useServantMarking, type RosterEntry } from '../use-servant-marking'
+
+const entry = (id: string, over: Partial<RosterEntry> = {}): RosterEntry => ({
+  servantId: id,
+  firstName: `First${id}`,
+  lastName: `Last${id}`,
+  firstNameAr: null,
+  lastNameAr: null,
+  status: 'unmarked',
+  note: null,
+  autoMarked: false,
+  expected: true,
+  ...over,
+})
+
+describe('useServantMarking', () => {
+  it('initFromRoster prefills only the given user and only when unmarked', () => {
+    const { result } = renderHook(() => useServantMarking())
+    act(() => result.current.initFromRoster([entry('a'), entry('b'), entry('c', { status: 'absent' })], 'a'))
+    expect(result.current.marks).toEqual({ a: 'present', b: 'unmarked', c: 'absent' })
+    expect(result.current.dirty).toBe(true)
+
+    act(() => result.current.initFromRoster([entry('a', { status: 'late' }), entry('b')], 'a'))
+    expect(result.current.marks).toEqual({ a: 'late', b: 'unmarked' })
+    expect(result.current.dirty).toBe(false)
+
+    act(() => result.current.initFromRoster([entry('a'), entry('b')], null))
+    expect(result.current.marks).toEqual({ a: 'unmarked', b: 'unmarked' })
+    expect(result.current.dirty).toBe(false)
+  })
+
+  it('setStatus toggles back to unmarked', () => {
+    const { result } = renderHook(() => useServantMarking([entry('a')]))
+    act(() => result.current.setStatus('a', 'late'))
+    expect(result.current.marks.a).toBe('late')
+    expect(result.current.dirty).toBe(true)
+    act(() => result.current.setStatus('a', 'late'))
+    expect(result.current.marks.a).toBe('unmarked')
+  })
+
+  it('manual status clears autoMarked', () => {
+    const { result } = renderHook(() => useServantMarking([entry('a', { status: 'present', autoMarked: true })]))
+    expect(result.current.autoMarked.a).toBe(true)
+    act(() => result.current.setStatus('a', 'absent'))
+    expect(result.current.autoMarked.a).toBe(false)
+  })
+
+  it('buildPayload skips unmarked and includes note', () => {
+    const { result } = renderHook(() => useServantMarking([entry('a'), entry('b'), entry('c')]))
+    act(() => {
+      result.current.setStatus('a', 'present')
+      result.current.setStatus('b', 'excused')
+      result.current.setNote('b', 'sick')
+      result.current.setNote('c', 'ignored, c is unmarked')
+    })
+    expect(result.current.buildPayload()).toEqual([
+      { servantId: 'a', status: 'present' },
+      { servantId: 'b', status: 'excused', note: 'sick' },
+    ])
+    expect(result.current.markedCount()).toBe(2)
+  })
+
+  it('unmarkedExpected excludes added (non-expected) entries', () => {
+    const { result } = renderHook(() => useServantMarking([entry('a'), entry('b', { status: 'present' })]))
+    act(() => result.current.addEntry(entry('x', { expected: false })))
+    expect(result.current.entries.map((e) => e.servantId)).toEqual(['a', 'b', 'x'])
+    expect(result.current.unmarkedExpected().map((e) => e.servantId)).toEqual(['a'])
+  })
+
+  it('markAllPresent marks every entry', () => {
+    const { result } = renderHook(() =>
+      useServantMarking([entry('a'), entry('b', { status: 'absent' }), entry('x', { expected: false })]),
+    )
+    act(() => result.current.markAllPresent())
+    expect(result.current.marks).toEqual({ a: 'present', b: 'present', x: 'present' })
+    expect(result.current.dirty).toBe(true)
+  })
+})

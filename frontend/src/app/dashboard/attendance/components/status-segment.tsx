@@ -1,7 +1,7 @@
 'use client'
 import { CheckCircle2, Clock, XCircle, AlertCircle } from 'lucide-react'
 
-const ITEMS = [
+export const ITEMS = [
   { key: 'present', en: 'Present', ar: 'حاضر', Icon: CheckCircle2, active: 'bg-green-100 text-green-700' },
   { key: 'late', en: 'Late', ar: 'متأخر', Icon: Clock, active: 'bg-amber-100 text-amber-700' },
   { key: 'absent', en: 'Absent', ar: 'غائب', Icon: XCircle, active: 'bg-red-100 text-red-700' },
