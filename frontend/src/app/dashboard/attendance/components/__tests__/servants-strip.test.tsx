@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act, within } from '@testing-library/react'
 
@@ -125,5 +126,50 @@ describe('ServantsStrip', () => {
     expect(p.onAdd).toHaveBeenCalledWith(
       expect.objectContaining({ servantId: 'z', firstName: 'Peter', lastName: 'Paul Jones', expected: false, status: 'unmarked' }),
     )
+  })
+
+  it('shows "No servants found" when every result is already listed', async () => {
+    vi.useFakeTimers()
+    mockGet.mockResolvedValue([{ id: 'a', name: 'Mina Smith' }])
+    setup()
+    fireEvent.click(screen.getByRole('button', { name: '+ Add' }))
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Min' } })
+    await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+    expect(screen.getByText('No servants found')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Mina Smith' })).not.toBeInTheDocument()
+  })
+
+  it('shows a minimum-characters hint under the search input until 2 characters are typed', () => {
+    setup()
+    fireEvent.click(screen.getByRole('button', { name: '+ Add' }))
+    expect(screen.getByText('Type at least 2 characters')).toBeInTheDocument()
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Pe' } })
+    expect(screen.queryByText('Type at least 2 characters')).not.toBeInTheDocument()
+  })
+
+  it('never renders 0/0 and still shows the chips when no servant is expected', () => {
+    setup({ entries: [entry('x', 'Zed', { expected: false })] })
+    expect(screen.queryByText(/0\/0/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Zed Smith/ })).toBeInTheDocument()
+  })
+
+  it('moves focus to the collapsed toggle when marking from the dialog collapses the strip', async () => {
+    function Harness() {
+      const [marks, setMarks] = useState<Record<string, ServantMark>>({ a: 'present', b: 'unmarked' })
+      return (
+        <ServantsStrip entries={[entry('a', 'Mina'), entry('b', 'Mary')]} marks={marks} notes={{}} autoMarked={{}} lang="en"
+          onSet={(id, s) => setMarks(m => ({ ...m, [id]: s }))} onNote={() => {}} onAllPresent={() => {}} onAdd={() => {}} />
+      )
+    }
+    render(<Harness />)
+    fireEvent.click(screen.getByRole('button', { name: /More options - Mary Smith/ }))
+    const absent = within(screen.getByRole('dialog')).getByRole('button', { name: 'Absent' })
+    absent.focus()
+    await act(async () => { fireEvent.click(absent) })
+    const toggle = screen.getByRole('button', { name: /Servants 2\/2/ })
+    expect(document.activeElement).toBe(toggle)
+    // expanding again must not reopen the dialog
+    fireEvent.click(toggle)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })

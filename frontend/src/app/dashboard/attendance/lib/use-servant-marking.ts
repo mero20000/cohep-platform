@@ -1,5 +1,5 @@
 'use client'
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useRef } from 'react'
 
 export type ServantMark = 'present' | 'late' | 'absent' | 'excused' | 'unmarked'
 
@@ -18,7 +18,8 @@ export interface RosterEntry {
 
 export interface ServantPayloadRow {
   servantId: string
-  status: Exclude<ServantMark, 'unmarked'>
+  /** `unmarked` tells the server to delete a previously saved row the user has un-marked. */
+  status: ServantMark
   note?: string
 }
 
@@ -32,6 +33,9 @@ export function useServantMarking(initial: RosterEntry[] = []) {
   const [notes, setNotes] = useState<Record<string, string>>(() => notesOf(initial))
   const [autoMarked, setAutoMarked] = useState<Record<string, boolean>>(() => autoOf(initial))
   const [dirty, setDirty] = useState(false)
+  // Statuses as last loaded from the server: a saved row that is later un-marked
+  // is sent as an explicit `unmarked` so the undo persists (mirrors use-marking-state).
+  const baseline = useRef<Record<string, ServantMark>>(marksOf(initial))
 
   // Loads the server roster. The signed-in servant (`prefillUserId`) is ticked
   // present by default, but never overrides a status that is already saved.
@@ -42,6 +46,7 @@ export function useServantMarking(initial: RosterEntry[] = []) {
       nextMarks[prefillUserId] = 'present'
       prefilled = true
     }
+    baseline.current = marksOf(list)
     setEntries(list)
     setMarks(nextMarks)
     setNotes(notesOf(list))
@@ -55,19 +60,24 @@ export function useServantMarking(initial: RosterEntry[] = []) {
     setDirty(true)
   }, [])
   const setNote = useCallback((id: string, n: string) => { setNotes(m => ({ ...m, [id]: n })); setDirty(true) }, [])
+  // Only fills the gaps: saved late/absent/excused rows are left alone.
   const markAllPresent = useCallback(() => {
-    setMarks(m => Object.fromEntries(Object.keys(m).map(id => [id, 'present'])) as Record<string, ServantMark>)
-    setAutoMarked(a => Object.fromEntries(Object.keys(a).map(id => [id, false])))
+    const ids = Object.keys(marks).filter(id => !marks[id] || marks[id] === 'unmarked')
+    if (ids.length === 0) return
+    setMarks(m => ({ ...m, ...Object.fromEntries(ids.map(id => [id, 'present'])) }))
+    setAutoMarked(a => ({ ...a, ...Object.fromEntries(ids.map(id => [id, false])) }))
     setDirty(true)
-  }, [])
+  }, [marks])
+  // Idempotent: a duplicate (even in the same tick) never resets an existing entry.
   const addEntry = useCallback((e: RosterEntry) => {
-    if (entries.some(x => x.servantId === e.servantId)) return
-    setEntries(list => (list.some(x => x.servantId === e.servantId) ? list : [...list, e]))
-    setMarks(m => ({ ...m, [e.servantId]: e.status ?? 'unmarked' }))
-    setNotes(n => ({ ...n, [e.servantId]: e.note || '' }))
-    setAutoMarked(a => ({ ...a, [e.servantId]: !!e.autoMarked }))
+    const id = e.servantId
+    setEntries(list => (list.some(x => x.servantId === id) ? list : [...list, e]))
+    setMarks(m => (id in m ? m : { ...m, [id]: e.status ?? 'unmarked' }))
+    setNotes(n => (id in n ? n : { ...n, [id]: e.note || '' }))
+    setAutoMarked(a => (id in a ? a : { ...a, [id]: !!e.autoMarked }))
+    baseline.current[id] ??= e.status ?? 'unmarked'
     if (e.status && e.status !== 'unmarked') setDirty(true)
-  }, [entries])
+  }, [])
 
   const isMarked = (id: string) => !!marks[id] && marks[id] !== 'unmarked'
   const unmarkedExpected = useCallback(() => entries.filter(e => e.expected && !isMarked(e.servantId)),
@@ -75,12 +85,14 @@ export function useServantMarking(initial: RosterEntry[] = []) {
     [entries, marks])
   const markedCount = useCallback(() => Object.values(marks).filter(s => s && s !== 'unmarked').length, [marks])
 
-  // Only marked servants are sent; the note rides along when non-empty.
+  // Marked servants are sent with their note; a saved row that is now unmarked is
+  // sent as `unmarked` (no note) so the server deletes it. Never-marked rows are skipped.
   const buildPayload = useCallback((): ServantPayloadRow[] => entries
-    .filter(e => isMarked(e.servantId))
+    .filter(e => isMarked(e.servantId) || (baseline.current[e.servantId] && baseline.current[e.servantId] !== 'unmarked'))
     .map(e => {
+      if (!isMarked(e.servantId)) return { servantId: e.servantId, status: 'unmarked' as const }
       const note = (notes[e.servantId] ?? '').trim()
-      return { servantId: e.servantId, status: marks[e.servantId] as ServantPayloadRow['status'], ...(note ? { note } : {}) }
+      return { servantId: e.servantId, status: marks[e.servantId], ...(note ? { note } : {}) }
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [entries, marks, notes])

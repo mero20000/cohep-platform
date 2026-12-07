@@ -21,24 +21,25 @@ interface ServantsStripProps {
   onAdd: (entry: RosterEntry) => void
 }
 
+const SEARCH_MIN_CHARS = 2 // backend returns nothing below this
+
 const T = {
   en: {
     servants: 'Servants', notMarked: 'Not marked', auto: 'auto', allPresent: 'All present', add: '+ Add',
     options: 'More options', note: 'Note', notePlaceholder: 'Optional note', done: 'Done',
     searchLabel: 'Search servants by name', searchPlaceholder: 'Search servants by name', searching: 'Searching…',
-    noResults: 'No servants found', searchFailed: 'Search failed. Try again.', closeSearch: 'Close',
+    noResults: 'No servants found', searchFailed: 'Search failed. Try again.', minChars: `Type at least ${SEARCH_MIN_CHARS} characters`, closeSearch: 'Close',
   },
   ar: {
     servants: 'الخدام', notMarked: 'لم يُسجَّل', auto: 'تلقائي', allPresent: 'الجميع حاضر', add: '+ إضافة',
     options: 'خيارات أخرى', note: 'ملاحظة', notePlaceholder: 'ملاحظة اختيارية', done: 'تم',
     searchLabel: 'ابحث عن خادم بالاسم', searchPlaceholder: 'ابحث عن خادم بالاسم', searching: 'جارٍ البحث…',
-    noResults: 'لا يوجد خدام', searchFailed: 'فشل البحث. حاول مرة أخرى.', closeSearch: 'إغلاق',
+    noResults: 'لا يوجد خدام', searchFailed: 'فشل البحث. حاول مرة أخرى.', minChars: `اكتب ${SEARCH_MIN_CHARS} أحرف على الأقل`, closeSearch: 'إغلاق',
   },
 } as const
 
 const CHOICES = ['late', 'absent', 'excused'] as const
 const ICONS = Object.fromEntries(ITEMS.map(i => [i.key, i]))
-const SEARCH_MIN_CHARS = 2 // backend returns nothing below this
 
 function servantName(e: RosterEntry, lang: Lang): string {
   const en = `${e.firstName} ${e.lastName}`.trim()
@@ -61,12 +62,30 @@ export function ServantsStrip({ entries, marks, notes, autoMarked, readOnly = fa
   const [results, setResults] = useState<Array<{ id: string; name: string }>>([])
   const [searchState, setSearchState] = useState<'idle' | 'loading' | 'done' | 'error'>('idle')
   const requestSeq = useRef(0)
+  const sectionRef = useRef<HTMLElement>(null)
+  const toggleRef = useRef<HTMLButtonElement>(null)
+  // Set when a mark is made from inside the strip, so that if it collapses the
+  // strip the focus lands on the collapsed toggle instead of vanishing with the chip.
+  const refocusToggle = useRef(false)
 
   const statusOf = (id: string): ServantMark => marks[id] ?? 'unmarked'
   const expectedEntries = entries.filter(e => e.expected)
   const markedExpected = expectedEntries.filter(e => statusOf(e.servantId) !== 'unmarked').length
   const allExpectedMarked = expectedEntries.length > 0 && markedExpected === expectedEntries.length
   const collapsed = !readOnly && allExpectedMarked && !expanded
+
+  const hadFocusInside = () => !!sectionRef.current?.contains(document.activeElement)
+  const set = (id: string, status: ServantMark) => { refocusToggle.current = hadFocusInside(); onSet(id, status) }
+  const setAll = () => { refocusToggle.current = hadFocusInside(); onAllPresent() }
+
+  useEffect(() => {
+    if (collapsed) setOptionsOpen(false) // do not reopen the dialog when the strip is expanded again
+  }, [collapsed])
+  // Runs after every render so the flag is consumed by the render the mark caused.
+  useEffect(() => {
+    if (collapsed && refocusToggle.current) toggleRef.current?.focus()
+    refocusToggle.current = false
+  })
 
   // Debounced name search. A sequence number drops responses that arrive late.
   useEffect(() => {
@@ -117,6 +136,7 @@ export function ServantsStrip({ entries, marks, notes, autoMarked, readOnly = fa
   const openOptions = (id: string) => { setOptionsId(id); setOptionsOpen(true) }
   const optionsEntry = entries.find(e => e.servantId === optionsId)
 
+  const available = results.filter(r => !entries.some(e => e.servantId === r.id))
   const heading = `${t.servants} (${entries.length})`
 
   if (readOnly) {
@@ -142,7 +162,7 @@ export function ServantsStrip({ entries, marks, notes, autoMarked, readOnly = fa
 
   if (collapsed) {
     return (
-      <button type="button" aria-expanded={false} onClick={() => setExpanded(true)}
+      <button ref={toggleRef} type="button" aria-expanded={false} onClick={() => setExpanded(true)}
         className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl border border-green-200 bg-green-50 px-3 py-2 text-start text-sm font-semibold text-green-800 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-1">
         <span>{`${t.servants} ${markedExpected}/${expectedEntries.length} ✓`}</span>
         <ChevronDown className="h-5 w-5 shrink-0" aria-hidden="true" />
@@ -151,11 +171,11 @@ export function ServantsStrip({ entries, marks, notes, autoMarked, readOnly = fa
   }
 
   return (
-    <section aria-label={t.servants} className="rounded-xl border border-gray-200 bg-white p-3">
+    <section ref={sectionRef} aria-label={t.servants} className="rounded-xl border border-gray-200 bg-white p-3">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-gray-900">{heading}</h3>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={onAllPresent}
+          <button type="button" onClick={setAll}
             className="min-h-[44px] rounded-lg bg-green-100 px-3 text-sm font-medium text-green-700 hover:bg-green-200 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-1">
             {t.allPresent}
           </button>
@@ -175,12 +195,13 @@ export function ServantsStrip({ entries, marks, notes, autoMarked, readOnly = fa
               className="min-h-[44px] w-full rounded-lg border border-gray-300 bg-white ps-9 pe-3 text-base focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-500" />
           </div>
           <div aria-live="polite" className="mt-2">
+            {query.trim().length < SEARCH_MIN_CHARS && <p className="px-1 text-sm text-gray-500">{t.minChars}</p>}
             {searchState === 'loading' && <p className="px-1 text-sm text-gray-500">{t.searching}</p>}
             {searchState === 'error' && <p className="px-1 text-sm text-red-600">{t.searchFailed}</p>}
-            {searchState === 'done' && results.length === 0 && <p className="px-1 text-sm text-gray-500">{t.noResults}</p>}
-            {results.length > 0 && (
+            {searchState === 'done' && available.length === 0 && <p className="px-1 text-sm text-gray-500">{t.noResults}</p>}
+            {available.length > 0 && (
               <ul className="grid grid-cols-1 gap-1">
-                {results.filter(r => !entries.some(e => e.servantId === r.id)).map(r => (
+                {available.map(r => (
                   <li key={r.id}>
                     <button type="button" onClick={() => pick(r)}
                       className="flex min-h-[44px] w-full items-center gap-2 rounded-lg bg-white px-3 text-start text-sm text-gray-900 hover:bg-gray-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-500">
@@ -204,7 +225,7 @@ export function ServantsStrip({ entries, marks, notes, autoMarked, readOnly = fa
           const name = servantName(e, lang)
           return (
             <li key={id} className="flex min-w-0 items-stretch gap-1">
-              <button type="button" aria-pressed={s !== 'unmarked'} onClick={() => onSet(id, 'present')}
+              <button type="button" aria-pressed={s !== 'unmarked'} onClick={() => set(id, 'present')}
                 className={`flex min-h-[44px] min-w-0 flex-1 items-center gap-2 rounded-s-lg px-3 py-2 text-start text-sm transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-1 ${item ? item.active : 'bg-gray-50 text-gray-600 hover:bg-gray-100'}`}>
                 <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
                 <span className="min-w-0 flex-1">
@@ -232,7 +253,7 @@ export function ServantsStrip({ entries, marks, notes, autoMarked, readOnly = fa
                 const pressed = statusOf(optionsEntry.servantId) === key
                 return (
                   <button key={key} type="button" aria-pressed={pressed}
-                    onClick={() => { onSet(optionsEntry.servantId, key); setOptionsOpen(false) }}
+                    onClick={() => { set(optionsEntry.servantId, key); setOptionsOpen(false) }}
                     className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-2 text-xs font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-1 ${pressed ? item.active : 'bg-gray-50 text-gray-600 hover:bg-gray-100'}`}>
                     <item.Icon className="h-5 w-5" aria-hidden="true" />
                     {lang === 'ar' ? item.ar : item.en}

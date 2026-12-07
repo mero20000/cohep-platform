@@ -71,10 +71,69 @@ describe('useServantMarking', () => {
 
   it('markAllPresent marks every entry', () => {
     const { result } = renderHook(() =>
-      useServantMarking([entry('a'), entry('b', { status: 'absent' }), entry('x', { expected: false })]),
+      useServantMarking([entry('a'), entry('b'), entry('x', { expected: false })]),
     )
     act(() => result.current.markAllPresent())
     expect(result.current.marks).toEqual({ a: 'present', b: 'present', x: 'present' })
     expect(result.current.dirty).toBe(true)
+  })
+
+  it('buildPayload sends explicit unmarked for a saved row that was un-marked', () => {
+    const { result } = renderHook(() =>
+      useServantMarking([entry('a', { status: 'present' }), entry('b', { status: 'absent', autoMarked: true, note: 'x' }), entry('c')]),
+    )
+    act(() => {
+      result.current.setStatus('a', 'present') // toggle off
+      result.current.setStatus('b', 'absent') // toggle off the auto-absent row
+    })
+    expect(result.current.buildPayload()).toEqual([
+      { servantId: 'a', status: 'unmarked' },
+      { servantId: 'b', status: 'unmarked' },
+    ])
+  })
+
+  it('buildPayload still skips never-marked rows', () => {
+    const { result } = renderHook(() => useServantMarking([entry('a'), entry('b')]))
+    act(() => { result.current.setStatus('a', 'late'); result.current.setStatus('a', 'late') })
+    expect(result.current.buildPayload()).toEqual([])
+  })
+
+  it('buildPayload baseline follows initFromRoster', () => {
+    const { result } = renderHook(() => useServantMarking([entry('a', { status: 'late' })]))
+    act(() => result.current.initFromRoster([entry('a')], null))
+    expect(result.current.buildPayload()).toEqual([])
+  })
+
+  it('markAllPresent leaves already-marked rows alone', () => {
+    const { result } = renderHook(() =>
+      useServantMarking([entry('a'), entry('b', { status: 'absent' }), entry('c', { status: 'excused' }), entry('d', { status: 'late' })]),
+    )
+    act(() => result.current.markAllPresent())
+    expect(result.current.marks).toEqual({ a: 'present', b: 'absent', c: 'excused', d: 'late' })
+  })
+
+  it('markAllPresent clears autoMarked for the rows it changes only', () => {
+    const { result } = renderHook(() =>
+      useServantMarking([entry('a'), entry('b', { status: 'absent', autoMarked: true })]),
+    )
+    act(() => result.current.markAllPresent())
+    expect(result.current.autoMarked).toEqual({ a: false, b: true })
+  })
+
+  it('addEntry ignores a duplicate and does not reset its mark', () => {
+    const { result } = renderHook(() => useServantMarking([entry('a')]))
+    const addEntryBefore = result.current.addEntry
+    act(() => {
+      result.current.addEntry(entry('x', { expected: false }))
+      result.current.addEntry(entry('x', { expected: false }))
+    })
+    act(() => result.current.setStatus('x', 'late'))
+    act(() => {
+      result.current.addEntry(entry('x', { expected: false }))
+      result.current.addEntry(entry('a'))
+    })
+    expect(result.current.entries.map((e) => e.servantId)).toEqual(['a', 'x'])
+    expect(result.current.marks.x).toBe('late')
+    expect(result.current.addEntry).toBe(addEntryBefore)
   })
 })
