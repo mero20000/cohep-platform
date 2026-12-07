@@ -20,7 +20,8 @@ export interface ServantPayloadRow {
   servantId: string
   /** `unmarked` tells the server to delete a previously saved row the user has un-marked. */
   status: ServantMark
-  note?: string
+  /** `null` clears a saved note; omitted leaves it untouched. */
+  note?: string | null
 }
 
 const marksOf = (list: RosterEntry[]) => Object.fromEntries(list.map(e => [e.servantId, e.status ?? 'unmarked'])) as Record<string, ServantMark>
@@ -96,7 +97,9 @@ export function useServantMarking(initial: RosterEntry[] = []) {
     if (!isMarked(id)) return base.status !== 'unmarked' ? [{ servantId: id, status: 'unmarked' }] : []
     const note = (notes[id] ?? '').trim()
     if (marks[id] === base.status && note === base.note) return []
-    return [{ servantId: id, status: marks[id], ...(note ? { note } : {}) }]
+    // A saved note that was emptied is sent as an explicit null so the server clears it.
+    const noteField = note ? { note } : base.note ? { note: null } : {}
+    return [{ servantId: id, status: marks[id], ...noteField }]
   }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [entries, marks, notes])

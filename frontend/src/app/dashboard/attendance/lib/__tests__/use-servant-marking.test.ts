@@ -174,4 +174,19 @@ describe('useServantMarking', () => {
       { servantId: 'x', status: 'late' },
     ])
   })
+
+  it('buildPayload sends note:null when a saved note is cleared', () => {
+    const { result } = renderHook(() =>
+      useServantMarking([entry('a', { status: 'late', note: 'traffic' }), entry('b', { status: 'late', note: 'x' })]),
+    )
+    act(() => { result.current.setNote('a', ''); result.current.setNote('b', '   ') })
+    expect(result.current.buildPayload()).toEqual([
+      { servantId: 'a', status: 'late', note: null },
+      { servantId: 'b', status: 'late', note: null },
+    ])
+    // a never-saved row with an empty note still omits the key
+    act(() => result.current.setStatus('a', 'late')) // un-mark a
+    act(() => result.current.setStatus('a', 'late')) // re-mark a, note still empty
+    expect(result.current.buildPayload()[0]).toEqual({ servantId: 'a', status: 'late', note: null })
+  })
 })
