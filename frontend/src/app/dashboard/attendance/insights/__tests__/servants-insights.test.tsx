@@ -1,0 +1,193 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
+
+const state = { lang: 'en' as 'en' | 'ar', search: '' }
+const mockGet = vi.fn()
+const mockPost = vi.fn()
+const mockToast = vi.fn()
+const mockReplace = vi.fn()
+
+vi.mock('@/lib/http-client', () => ({ http: { get: (...a: any[]) => mockGet(...a), post: (...a: any[]) => mockPost(...a) } }))
+vi.mock('@/lib/school', () => ({ getSchoolId: () => 'school-1' }))
+vi.mock('@/lib/use-language', () => ({ useLanguage: () => state.lang }))
+vi.mock('@/components/ui/toast', () => ({ useToast: () => ({ toast: mockToast }) }))
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(state.search),
+  useRouter: () => ({ replace: mockReplace }),
+  usePathname: () => '/dashboard/attendance/insights',
+}))
+
+import { ServantsInsights } from '../servants-insights'
+import { InsightsClient } from '../insights-client'
+
+const stats = (o: Record<string, unknown> = {}) => ({
+  rate: 67, attended: 8, counted: 12, recordCount: 12,
+  lastAttendedAt: '2026-11-20T00:00:00.000Z', lastAbsentAt: '2026-12-01T00:00:00.000Z', missedStreak: 0, ...o,
+})
+const row = (o: Record<string, unknown> = {}) => ({
+  servantId: 's1', name: 'Mina George', nameAr: 'مينا جورج', groupId: 'g1', groupName: 'Group A',
+  levelId: 'l1', levelName: 'Level 1', stats: stats(), needsCheckIn: false, lastFollowUpAt: null, ...o,
+})
+const checkIn = (o: Record<string, unknown> = {}) =>
+  row({ servantId: 's2', name: 'Sami Ali', nameAr: 'سامي علي', needsCheckIn: true, stats: stats({ missedStreak: 3, rate: 40 }), ...o })
+const fresh = row({ servantId: 's3', name: 'Newbie Nabil', nameAr: 'نبيل', stats: stats({ rate: null, attended: 0, counted: 0, recordCount: 0, lastAttendedAt: null, lastAbsentAt: null }) })
+
+const history = {
+  servant: { id: 's1', name: 'Mina George', nameAr: 'مينا جورج' },
+  stats: stats(),
+  records: [
+    { sessionId: 'x1', date: '2026-12-01T00:00:00.000Z', groupName: 'Group A', status: 'absent', autoMarked: true, note: null },
+    { sessionId: 'x2', date: '2026-11-24T00:00:00.000Z', groupName: 'Group A', status: 'present', autoMarked: false, note: null },
+  ],
+  followUps: [{ id: 'f1', contactedAt: '2026-11-25T00:00:00.000Z', contactedByName: 'Fr Mark', note: 'Called, was travelling' }],
+}
+
+let summary: any[]
+beforeEach(() => {
+  state.lang = 'en'; state.search = ''
+  mockGet.mockReset(); mockPost.mockReset(); mockToast.mockReset(); mockReplace.mockReset()
+  summary = [checkIn(), row(), fresh]
+  mockGet.mockImplementation(async (url: string) => {
+    if (url.endsWith('/attendance/servants/summary')) return summary
+    if (url.includes('/history')) return history
+    if (url.endsWith('/attendance/stats')) return { totalSessions: 1, averageAttendanceRate: 90, totalRecords: 1, presentCount: 1, lateCount: 0, absentCount: 0, excusedCount: 0, completedSessions: 1 }
+    return []
+  })
+  mockPost.mockResolvedValue({ id: 'f', contactedAt: '2026-12-07T00:00:00.000Z' })
+})
+
+describe('ServantsInsights', () => {
+  it('Servants tab fetches summary only after it is opened', async () => {
+    render(<InsightsClient />)
+    await waitFor(() => expect(screen.getByRole('tab', { name: /servants/i })).toBeInTheDocument())
+    expect(mockGet.mock.calls.some(c => String(c[0]).includes('/servants/summary'))).toBe(false)
+    fireEvent.click(screen.getByRole('tab', { name: /servants/i }))
+    await waitFor(() => expect(mockGet.mock.calls.some(c => String(c[0]).endsWith('/attendance/servants/summary'))).toBe(true))
+    expect((await screen.findAllByText('Sami Ali')).length).toBeGreaterThan(0)
+    expect(mockReplace).toHaveBeenCalledWith('/dashboard/attendance/insights?tab=servants', { scroll: false })
+  })
+
+  it('renders Needs a check-in cards before the full list', async () => {
+    render(<ServantsInsights lang="en" />)
+    const heading = await screen.findByRole('heading', { name: /needs a check-in/i })
+    const card = screen.getByTestId('checkin-s2')
+    expect(within(card).getByText('Sami Ali')).toBeInTheDocument()
+    expect(within(card).getByText(/Missed last 3 classes/)).toBeInTheDocument()
+    expect(within(card).getByText('Group A')).toBeInTheDocument()
+    const list = screen.getByRole('heading', { name: /all servants/i })
+    expect(heading.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(card).getByRole('button', { name: /contacted/i })).toBeInTheDocument()
+  })
+
+  it('a servant with recordCount 0 shows "No records yet" and "—" rate', async () => {
+    render(<ServantsInsights lang="en" />)
+    const r = await screen.findByTestId('servant-row-s3')
+    expect(within(r).getByText(/no records yet/i)).toBeInTheDocument()
+    expect(within(r).getByTestId('rate').textContent).toBe('—')
+    expect(r.textContent).not.toMatch(/0%/)
+  })
+
+  it('shows rate as a percentage with n of m', async () => {
+    render(<ServantsInsights lang="en" />)
+    const r = await screen.findByTestId('servant-row-s1')
+    expect(within(r).getByTestId('rate').textContent).toMatch(/67%/)
+    expect(r.textContent).toMatch(/8 of 12/)
+  })
+
+  it('Contacted posts the note then refetches and the card disappears', async () => {
+    render(<ServantsInsights lang="en" />)
+    const card = await screen.findByTestId('checkin-s2')
+    fireEvent.click(within(card).getByRole('button', { name: /contacted/i }))
+    fireEvent.change(within(card).getByRole('textbox'), { target: { value: 'Spoke on the phone' } })
+    summary = [row(), fresh] // after the follow-up Sami no longer needs a check-in
+    fireEvent.click(within(card).getByRole('button', { name: /save/i }))
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/attendance/servants/s2/follow-ups', { note: 'Spoke on the phone' }))
+    await waitFor(() => expect(screen.queryByTestId('checkin-s2')).not.toBeInTheDocument())
+    expect(mockGet.mock.calls.filter(c => String(c[0]).endsWith('/servants/summary')).length).toBe(2)
+  })
+
+  it('omits the note when blank', async () => {
+    render(<ServantsInsights lang="en" />)
+    const card = await screen.findByTestId('checkin-s2')
+    fireEvent.click(within(card).getByRole('button', { name: /contacted/i }))
+    fireEvent.click(within(card).getByRole('button', { name: /save/i }))
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/attendance/servants/s2/follow-ups', {}))
+  })
+
+  it('hides the Contacted button and shows the error toast on a 403', async () => {
+    mockPost.mockRejectedValue(Object.assign(new Error('You cannot log follow-ups'), { status: 403 }))
+    render(<ServantsInsights lang="en" />)
+    const card = await screen.findByTestId('checkin-s2')
+    fireEvent.click(within(card).getByRole('button', { name: /contacted/i }))
+    fireEvent.click(within(card).getByRole('button', { name: /save/i }))
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('error', expect.any(String), expect.any(String)))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /contacted/i })).not.toBeInTheDocument())
+    expect(screen.getByTestId('checkin-s2')).toBeInTheDocument()
+  })
+
+  it('row click opens history with an auto tag for autoMarked records', async () => {
+    render(<ServantsInsights lang="en" />)
+    fireEvent.click(await screen.findByTestId('servant-row-s1'))
+    await waitFor(() => expect(mockGet).toHaveBeenCalledWith('/attendance/servants/s1/history'))
+    const dialogRows = await screen.findAllByTestId('history-record')
+    expect(dialogRows).toHaveLength(2)
+    expect(within(dialogRows[0]).getByText(/^auto$/i)).toBeInTheDocument()
+    expect(within(dialogRows[1]).queryByText(/^auto$/i)).not.toBeInTheDocument()
+    expect(screen.getByText('Called, was travelling')).toBeInTheDocument()
+    expect(screen.getByText(/Fr Mark/)).toBeInTheDocument()
+  })
+
+  it('filters the list by group', async () => {
+    summary = [row(), row({ servantId: 's9', name: 'Other Person', groupId: 'g2', groupName: 'Group B' })]
+    render(<ServantsInsights lang="en" />)
+    await screen.findByTestId('servant-row-s9')
+    fireEvent.change(screen.getByLabelText(/group/i), { target: { value: 'g2' } })
+    expect(screen.queryByTestId('servant-row-s1')).not.toBeInTheDocument()
+    expect(screen.getByTestId('servant-row-s9')).toBeInTheDocument()
+  })
+
+  it('shows an empty state when nobody is in scope', async () => {
+    summary = []
+    render(<ServantsInsights lang="en" />)
+    expect(await screen.findByText(/no servants to show/i)).toBeInTheDocument()
+  })
+
+  it('error state offers Retry', async () => {
+    mockGet.mockRejectedValueOnce(new Error('boom'))
+    render(<ServantsInsights lang="en" />)
+    const retry = await screen.findByRole('button', { name: /retry/i })
+    fireEvent.click(retry)
+    expect((await screen.findAllByText('Sami Ali')).length).toBeGreaterThan(0)
+  })
+
+  it('Arabic copy renders when lang is ar', async () => {
+    state.lang = 'ar'
+    render(<ServantsInsights lang="ar" />)
+    expect(await screen.findByRole('heading', { name: 'يحتاجون إلى افتقاد' })).toBeInTheDocument()
+    expect(screen.getAllByText('سامي علي').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('غاب عن آخر 3 حصص').length).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: 'تم التواصل' })).toBeInTheDocument()
+    expect(screen.getByText('لا توجد سجلات بعد')).toBeInTheDocument()
+  })
+
+  it('uses correct Arabic number agreement for 1, 2, 3-10 and 11+', async () => {
+    state.lang = 'ar'
+    summary = [1, 2, 5, 11].map(n => checkIn({ servantId: `c${n}`, name: `N${n}`, nameAr: `خادم ${n}`, stats: stats({ missedStreak: n }) }))
+    render(<ServantsInsights lang="ar" />)
+    const text = (id: string) => within(screen.getByTestId(`checkin-${id}`)).getByTestId('missed').textContent
+    await screen.findByTestId('checkin-c1')
+    expect(text('c1')).toBe('غاب عن آخر حصة')
+    expect(text('c2')).toBe('غاب عن آخر حصتين')
+    expect(text('c5')).toBe('غاب عن آخر 5 حصص')
+    expect(text('c11')).toBe('غاب عن آخر 11 حصة')
+  })
+})
+
+describe('InsightsClient deep link', () => {
+  it('?tab=servants opens the Servants tab', async () => {
+    state.search = 'tab=servants'
+    render(<InsightsClient />)
+    expect((await screen.findAllByText('Sami Ali')).length).toBeGreaterThan(0)
+    expect(screen.getByRole('tab', { name: /servants/i })).toHaveAttribute('aria-selected', 'true')
+  })
+})

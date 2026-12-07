@@ -1,7 +1,8 @@
 'use client'
 
-import { useState, useEffect, useCallback, useRef, Fragment } from 'react'
+import { useState, useEffect, useCallback, useRef, Fragment, Suspense } from 'react'
 import Link from 'next/link'
+import { useRouter, usePathname, useSearchParams } from 'next/navigation'
 import { useLanguage } from '@/lib/use-language'
 import {
   Calendar, Clock, Search, Loader2, ChevronLeft, ChevronRight,
@@ -15,6 +16,8 @@ import { http } from '@/lib/http-client'
 import { getSchoolId } from '@/lib/school'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/ui/empty-state'
+import { Tabs } from '@/components/ui/tabs'
+import { ServantsInsights } from './servants-insights'
 
 interface Stats {
   totalSessions: number; completedSessions: number; scheduledSessions: number; inProgressSessions: number; cancelledSessions?: number;
@@ -45,9 +48,8 @@ function weekRange(offset: number) {
   return { from: fmt(monday), to: fmt(sunday), monday, sunday }
 }
 
-export function InsightsClient() {
+function StudentsInsights({ lang }: { lang: 'en' | 'ar' }) {
   const { toast } = useToast()
-  const lang = useLanguage() as 'en' | 'ar'
   const [weekOffset, setWeekOffset] = useState(0)
   const [stats, setStats] = useState<Stats | null>(null)
   const [levelStats, setLevelStats] = useState<LevelStat[]>([])
@@ -147,10 +149,6 @@ export function InsightsClient() {
   if (loadError && !stats) {
     return (
       <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">{lang === 'ar' ? 'الإحصائيات' : 'Insights'}</h1>
-          <p className="text-sm text-gray-500">{lang === 'ar' ? 'إحصائيات الحضور وسجل الطلاب' : 'Attendance statistics and student history'}</p>
-        </div>
         <div className="rounded-xl border border-gray-200 bg-white">
           <EmptyState
             title={lang === 'ar' ? 'فشل تحميل الإحصائيات' : 'Failed to load statistics'}
@@ -164,21 +162,6 @@ export function InsightsClient() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">{lang === 'ar' ? 'الإحصائيات' : 'Insights'}</h1>
-          <p className="text-sm text-gray-500">{lang === 'ar' ? 'ملخص أسبوعي للحضور — جاهز للمشاركة' : 'Weekly attendance summary — ready to share'}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <Link href="/dashboard/attendance/mark" className="rounded-lg border border-gray-300 px-3 py-1.5 font-medium text-gray-700 hover:bg-white">
-            {lang === 'ar' ? 'تسجيل الحضور' : 'Mark'}
-          </Link>
-          <Link href="/dashboard/attendance/sessions" className="rounded-lg border border-gray-300 px-3 py-1.5 font-medium text-gray-700 hover:bg-white">
-            {lang === 'ar' ? 'إدارة الجلسات' : 'Sessions'}
-          </Link>
-        </div>
-      </div>
-
       {/* Week selector — Insights now reports a selected week, not a lifetime
           cumulative total (which is why "Present" could exceed enrollment). */}
       <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-white px-4 py-3">
@@ -446,5 +429,84 @@ function DrillPanel({ loading, sessions, lang }: { loading: boolean; sessions: D
         </div>
       )}
     </div>
+  )
+}
+
+type InsightsTab = 'students' | 'servants'
+
+function InsightsShell() {
+  const lang = useLanguage() as 'en' | 'ar'
+  const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+  // `?tab=servants` lets a notification link straight to the Servants tab.
+  const urlTab: InsightsTab = searchParams?.get('tab') === 'servants' ? 'servants' : 'students'
+  const [tab, setTab] = useState<InsightsTab>(urlTab)
+  // Students stays mounted once opened (keeps the selected week and search); it is not
+  // fetched at all when someone lands straight on the Servants tab.
+  const [studentsOpened, setStudentsOpened] = useState(urlTab === 'students')
+
+  const show = useCallback((next: InsightsTab) => {
+    setTab(next)
+    if (next === 'students') setStudentsOpened(true)
+  }, [])
+  useEffect(() => { show(urlTab) }, [urlTab, show])
+
+  const changeTab = (id: string) => {
+    const next: InsightsTab = id === 'servants' ? 'servants' : 'students'
+    show(next)
+    router.replace(next === 'servants' ? `${pathname}?tab=servants` : pathname, { scroll: false })
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">{lang === 'ar' ? 'الإحصائيات' : 'Insights'}</h1>
+          <p className="text-sm text-gray-500">
+            {tab === 'servants'
+              ? (lang === 'ar' ? 'حضور الخدام ومن يحتاج إلى افتقاد' : 'Servant attendance and who needs a check-in')
+              : (lang === 'ar' ? 'ملخص أسبوعي للحضور — جاهز للمشاركة' : 'Weekly attendance summary — ready to share')}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <Link href="/dashboard/attendance/mark" className="rounded-lg border border-gray-300 px-3 py-1.5 font-medium text-gray-700 hover:bg-white">
+            {lang === 'ar' ? 'تسجيل الحضور' : 'Mark'}
+          </Link>
+          <Link href="/dashboard/attendance/sessions" className="rounded-lg border border-gray-300 px-3 py-1.5 font-medium text-gray-700 hover:bg-white">
+            {lang === 'ar' ? 'إدارة الجلسات' : 'Sessions'}
+          </Link>
+        </div>
+      </div>
+
+      <Tabs
+        tabs={[
+          { id: 'students', label: lang === 'ar' ? 'الطلاب' : 'Students' },
+          { id: 'servants', label: lang === 'ar' ? 'الخدام' : 'Servants' },
+        ]}
+        activeTab={tab}
+        onChange={changeTab}
+      />
+
+      {studentsOpened && (
+        <div id="panel-students" role="tabpanel" hidden={tab !== 'students'}>
+          <StudentsInsights lang={lang} />
+        </div>
+      )}
+      {tab === 'servants' && (
+        <div id="panel-servants" role="tabpanel">
+          <ServantsInsights lang={lang} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+// useSearchParams needs a Suspense boundary or the static build bails out of prerendering the page.
+export function InsightsClient() {
+  return (
+    <Suspense fallback={<div className="h-96 px-4 py-6"><TableSkeleton rows={6} cols={4} /></div>}>
+      <InsightsShell />
+    </Suspense>
   )
 }

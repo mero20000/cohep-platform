@@ -11,6 +11,11 @@ vi.mock('@/lib/http-client', () => ({ http: { get: (...a: any[]) => mockGet(...a
 vi.mock('@/lib/school', () => ({ getSchoolId: () => 'school-1' }))
 vi.mock('@/lib/use-language', () => ({ useLanguage: () => 'en' }))
 vi.mock('@/components/ui/toast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(''),
+  useRouter: () => ({ replace: vi.fn() }),
+  usePathname: () => '/dashboard/attendance/insights',
+}))
 
 beforeEach(() => { mockGet.mockClear() })
 
