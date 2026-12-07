@@ -41,6 +41,25 @@ const T = {
 const CHOICES = ['late', 'absent', 'excused'] as const
 const ICONS = Object.fromEntries(ITEMS.map(i => [i.key, i]))
 
+interface SearchRow { id: string; name: string; firstName?: string | null; lastName?: string | null; firstNameAr?: string | null; lastNameAr?: string | null }
+
+/** Search rows carry first/last names; older responses only had a single display `name`, so fall back to splitting it. */
+function rowToEntry(row: SearchRow): RosterEntry {
+  const name = (row.name ?? '').trim()
+  const space = name.indexOf(' ')
+  return {
+    servantId: row.id,
+    firstName: row.firstName ?? (space === -1 ? name : name.slice(0, space)),
+    lastName: row.lastName ?? (space === -1 ? '' : name.slice(space + 1).trim()),
+    firstNameAr: row.firstNameAr ?? null,
+    lastNameAr: row.lastNameAr ?? null,
+    status: 'unmarked',
+    note: null,
+    autoMarked: false,
+    expected: false,
+  }
+}
+
 function servantName(e: RosterEntry, lang: Lang): string {
   const en = `${e.firstName} ${e.lastName}`.trim()
   const ar = e.firstNameAr && e.lastNameAr ? `${e.firstNameAr} ${e.lastNameAr}` : ''
@@ -59,7 +78,7 @@ export function ServantsStrip({ entries, marks, notes, autoMarked, readOnly = fa
   const [optionsOpen, setOptionsOpen] = useState(false)
   const [adding, setAdding] = useState(false)
   const [query, setQuery] = useState('')
-  const [results, setResults] = useState<Array<{ id: string; name: string }>>([])
+  const [results, setResults] = useState<SearchRow[]>([])
   const [searchState, setSearchState] = useState<'idle' | 'loading' | 'done' | 'error'>('idle')
   const requestSeq = useRef(0)
   const sectionRef = useRef<HTMLElement>(null)
@@ -100,7 +119,7 @@ export function ServantsStrip({ entries, marks, notes, autoMarked, readOnly = fa
     const timer = setTimeout(async () => {
       setSearchState('loading')
       try {
-        const rows = await http.get<Array<{ id: string; name: string }>>(`/attendance/servants/roster-search?q=${encodeURIComponent(q)}`)
+        const rows = await http.get<SearchRow[]>(`/attendance/servants/roster-search?q=${encodeURIComponent(q)}`)
         if (seq !== requestSeq.current) return
         setResults(Array.isArray(rows) ? rows : [])
         setSearchState('done')
@@ -115,21 +134,8 @@ export function ServantsStrip({ entries, marks, notes, autoMarked, readOnly = fa
 
   const closeSearch = () => { setAdding(false); setQuery('') }
 
-  const pick = (row: { id: string; name: string }) => {
-    // The search endpoint returns one display name, so split it into first / rest.
-    const name = row.name.trim()
-    const space = name.indexOf(' ')
-    onAdd({
-      servantId: row.id,
-      firstName: space === -1 ? name : name.slice(0, space),
-      lastName: space === -1 ? '' : name.slice(space + 1).trim(),
-      firstNameAr: null,
-      lastNameAr: null,
-      status: 'unmarked',
-      note: null,
-      autoMarked: false,
-      expected: false,
-    })
+  const pick = (row: SearchRow) => {
+    onAdd(rowToEntry(row))
     closeSearch()
   }
 
@@ -206,7 +212,7 @@ export function ServantsStrip({ entries, marks, notes, autoMarked, readOnly = fa
                     <button type="button" onClick={() => pick(r)}
                       className="flex min-h-[44px] w-full items-center gap-2 rounded-lg bg-white px-3 text-start text-sm text-gray-900 hover:bg-gray-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-500">
                       <Plus className="h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />
-                      {r.name}
+                      {servantName(rowToEntry(r), lang)}
                     </button>
                   </li>
                 ))}

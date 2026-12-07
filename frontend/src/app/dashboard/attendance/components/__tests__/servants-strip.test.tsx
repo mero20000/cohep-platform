@@ -172,4 +172,21 @@ describe('ServantsStrip', () => {
     fireEvent.click(toggle)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
+
+  it('uses the Arabic name from roster-search results and passes it to onAdd', async () => {
+    vi.useFakeTimers()
+    mockGet.mockResolvedValue([
+      { id: 'z', name: 'Peter Jones', firstName: 'Peter', lastName: 'Jones', firstNameAr: 'بطرس', lastNameAr: 'جونز' },
+      { id: 'y', name: 'Paul Lee', firstName: 'Paul', lastName: 'Lee', firstNameAr: null, lastNameAr: null },
+    ])
+    const p = setup({ lang: 'ar' })
+    fireEvent.click(screen.getByRole('button', { name: '+ إضافة' }))
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Pe' } })
+    await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+    expect(screen.getByRole('button', { name: 'Paul Lee' })).toBeInTheDocument() // no Arabic name: falls back to English
+    fireEvent.click(screen.getByRole('button', { name: 'بطرس جونز' }))
+    expect(p.onAdd).toHaveBeenCalledWith(
+      expect.objectContaining({ servantId: 'z', firstName: 'Peter', lastName: 'Jones', firstNameAr: 'بطرس', lastNameAr: 'جونز', expected: false, status: 'unmarked' }),
+    )
+  })
 })
