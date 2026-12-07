@@ -89,7 +89,7 @@ describe('AttendanceService', () => {
   const assessmentsMock = { create: jest.fn() };
   const notificationsMock = { createNotification: jest.fn().mockResolvedValue(undefined) };
   const whatsappMock = { sendText: jest.fn().mockResolvedValue({ sent: false }) };
-  const servantAttendanceMock = { getRoster: jest.fn().mockResolvedValue([]), buildUpserts: jest.fn().mockResolvedValue([]) };
+  const servantAttendanceMock = { getRoster: jest.fn().mockResolvedValue([]), buildUpserts: jest.fn().mockResolvedValue([]), finalizeServants: jest.fn().mockResolvedValue({ autoAbsentIds: [] }) };
   const auditMock = { log: jest.fn() };
 
   beforeEach(async () => {
@@ -115,6 +115,7 @@ describe('AttendanceService', () => {
     jest.clearAllMocks();
     servantAttendanceMock.getRoster.mockResolvedValue([]);
     servantAttendanceMock.buildUpserts.mockResolvedValue([]);
+    servantAttendanceMock.finalizeServants.mockResolvedValue({ autoAbsentIds: [] });
   });
 
   describe('getSessions', () => {
@@ -626,6 +627,28 @@ describe('AttendanceService', () => {
       expect(data.actualEndTime).toBeInstanceOf(Date);
     });
 
+    it('auto-absents servants on transition to completed and not on other updates', async () => {
+      await service.updateSession('sess-1', { status: 'in_progress' } as any, { id: 'actor-1' });
+      await service.updateSession('sess-1', { notes: 'a note' } as any, { id: 'actor-1' });
+      await service.updateSession('sess-1', { groupId: 'group-2' } as any, { id: 'actor-1' });
+      expect(servantAttendanceMock.finalizeServants).not.toHaveBeenCalled();
+
+      await service.updateSession('sess-1', { status: 'completed' } as any, { id: 'actor-1' });
+      expect(servantAttendanceMock.finalizeServants).toHaveBeenCalledTimes(1);
+      expect(servantAttendanceMock.finalizeServants).toHaveBeenCalledWith('sess-1', 'actor-1');
+    });
+
+    it('falls back to the session owner when no actor is given', async () => {
+      await service.updateSession('sess-1', { status: 'completed' } as any);
+      expect(servantAttendanceMock.finalizeServants).toHaveBeenCalledWith('sess-1', 'u1');
+    });
+
+    it('does not auto-absent when a completed session is updated without a status transition', async () => {
+      storedSession = { ...baseSession, status: 'completed' };
+      await service.updateSession('sess-1', { status: 'completed' } as any, { id: 'actor-1' });
+      expect(servantAttendanceMock.finalizeServants).not.toHaveBeenCalled();
+    });
+
     it('records actualStartTime when status becomes in_progress and it is null', async () => {
       prisma.attendanceSession.findUnique.mockResolvedValue({
         ...baseSession,
@@ -1079,6 +1102,13 @@ describe('AttendanceService', () => {
         expect(servantAttendanceMock.buildUpserts).toHaveBeenCalledWith(open, withServants.servantRecords, 'u1');
         expect(prisma.$transaction).toHaveBeenCalledTimes(1);
         expect(prisma.$transaction.mock.calls[0][0]).toEqual(['upsert-op', 'servant-op-1', 'servant-op-2']);
+      });
+
+      it('Save (markAttendance) never calls finalizeServants', async () => {
+        servantAttendanceMock.buildUpserts.mockResolvedValue(['servant-op-1', 'servant-op-2']);
+        await service.markAttendance('sess-1', withServants);
+        expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+        expect(servantAttendanceMock.finalizeServants).not.toHaveBeenCalled();
       });
 
       it('saves nothing when a servant id is invalid', async () => {

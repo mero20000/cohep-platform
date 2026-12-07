@@ -23,3 +23,15 @@ describe('AttendanceController.resetAutoSeedSuspects', () => {
     expect(resetSuspectAutoSeeds).toHaveBeenCalledWith('school-B-uuid', expect.any(Object));
   });
 });
+
+describe('AttendanceController.updateSession', () => {
+  it('passes the logged-in user through so Finalize is attributed to them', async () => {
+    const updateSession = jest.fn().mockResolvedValue({});
+    const controller = new AttendanceController({ updateSession } as any);
+    const dto = { status: 'completed' } as any;
+
+    await controller.updateSession('sess-1', dto, { user: { id: 'actor-1' } });
+
+    expect(updateSession).toHaveBeenCalledWith('sess-1', dto, { id: 'actor-1' });
+  });
+});

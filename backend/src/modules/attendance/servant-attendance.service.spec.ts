@@ -10,9 +10,12 @@ describe('ServantAttendanceService', () => {
 
   const prismaMock: any = {
     user: { findMany: jest.fn(), findUnique: jest.fn() },
-    servantAttendanceRecord: { findMany: jest.fn(), upsert: jest.fn() },
+    servantAttendanceRecord: { findMany: jest.fn(), upsert: jest.fn(), createMany: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
+    attendanceSession: { findUnique: jest.fn() },
     schoolGrade: { findMany: jest.fn() },
   };
+
+  const auditMock = { log: jest.fn() };
 
   const session = { id: 'sess-1', schoolId: 'school-1', groupId: 'g1', levelId: 'l1', gradeId: null, servantId: 'owner' };
 
@@ -26,11 +29,13 @@ describe('ServantAttendanceService', () => {
     prismaMock.user.findUnique.mockResolvedValue({ metadata: {} });
     prismaMock.servantAttendanceRecord.findMany.mockResolvedValue([]);
     prismaMock.servantAttendanceRecord.upsert.mockImplementation((args: any) => ({ op: 'upsert', args }));
+    prismaMock.servantAttendanceRecord.createMany.mockResolvedValue({ count: 0 });
+    prismaMock.attendanceSession.findUnique.mockResolvedValue({ ...session, type: 'class', status: 'completed' });
     const module = await Test.createTestingModule({
       providers: [
         ServantAttendanceService,
         { provide: PrismaService, useValue: prismaMock },
-        { provide: AuditService, useValue: { log: jest.fn() } },
+        { provide: AuditService, useValue: auditMock },
         { provide: NotificationsService, useValue: {} },
       ],
     }).compile();
@@ -189,6 +194,107 @@ describe('ServantAttendanceService', () => {
     it('returns no operations for an empty list without querying', async () => {
       expect(await service.buildUpserts(session, [], 'rec')).toEqual([]);
       expect(prismaMock.user.findMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('finalizeServants', () => {
+    const entry = (servantId: string, status: string, expected: boolean, autoMarked = false) => ({
+      servantId, firstName: servantId, lastName: 'X', firstNameAr: null, lastNameAr: null,
+      status, note: null, autoMarked, expected,
+    });
+    const rosterIs = (...entries: any[]) => jest.spyOn(service, 'getRoster').mockResolvedValue(entries as any);
+
+    it('marks expected unmarked servants absent with autoMarked', async () => {
+      rosterIs(entry('s1', 'present', true), entry('s2', 'unmarked', true), entry('s3', 'unmarked', false));
+
+      const result = await service.finalizeServants('sess-1', 'actor-1');
+
+      expect(prismaMock.servantAttendanceRecord.createMany).toHaveBeenCalledTimes(1);
+      const args = prismaMock.servantAttendanceRecord.createMany.mock.calls[0][0];
+      expect(args.skipDuplicates).toBe(true);
+      expect(args.data).toHaveLength(1);
+      expect(args.data[0]).toEqual(
+        expect.objectContaining({ attendanceSessionId: 'sess-1', servantId: 's2', status: 'absent', autoMarked: true, recordedBy: 'actor-1' }),
+      );
+      expect(result).toEqual({ autoAbsentIds: ['s2'] });
+    });
+
+    it('is idempotent', async () => {
+      rosterIs(entry('s1', 'present', true), entry('s2', 'absent', true, true));
+
+      const result = await service.finalizeServants('sess-1', 'actor-1');
+
+      expect(prismaMock.servantAttendanceRecord.createMany).not.toHaveBeenCalled();
+      expect(result).toEqual({ autoAbsentIds: [] });
+    });
+
+    it('re-finalize after Re-open keeps a servant who was edited from auto-absent to present', async () => {
+      rosterIs(entry('s1', 'present', true, false));
+
+      const result = await service.finalizeServants('sess-1', 'actor-1');
+
+      expect(prismaMock.servantAttendanceRecord.createMany).not.toHaveBeenCalled();
+      expect(prismaMock.servantAttendanceRecord.update).not.toHaveBeenCalled();
+      expect(prismaMock.servantAttendanceRecord.upsert).not.toHaveBeenCalled();
+      expect(result.autoAbsentIds).toEqual([]);
+    });
+
+    it('never overwrites a manually marked servant', async () => {
+      rosterIs(entry('s1', 'excused', true), entry('s2', 'late', true), entry('s3', 'unmarked', true));
+
+      await service.finalizeServants('sess-1', 'actor-1');
+
+      const data = prismaMock.servantAttendanceRecord.createMany.mock.calls[0][0].data;
+      expect(data.map((d: any) => d.servantId)).toEqual(['s3']);
+      expect(prismaMock.servantAttendanceRecord.update).not.toHaveBeenCalled();
+      expect(prismaMock.servantAttendanceRecord.updateMany).not.toHaveBeenCalled();
+      expect(prismaMock.servantAttendanceRecord.upsert).not.toHaveBeenCalled();
+    });
+
+    it('skips an inactive servant', async () => {
+      // The roster only lists active, non-deleted users, so an inactive servant never reaches createMany.
+      prismaMock.user.findMany.mockResolvedValue([]);
+
+      const result = await service.finalizeServants('sess-1', 'actor-1');
+
+      const where = prismaMock.user.findMany.mock.calls[0][0].where;
+      expect(where).toEqual(expect.objectContaining({ isActive: true, deletedAt: null }));
+      expect(prismaMock.servantAttendanceRecord.createMany).not.toHaveBeenCalled();
+      expect(result.autoAbsentIds).toEqual([]);
+    });
+
+    it('writes an audit entry', async () => {
+      rosterIs(entry('s2', 'unmarked', true), entry('s4', 'unmarked', true));
+
+      await service.finalizeServants('sess-1', 'actor-1');
+
+      expect(auditMock.log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          schoolId: 'school-1',
+          userId: 'actor-1',
+          action: 'AUTO_ABSENT',
+          entityType: 'servant_attendance',
+          entityId: 'sess-1',
+          newValues: expect.objectContaining({ servantIds: ['s2', 's4'] }),
+        }),
+      );
+    });
+
+    it('does not write an audit entry when nobody was auto-marked', async () => {
+      rosterIs(entry('s1', 'present', true));
+      await service.finalizeServants('sess-1', 'actor-1');
+      expect(auditMock.log).not.toHaveBeenCalled();
+    });
+
+    it('does nothing for a session that is not a class', async () => {
+      prismaMock.attendanceSession.findUnique.mockResolvedValue({ ...session, type: 'liturgy' });
+      const spy = rosterIs(entry('s2', 'unmarked', true));
+
+      const result = await service.finalizeServants('sess-1', 'actor-1');
+
+      expect(spy).not.toHaveBeenCalled();
+      expect(prismaMock.servantAttendanceRecord.createMany).not.toHaveBeenCalled();
+      expect(result.autoAbsentIds).toEqual([]);
     });
   });
 });

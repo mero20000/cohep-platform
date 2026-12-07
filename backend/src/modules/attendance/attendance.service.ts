@@ -2191,6 +2191,8 @@ export class AttendanceService {
     // Completing a session by status change also saves unmarked students as absent.
     if (statusChanged && dto.status === 'completed') {
       await this.markUnmarkedAbsent(updated, user?.id || session.servantId);
+      // Servants expected on the class and still unmarked are recorded absent too.
+      await this.servantAttendance.finalizeServants(id, user?.id || session.servantId);
     }
 
     // When session is completed, notify parents of present students with practice guide

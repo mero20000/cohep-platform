@@ -176,4 +176,53 @@ export class ServantAttendanceService {
       }),
     );
   }
+
+  /**
+   * Finalize: every servant expected on a class session who is still unmarked
+   * is recorded absent (autoMarked). Expected is evaluated now, via getRoster.
+   *
+   * Insert-only on purpose: createMany with skipDuplicates never updates a row
+   * that already exists, so a servant marked by hand (or edited from auto-absent
+   * to present after Re-open) is never overwritten, and running this again is a
+   * no-op. Because skipDuplicates hides which rows were really inserted, the
+   * returned ids are the candidates read from the roster just before; they only
+   * differ from the inserted set if another save lands in that tiny window.
+   */
+  async finalizeServants(sessionId: string, actorId: string): Promise<{ autoAbsentIds: string[] }> {
+    const session = await this.prisma.attendanceSession.findUnique({
+      where: { id: sessionId },
+      select: { id: true, schoolId: true, groupId: true, levelId: true, gradeId: true, servantId: true, type: true },
+    });
+    // Servant attendance only exists for class sessions (liturgy and events have no roster).
+    if (!session || (session.type ?? 'class') !== 'class') return { autoAbsentIds: [] };
+
+    const roster = await this.getRoster(session);
+    const autoAbsentIds = roster.filter((r) => r.expected && r.status === 'unmarked').map((r) => r.servantId);
+    if (autoAbsentIds.length === 0) return { autoAbsentIds: [] };
+
+    const now = new Date();
+    await this.prisma.servantAttendanceRecord.createMany({
+      data: autoAbsentIds.map((servantId) => ({
+        attendanceSessionId: session.id,
+        servantId,
+        status: 'absent',
+        note: null,
+        autoMarked: true,
+        recordedBy: actorId,
+        recordedAt: now,
+      })),
+      skipDuplicates: true,
+    });
+
+    await this.audit.log({
+      schoolId: session.schoolId,
+      userId: actorId,
+      action: 'AUTO_ABSENT',
+      entityType: 'servant_attendance',
+      entityId: session.id,
+      newValues: { servantIds: autoAbsentIds, status: 'absent', autoMarked: true },
+    });
+
+    return { autoAbsentIds };
+  }
 }
