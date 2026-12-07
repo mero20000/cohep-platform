@@ -25,6 +25,7 @@ export interface ServantPayloadRow {
 
 const marksOf = (list: RosterEntry[]) => Object.fromEntries(list.map(e => [e.servantId, e.status ?? 'unmarked'])) as Record<string, ServantMark>
 const notesOf = (list: RosterEntry[]) => Object.fromEntries(list.map(e => [e.servantId, e.note || '']))
+const baselineOf = (list: RosterEntry[]) => Object.fromEntries(list.map(e => [e.servantId, { status: (e.status ?? 'unmarked') as ServantMark, note: (e.note || '').trim() }])) as Record<string, { status: ServantMark; note: string }>
 const autoOf = (list: RosterEntry[]) => Object.fromEntries(list.map(e => [e.servantId, !!e.autoMarked]))
 
 export function useServantMarking(initial: RosterEntry[] = []) {
@@ -33,9 +34,11 @@ export function useServantMarking(initial: RosterEntry[] = []) {
   const [notes, setNotes] = useState<Record<string, string>>(() => notesOf(initial))
   const [autoMarked, setAutoMarked] = useState<Record<string, boolean>>(() => autoOf(initial))
   const [dirty, setDirty] = useState(false)
-  // Statuses as last loaded from the server: a saved row that is later un-marked
-  // is sent as an explicit `unmarked` so the undo persists (mirrors use-marking-state).
-  const baseline = useRef<Record<string, ServantMark>>(marksOf(initial))
+  // Status and note as last loaded from the server. A saved row that is later un-marked is sent
+  // as an explicit `unmarked` so the undo persists (mirrors use-marking-state), and a saved row
+  // that is unchanged is not sent at all: the server would otherwise turn it into a manual row
+  // and drop its auto tag.
+  const baseline = useRef(baselineOf(initial))
 
   // Loads the server roster. The signed-in servant (`prefillUserId`) is ticked
   // present by default, but never overrides a status that is already saved.
@@ -46,7 +49,7 @@ export function useServantMarking(initial: RosterEntry[] = []) {
       nextMarks[prefillUserId] = 'present'
       prefilled = true
     }
-    baseline.current = marksOf(list)
+    baseline.current = baselineOf(list)
     setEntries(list)
     setMarks(nextMarks)
     setNotes(notesOf(list))
@@ -75,7 +78,7 @@ export function useServantMarking(initial: RosterEntry[] = []) {
     setMarks(m => (id in m ? m : { ...m, [id]: e.status ?? 'unmarked' }))
     setNotes(n => (id in n ? n : { ...n, [id]: e.note || '' }))
     setAutoMarked(a => (id in a ? a : { ...a, [id]: !!e.autoMarked }))
-    baseline.current[id] ??= e.status ?? 'unmarked'
+    baseline.current[id] ??= { status: e.status ?? 'unmarked', note: (e.note || '').trim() }
     if (e.status && e.status !== 'unmarked') setDirty(true)
   }, [])
 
@@ -85,15 +88,16 @@ export function useServantMarking(initial: RosterEntry[] = []) {
     [entries, marks])
   const markedCount = useCallback(() => Object.values(marks).filter(s => s && s !== 'unmarked').length, [marks])
 
-  // Marked servants are sent with their note; a saved row that is now unmarked is
-  // sent as `unmarked` (no note) so the server deletes it. Never-marked rows are skipped.
-  const buildPayload = useCallback((): ServantPayloadRow[] => entries
-    .filter(e => isMarked(e.servantId) || (baseline.current[e.servantId] && baseline.current[e.servantId] !== 'unmarked'))
-    .map(e => {
-      if (!isMarked(e.servantId)) return { servantId: e.servantId, status: 'unmarked' as const }
-      const note = (notes[e.servantId] ?? '').trim()
-      return { servantId: e.servantId, status: marks[e.servantId], ...(note ? { note } : {}) }
-    }),
+  // Only rows that differ from what the server holds are sent: new marks, changed status or
+  // note, and saved rows that were un-marked (explicit `unmarked`, no note).
+  const buildPayload = useCallback((): ServantPayloadRow[] => entries.flatMap((e): ServantPayloadRow[] => {
+    const id = e.servantId
+    const base = baseline.current[id] ?? { status: 'unmarked' as ServantMark, note: '' }
+    if (!isMarked(id)) return base.status !== 'unmarked' ? [{ servantId: id, status: 'unmarked' }] : []
+    const note = (notes[id] ?? '').trim()
+    if (marks[id] === base.status && note === base.note) return []
+    return [{ servantId: id, status: marks[id], ...(note ? { note } : {}) }]
+  }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [entries, marks, notes])
 

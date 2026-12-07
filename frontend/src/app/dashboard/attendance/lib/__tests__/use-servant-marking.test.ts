@@ -136,4 +136,42 @@ describe('useServantMarking', () => {
     expect(result.current.marks.x).toBe('late')
     expect(result.current.addEntry).toBe(addEntryBefore)
   })
+
+  it('buildPayload omits unchanged saved rows including auto-absent', () => {
+    const { result } = renderHook(() =>
+      useServantMarking([
+        entry('a', { status: 'present' }),
+        entry('b', { status: 'absent', autoMarked: true }),
+        entry('c', { status: 'late', note: 'traffic' }),
+      ]),
+    )
+    expect(result.current.buildPayload()).toEqual([])
+    // toggling away and back to the loaded value compares equal to the baseline
+    act(() => { result.current.setStatus('b', 'present'); result.current.setStatus('b', 'absent') })
+    expect(result.current.buildPayload()).toEqual([])
+  })
+
+  it('buildPayload sends a changed status or a changed note on a saved row', () => {
+    const { result } = renderHook(() =>
+      useServantMarking([entry('a', { status: 'present' }), entry('b', { status: 'late', note: 'traffic' }), entry('c', { status: 'absent', autoMarked: true })]),
+    )
+    act(() => {
+      result.current.setStatus('a', 'excused')
+      result.current.setNote('b', 'traffic jam')
+    })
+    expect(result.current.buildPayload()).toEqual([
+      { servantId: 'a', status: 'excused' },
+      { servantId: 'b', status: 'late', note: 'traffic jam' },
+    ])
+  })
+
+  it('buildPayload sends a never-saved marked row', () => {
+    const { result } = renderHook(() => useServantMarking([entry('a'), entry('b', { status: 'present' })]))
+    act(() => { result.current.setStatus('a', 'present'); result.current.addEntry(entry('x', { expected: false })) })
+    act(() => result.current.setStatus('x', 'late'))
+    expect(result.current.buildPayload()).toEqual([
+      { servantId: 'a', status: 'present' },
+      { servantId: 'x', status: 'late' },
+    ])
+  })
 })

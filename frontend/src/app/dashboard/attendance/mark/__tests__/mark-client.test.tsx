@@ -676,6 +676,26 @@ describe('MarkClient servant attendance', () => {
     expect(mockPost.mock.calls[1][1].servantRecords).toEqual([{ servantId: 'sv-1', status: 'unmarked' }])
   })
 
+  it('re-opened session: Save leaves an untouched auto-absent row out of servantRecords', async () => {
+    localStorage.setItem('user', JSON.stringify({ id: 'sv-9' }))
+    state.roster = [servant('sv-1', 'Peter', { status: 'absent', autoMarked: true }), servant('sv-2', 'Paul')]
+    await open()
+    fireEvent.click(await screen.findByRole('button', { name: /^Paul Smith/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/i }))
+    await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(1))
+    expect(servantBody('/mark').servantRecords).toEqual([{ servantId: 'sv-2', status: 'present' }])
+  })
+
+  it('re-opened session with nothing changed keeps the servantRecords key but sends no rows', async () => {
+    localStorage.setItem('user', JSON.stringify({ id: 'sv-9' }))
+    state.roster = [servant('sv-1', 'Peter', { status: 'absent', autoMarked: true })]
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: /Present - Mina G/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/i }))
+    await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(1))
+    expect(servantBody('/mark').servantRecords).toEqual([])
+  })
+
   it('shows servant names in Arabic in the Arabic UI confirm', async () => {
     state.lang = 'ar'
     state.roster = [servant('sv-1', 'Peter'), servant('sv-2', 'Paul', { firstNameAr: 'بولس', lastNameAr: 'سمير' })]
