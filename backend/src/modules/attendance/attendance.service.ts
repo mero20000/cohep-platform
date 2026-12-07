@@ -17,6 +17,7 @@ import { classTargetFor, isSessionType, normalizeGender, rosterFragments, Sessio
 import { Actor, canCreateMultiGroup, canCreateType, isAdminActor, isGroupStaffActor, isLevelLeaderActor } from './attendance-permissions';
 import { buildStudentSearchClauses } from '../../common/utils/search';
 import { resolveAssignmentGroupIds } from './servant-attendance.util';
+import { ServantAttendanceService } from './servant-attendance.service';
 
 interface StatusTally { present: number; late: number; absent: number; excused: number; unmarked: number }
 const emptyTally = (): StatusTally => ({ present: 0, late: 0, absent: 0, excused: 0, unmarked: 0 });
@@ -46,6 +47,7 @@ export class AttendanceService {
     private readonly analytics: AnalyticsService,
     private readonly assessments: AssessmentsService,
     private readonly whatsapp: WhatsAppService,
+    private readonly servantAttendance: ServantAttendanceService,
   ) {}
 
   /**
@@ -192,7 +194,9 @@ export class AttendanceService {
       });
       passedStudentIds = passes.map(x => x.studentId);
     }
-    return { ...session, subjectItem, passedStudentIds };
+    // Servant attendance is taken on class sessions only.
+    const servantRoster = (session.type ?? 'class') === 'class' ? await this.servantAttendance.getRoster(session) : [];
+    return { ...session, subjectItem, passedStudentIds, servantRoster };
   }
 
   /**
@@ -1004,6 +1008,15 @@ export class AttendanceService {
     this.assertDateReached(session);
     const records = this.sanitizeRecordsForType(session.type, dto.records);
 
+    const isClass = (session.type ?? 'class') === 'class';
+    const recordedBy = (!isClass && user?.id) || dto.recordedBy || session.servantId;
+
+    // Validate servant ids BEFORE any write: an invalid id must save nothing, students included.
+    const servantRecords = dto.servantRecords ?? [];
+    const servantUpserts = servantRecords.length > 0
+      ? await this.servantAttendance.buildUpserts(session, servantRecords, recordedBy)
+      : [];
+
     if (session.status === 'scheduled') {
       await this.prisma.attendanceSession.update({
         where: { id: sessionId },
@@ -1011,14 +1024,27 @@ export class AttendanceService {
       });
     }
 
-    const isClass = (session.type ?? 'class') === 'class';
-    const recordedBy = (!isClass && user?.id) || dto.recordedBy || session.servantId;
-
     // Sync attendance records with current active students in this session's audience
     await this.syncSessionStudents(sessionId, recordedBy);
 
     const previousStatus = await this.loadRecordStatuses(sessionId, records.map(r => r.studentId));
-    await this.prisma.$transaction(records.map(record => this.buildRecordUpsert(sessionId, record, recordedBy)));
+    // Students and servants save in one transaction so a single Save is atomic.
+    await this.prisma.$transaction([
+      ...records.map(record => this.buildRecordUpsert(sessionId, record, recordedBy)),
+      ...servantUpserts,
+    ]);
+
+    if (servantRecords.length > 0) {
+      // After the commit, so edits by someone other than the owner are traceable.
+      await this.audit.log({
+        schoolId: session.schoolId,
+        userId: recordedBy,
+        action: 'UPDATE',
+        entityType: 'servant_attendance',
+        entityId: sessionId,
+        newValues: Object.fromEntries(servantRecords.map(r => [r.servantId, r.status])),
+      });
+    }
 
     this.runMarkSideEffects(session, sessionId, records, recordedBy, previousStatus);
 

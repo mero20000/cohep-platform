@@ -37,11 +37,30 @@ export class AttendanceRecordInputDto {
   note?: string | null;
 }
 
+export class ServantRecordInputDto {
+  @IsUUID()
+  servantId: string;
+
+  @IsEnum(['present', 'late', 'absent', 'excused'])
+  status: 'present' | 'late' | 'absent' | 'excused';
+
+  // null explicitly clears an existing note; undefined leaves it untouched.
+  @IsString()
+  @IsOptional()
+  note?: string | null;
+}
+
 export class MarkAttendanceDto {
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => AttendanceRecordInputDto)
   records: AttendanceRecordInputDto[];
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ServantRecordInputDto)
+  servantRecords?: ServantRecordInputDto[];
 
   @IsUUID()
   recordedBy: string;

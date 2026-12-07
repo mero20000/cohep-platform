@@ -1,0 +1,173 @@
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { PrismaService } from '../../database/prisma.service';
+import { AuditService } from '../audit/audit.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { ServantRecordInputDto } from './dto/mark-attendance.dto';
+import {
+  RECORDABLE_ROLE_NAMES,
+  SERVANT_ROLE_NAMES,
+  ServantStatus,
+  isExpectedServant,
+  resolveAssignmentGroupIds,
+} from './servant-attendance.util';
+
+export interface RosterEntry {
+  servantId: string;
+  firstName: string;
+  lastName: string;
+  firstNameAr: string | null;
+  lastNameAr: string | null;
+  status: ServantStatus | 'unmarked';
+  note: string | null;
+  autoMarked: boolean;
+  expected: boolean;
+}
+
+export interface RosterSession {
+  id: string;
+  schoolId: string;
+  groupId: string | null;
+  levelId: string | null;
+  gradeId: string | null;
+  servantId: string;
+}
+
+const USER_SELECT = {
+  id: true,
+  firstName: true,
+  lastName: true,
+  firstNameAr: true,
+  lastNameAr: true,
+  metadata: true,
+} as const;
+
+@Injectable()
+export class ServantAttendanceService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
+  ) {}
+
+  /**
+   * The servants shown on a session's Mark screen: everyone expected on it
+   * (see isExpectedServant), plus the session owner and anyone already holding
+   * a record (e.g. added ad hoc), each with their status or 'unmarked'.
+   */
+  async getRoster(session: RosterSession): Promise<RosterEntry[]> {
+    const [owner, records, candidates] = await Promise.all([
+      this.prisma.user.findUnique({ where: { id: session.servantId }, select: { metadata: true } }),
+      this.prisma.servantAttendanceRecord.findMany({ where: { attendanceSessionId: session.id } }),
+      this.prisma.user.findMany({
+        where: {
+          schoolId: session.schoolId,
+          isActive: true,
+          deletedAt: null,
+          userRoles: { some: { role: { name: { in: [...SERVANT_ROLE_NAMES] } } } },
+        },
+        select: USER_SELECT,
+      }),
+    ]);
+    const ownerTeachingGender = ((owner?.metadata as any) ?? {}).teachingGender as string | undefined;
+    const recordByServant = new Map(records.map((r) => [r.servantId, r]));
+
+    // Servants often share the same group/grade, so resolve each assignment once.
+    const groupIdCache = new Map<string, Promise<string[]>>();
+    const groupIdsFor = (meta: any) => {
+      const key = `${meta?.groupId ?? ''}|${meta?.gradeId ?? ''}`;
+      let hit = groupIdCache.get(key);
+      if (!hit) {
+        hit = resolveAssignmentGroupIds(this.prisma, meta, session.schoolId);
+        groupIdCache.set(key, hit);
+      }
+      return hit;
+    };
+
+    const entries = new Map<string, RosterEntry>();
+    const entryFor = (user: any, expected: boolean): RosterEntry => {
+      const rec = recordByServant.get(user.id);
+      return {
+        servantId: user.id,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        firstNameAr: user.firstNameAr ?? null,
+        lastNameAr: user.lastNameAr ?? null,
+        status: (rec?.status as ServantStatus | undefined) ?? 'unmarked',
+        note: rec?.note ?? null,
+        autoMarked: rec?.autoMarked ?? false,
+        expected,
+      };
+    };
+
+    for (const user of candidates) {
+      const meta = (user.metadata as any) ?? {};
+      const expected =
+        !!session.groupId &&
+        isExpectedServant(
+          { groupIds: await groupIdsFor(meta), levelId: meta.levelId, gradeId: meta.gradeId, teachingGender: meta.teachingGender },
+          { groupId: session.groupId, levelId: session.levelId, gradeId: session.gradeId, ownerTeachingGender },
+        );
+      entries.set(user.id, entryFor(user, expected));
+    }
+
+    // The owner and record holders who are not expected (priest added ad hoc,
+    // deactivated since, different group, ...) still appear, as not expected.
+    const extraIds = [session.servantId, ...recordByServant.keys()].filter((id) => !entries.has(id));
+    if (extraIds.length > 0) {
+      const extras = await this.prisma.user.findMany({
+        where: { id: { in: [...new Set(extraIds)] }, schoolId: session.schoolId },
+        select: USER_SELECT,
+      });
+      for (const user of extras) entries.set(user.id, entryFor(user, false));
+    }
+
+    return [...entries.values()].sort((a, b) => a.firstName.localeCompare(b.firstName) || a.lastName.localeCompare(b.lastName));
+  }
+
+  /**
+   * Validate every servant id (same school, servant or priest role) and build
+   * the upserts. Nothing is written here: the caller adds the returned
+   * operations to its own $transaction so one Save stays atomic.
+   */
+  async buildUpserts(
+    session: { id: string; schoolId: string },
+    records: ServantRecordInputDto[],
+    recordedBy: string,
+  ): Promise<Prisma.PrismaPromise<unknown>[]> {
+    if (!records || records.length === 0) return [];
+
+    const ids = [...new Set(records.map((r) => r.servantId))];
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, schoolId: true, userRoles: { select: { role: { select: { name: true } } } } },
+    });
+    const byId = new Map(users.map((u) => [u.id, u]));
+    const recordable: readonly string[] = RECORDABLE_ROLE_NAMES;
+    for (const id of ids) {
+      const user = byId.get(id);
+      const roleNames = (user?.userRoles ?? []).map((ur: any) => ur.role?.name);
+      if (!user || user.schoolId !== session.schoolId || !roleNames.some((n: string) => recordable.includes(n))) {
+        throw new BadRequestException(`Invalid servant: ${id}`);
+      }
+    }
+
+    const now = new Date();
+    return records.map((r) =>
+      this.prisma.servantAttendanceRecord.upsert({
+        where: { attendanceSessionId_servantId: { attendanceSessionId: session.id, servantId: r.servantId } },
+        create: {
+          attendanceSessionId: session.id,
+          servantId: r.servantId,
+          status: r.status,
+          note: r.note ?? null,
+          autoMarked: false,
+          recordedBy,
+          recordedAt: now,
+        },
+        // undefined note leaves an existing note untouched; null clears it.
+        update: { status: r.status, ...(r.note !== undefined && { note: r.note }), autoMarked: false, recordedBy, recordedAt: now },
+      }),
+    );
+  }
+}

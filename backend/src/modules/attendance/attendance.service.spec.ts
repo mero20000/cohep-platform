@@ -10,6 +10,7 @@ import { MailService } from '../mail/mail.service';
 import { AnalyticsService } from '../analytics/analytics.service';
 import { AssessmentsService } from '../assessments/assessments.service';
 import { WhatsAppService } from '../../common/whatsapp/whatsapp.service';
+import { ServantAttendanceService } from './servant-attendance.service';
 
 describe('AttendanceService', () => {
   let service: AttendanceService;
@@ -88,6 +89,8 @@ describe('AttendanceService', () => {
   const assessmentsMock = { create: jest.fn() };
   const notificationsMock = { createNotification: jest.fn().mockResolvedValue(undefined) };
   const whatsappMock = { sendText: jest.fn().mockResolvedValue({ sent: false }) };
+  const servantAttendanceMock = { getRoster: jest.fn().mockResolvedValue([]), buildUpserts: jest.fn().mockResolvedValue([]) };
+  const auditMock = { log: jest.fn() };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -95,13 +98,14 @@ describe('AttendanceService', () => {
         AttendanceService,
         { provide: PrismaService, useValue: prismaMock },
         { provide: SchoolResolver, useValue: { resolve: jest.fn().mockResolvedValue(schoolId) } },
-        { provide: AuditService, useValue: { log: jest.fn() } },
+        { provide: AuditService, useValue: auditMock },
         { provide: GamificationService, useValue: { computeBadgesForStudent: jest.fn().mockResolvedValue(undefined), awardAttendanceXp: jest.fn().mockResolvedValue(undefined) } },
         { provide: NotificationsService, useValue: notificationsMock },
         { provide: MailService, useValue: { sendAttendanceAlert: jest.fn() } },
         { provide: AnalyticsService, useValue: { record: jest.fn() } },
         { provide: AssessmentsService, useValue: assessmentsMock },
         { provide: WhatsAppService, useValue: whatsappMock },
+        { provide: ServantAttendanceService, useValue: servantAttendanceMock },
       ],
     }).compile();
 
@@ -109,6 +113,8 @@ describe('AttendanceService', () => {
     prisma = module.get(PrismaService);
 
     jest.clearAllMocks();
+    servantAttendanceMock.getRoster.mockResolvedValue([]);
+    servantAttendanceMock.buildUpserts.mockResolvedValue([]);
   });
 
   describe('getSessions', () => {
@@ -1057,6 +1063,50 @@ describe('AttendanceService', () => {
       const args = prisma.attendanceRecord.upsert.mock.calls[0][0];
       expect(args.update.status).toBe('unmarked');
       expect(args.update.note).toBeNull();
+    });
+
+    describe('servant records', () => {
+      const withServants = { recordedBy: 'u1', records: [{ studentId: 's1', status: 'present' }], servantRecords: [{ servantId: 'sv1', status: 'present' }, { servantId: 'sv2', status: 'absent' }] } as any;
+
+      beforeEach(() => {
+        prisma.attendanceSession.findUnique.mockResolvedValue(open);
+        prisma.attendanceRecord.findMany.mockResolvedValue([]);
+      });
+
+      it('puts student and servant upserts in one $transaction call', async () => {
+        servantAttendanceMock.buildUpserts.mockResolvedValue(['servant-op-1', 'servant-op-2']);
+        await service.markAttendance('sess-1', withServants);
+        expect(servantAttendanceMock.buildUpserts).toHaveBeenCalledWith(open, withServants.servantRecords, 'u1');
+        expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+        expect(prisma.$transaction.mock.calls[0][0]).toEqual(['upsert-op', 'servant-op-1', 'servant-op-2']);
+      });
+
+      it('saves nothing when a servant id is invalid', async () => {
+        servantAttendanceMock.buildUpserts.mockRejectedValue(new BadRequestException('bad servant'));
+        await expect(service.markAttendance('sess-1', withServants)).rejects.toThrow(BadRequestException);
+        expect(prisma.$transaction).not.toHaveBeenCalled();
+        expect(prisma.attendanceRecord.upsert).not.toHaveBeenCalled();
+      });
+
+      it('audits servant record changes with the recording user', async () => {
+        servantAttendanceMock.buildUpserts.mockResolvedValue(['servant-op-1', 'servant-op-2']);
+        await service.markAttendance('sess-1', withServants);
+        expect(auditMock.log).toHaveBeenCalledWith(expect.objectContaining({
+          schoolId,
+          userId: 'u1',
+          action: 'UPDATE',
+          entityType: 'servant_attendance',
+          entityId: 'sess-1',
+          newValues: { sv1: 'present', sv2: 'absent' },
+        }));
+      });
+
+      it('does not touch servant logic when no servantRecords are sent', async () => {
+        await service.markAttendance('sess-1', dto);
+        expect(servantAttendanceMock.buildUpserts).not.toHaveBeenCalled();
+        expect(auditMock.log).not.toHaveBeenCalled();
+        expect(prisma.$transaction.mock.calls[0][0]).toEqual(['upsert-op']);
+      });
     });
   });
 
