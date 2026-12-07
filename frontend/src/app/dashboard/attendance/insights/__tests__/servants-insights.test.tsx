@@ -206,6 +206,29 @@ describe('ServantsInsights', () => {
     expect(screen.getByText('لا توجد سجلات بعد')).toBeInTheDocument()
   })
 
+  it('shows Arabic group and level names in the Arabic UI (English as the fallback) and English names in English', async () => {
+    summary = [
+      row({ servantId: 'a', name: 'Anna', nameAr: 'آنا', groupName: 'Group A', groupNameAr: 'المجموعة أ', levelName: 'Level 1', levelNameAr: 'المستوى ١' }),
+      row({ servantId: 'b', name: 'Boula', nameAr: 'بولا', groupId: 'g2', groupName: 'Group B', groupNameAr: null, levelId: 'l2', levelName: 'Level 2', levelNameAr: null }),
+    ]
+    state.lang = 'ar'
+    const { unmount } = render(<ServantsInsights lang="ar" />)
+    const rowA = await screen.findByTestId('servant-row-a')
+    expect(rowA.textContent).toContain('المجموعة أ')
+    expect(rowA.textContent).toContain('المستوى ١')
+    expect(rowA.textContent).not.toContain('Group A')
+    // No Arabic name: fall back to the English one.
+    expect(screen.getByTestId('servant-row-b').textContent).toContain('Group B')
+    // The filter dropdowns follow the same rule.
+    expect(screen.getByRole('option', { name: 'المجموعة أ' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Group B' })).toBeInTheDocument()
+    unmount()
+
+    state.lang = 'en'
+    render(<ServantsInsights lang="en" />)
+    expect((await screen.findByTestId('servant-row-a')).textContent).toContain('Group A')
+  })
+
   it('uses correct Arabic number agreement for 1, 2, 3-10 and 11+', async () => {
     state.lang = 'ar'
     summary = [1, 2, 5, 11].map(n => checkIn({ servantId: `c${n}`, name: `N${n}`, nameAr: `خادم ${n}`, stats: stats({ missedStreak: n }) }))

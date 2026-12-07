@@ -22,6 +22,11 @@ import { SessionTypeBadge } from '../components/session-type-badge'
 import { audienceSummary, isFinalStatus, isFutureDay, sessionTitle, sessionType, typeLabel } from '../lib/session-types'
 
 /** Final (completed/legacy recorded), or a liturgy/event that is scheduled for a later day. */
+/** The servant strip, and servantRecords in the payload, exist only on class sessions whose response carries a roster. */
+function hasServantStrip(s: any): boolean {
+  return !!s && sessionType(s) === 'class' && s.servantRoster !== undefined
+}
+
 function sessionLocked(s: any): boolean {
   if (!s) return false
   return isFinalStatus(s.status) || s.status === 'cancelled' || (sessionType(s) !== 'class' && isFutureDay(s.scheduledDate))
@@ -120,7 +125,9 @@ export function MarkClient() {
     } catch {}
   }, [])
 
-  const loadSession = async (sid: string, quiet = false) => {
+  // `prefill` ticks the signed-in servant present: on by default for a fresh (non-quiet) load, and
+  // switched on explicitly after Start Class, whose reload is quiet but is the moment the class opens.
+  const loadSession = async (sid: string, quiet = false, prefill = !quiet) => {
     if (!quiet) setLoading(true)
     setLoadError('')
     try {
@@ -130,10 +137,11 @@ export function MarkClient() {
       if (!quiet && params?.get('prefill') === 'present') {
         marking.markAll('present', (detail.attendanceRecords || []).map((r: any) => r.student?.id).filter(Boolean))
       }
-      // The signed-in servant is ticked present on the first load of an open session only.
+      // The signed-in servant is ticked present on the first load of an open (in-progress) class only; a scheduled
+      // class is not prefilled (the first save would start it), and Start Class loads again with the prefill on.
       // Every later load (including the one after a save) re-baselines the hook to the server roster, with no prefill.
-      const prefillServant = !quiet && !sessionLocked(detail) ? currentUserId() : ''
-      servantMarking.initFromRoster(detail.servantRoster ?? [], prefillServant || undefined)
+      const prefillServant = prefill && hasServantStrip(detail) && detail.status !== 'scheduled' && !sessionLocked(detail) ? currentUserId() : ''
+      servantMarking.initFromRoster(hasServantStrip(detail) ? detail.servantRoster : [], prefillServant || undefined)
     } catch (e: any) {
       setLoadError(e?.message || (lang === 'ar' ? 'فشل تحميل الجلسة' : 'Failed to load session'))
     } finally { setLoading(false) }
@@ -239,7 +247,7 @@ export function MarkClient() {
       }).length
       // Anyone still unmarked is saved as absent when the session is finalized — ask first.
       // Expected servants still unmarked are recorded absent by the server on finalize — same rule, same dialog.
-      const servants = session.servantRoster !== undefined ? servantMarking.unmarkedExpected() : []
+      const servants = hasServantStrip(session) ? servantMarking.unmarkedExpected() : []
       if (unmarked > 0 || servants.length > 0) {
         setFinalizeUnmarked({ students: unmarked, servants, noServantsMarked: servants.length > 0 && servantMarking.markedCount() === 0 })
         return
@@ -249,7 +257,7 @@ export function MarkClient() {
     // buildSavePayload returns records WITHOUT recordedBy — recordedBy is top-level per API shape.
     const records = marking.buildSavePayload(userId)
     // Sessions without a servant roster (liturgy / event) never carry servantRecords.
-    const servantRecords = session.servantRoster !== undefined ? { servantRecords: servantMarking.buildPayload() } : {}
+    const servantRecords = hasServantStrip(session) ? { servantRecords: servantMarking.buildPayload() } : {}
     try {
       if (finalize) {
         // One atomic call: saves marks and completes the session together.
@@ -289,7 +297,8 @@ export function MarkClient() {
     try {
       await http.post(`/attendance/sessions/${session.id}/start`)
       toast('success', lang === 'ar' ? 'بدأت الحصة' : 'Class started')
-      await loadSession(session.id, true)
+      // Quiet reload, but the class is now open, so the signed-in servant is prefilled from here.
+      await loadSession(session.id, true, true)
     } catch (e: any) {
       setSaveError(e?.message || 'Failed to start session')
       toast('error', lang === 'ar' ? 'فشل بدء الحصة' : 'Failed to start session', e?.message || '')
@@ -770,7 +779,7 @@ export function MarkClient() {
           </Link>
         </p>
       </div>
-      {session.servantRoster !== undefined && (
+      {hasServantStrip(session) && (
         <ServantsStrip
           entries={servantMarking.entries}
           marks={servantMarking.marks}

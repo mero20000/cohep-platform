@@ -20,7 +20,8 @@ describe('useServantMarking', () => {
     const { result } = renderHook(() => useServantMarking())
     act(() => result.current.initFromRoster([entry('a'), entry('b'), entry('c', { status: 'absent' })], 'a'))
     expect(result.current.marks).toEqual({ a: 'present', b: 'unmarked', c: 'absent' })
-    expect(result.current.dirty).toBe(true)
+    // The prefill is only a default: it must not make the page dirty (that would autosave and start a session).
+    expect(result.current.dirty).toBe(false)
 
     act(() => result.current.initFromRoster([entry('a', { status: 'late' }), entry('b')], 'a'))
     expect(result.current.marks).toEqual({ a: 'late', b: 'unmarked' })
@@ -29,6 +30,17 @@ describe('useServantMarking', () => {
     act(() => result.current.initFromRoster([entry('a'), entry('b')], null))
     expect(result.current.marks).toEqual({ a: 'unmarked', b: 'unmarked' })
     expect(result.current.dirty).toBe(false)
+  })
+
+  it('a prefilled row is still sent with the next payload, and the first real edit makes the hook dirty', () => {
+    const { result } = renderHook(() => useServantMarking())
+    act(() => result.current.initFromRoster([entry('a'), entry('b')], 'a'))
+    expect(result.current.dirty).toBe(false)
+    expect(result.current.buildPayload()).toEqual([{ servantId: 'a', status: 'present' }])
+
+    act(() => result.current.setStatus('b', 'late'))
+    expect(result.current.dirty).toBe(true)
+    expect(result.current.buildPayload()).toEqual([{ servantId: 'a', status: 'present' }, { servantId: 'b', status: 'late' }])
   })
 
   it('setStatus toggles back to unmarked', () => {

@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, waitFor, fireEvent, within, act } from '@testing-library/react'
 import { MarkClient } from '../mark-client'
 
 const state = vi.hoisted(() => ({
@@ -560,6 +560,101 @@ describe('MarkClient servant attendance', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Save$/i }))
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/attendance/sessions/sess-1/mark', expect.anything()))
     expect(servantBody('/mark')).not.toHaveProperty('servantRecords')
+  })
+
+  describe('non-class sessions have no servant attendance', () => {
+    const lit = (id: string, first: string) => ({
+      student: { id, firstName: first, lastName: 'X', group: { id: 'g-A', name: 'Group A' }, grade: { id: 'gr-1', name: 'Grade 1' } },
+      status: 'unmarked', behavior: 0, participation: 0, attendedLiturgy: false, note: '',
+    })
+    const openLiturgy = async () => {
+      state.extra = { type: 'liturgy', scheduledDate: new Date().toISOString(), targets: [{ groupId: 'g-A', group: { name: 'Group A' } }] }
+      state.records = [lit('s1', 'Mina')]
+      render(<MarkClient />)
+      await screen.findByRole('group', { name: /Status - Mina X/i })
+    }
+
+    it('a liturgy response without servantRoster shows no strip and posts no servantRecords', async () => {
+      localStorage.setItem('user', JSON.stringify({ id: 'sv-1' }))
+      await openLiturgy()
+      expect(screen.queryByText(/Servants/)).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: /Present - Mina X/i }))
+      fireEvent.click(screen.getByRole('button', { name: /^Save$/i }))
+      await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/attendance/sessions/sess-1/mark', expect.anything()))
+      expect(servantBody('/mark')).not.toHaveProperty('servantRecords')
+    })
+
+    it('even if a liturgy response carries a servantRoster, nothing servant-related is shown or posted', async () => {
+      localStorage.setItem('user', JSON.stringify({ id: 'sv-1' }))
+      state.roster = [servant('sv-1', 'Peter')]
+      await openLiturgy()
+      expect(screen.queryByText(/Servants/)).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: /Present - Mina X/i }))
+      fireEvent.click(screen.getByRole('button', { name: /Save & Finalize/i }))
+      const dialog = await screen.findByRole('dialog').catch(() => null)
+      if (dialog) fireEvent.click(screen.getByRole('button', { name: /^Finalize$/i }))
+      await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/attendance/sessions/sess-1/finalize', expect.anything()))
+      expect(servantBody('/finalize')).not.toHaveProperty('servantRecords')
+      expect(screen.queryByText(/servants? not marked|recorded any servants/i)).not.toBeInTheDocument()
+    })
+  })
+
+  describe('prefilling the signed-in servant never starts a session by itself', () => {
+    // Fake timers starve Testing Library's waitFor, so record the 3 s autosave timers instead and fire them by hand:
+    // if the page had scheduled an autosave, running it here would post.
+    let autosaves: Array<() => void>
+    let timeoutSpy: ReturnType<typeof vi.spyOn>
+    beforeEach(() => {
+      autosaves = []
+      const realSetTimeout = globalThis.setTimeout
+      timeoutSpy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: any, ms?: number, ...rest: any[]) => {
+        if (ms === 3000) autosaves.push(fn)
+        return realSetTimeout(fn, ms, ...rest)
+      }) as any)
+    })
+    afterEach(() => { timeoutSpy.mockRestore() })
+    const settle = async () => {
+      await act(async () => { for (const fire of autosaves) fire() })
+    }
+
+    it('a scheduled class is not prefilled and posts nothing', async () => {
+      localStorage.setItem('user', JSON.stringify({ id: 'sv-1' }))
+      state.status = 'scheduled'
+      state.roster = [servant('sv-1', 'Peter'), servant('sv-2', 'Paul')]
+      await open()
+      expect(await screen.findByText('Servants (2)')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /^Peter Smith/ })).toHaveAttribute('aria-pressed', 'false')
+      await settle()
+      expect(mockPost).not.toHaveBeenCalled()
+    })
+
+    it('an in-progress class prefills the signed-in servant but the 3 s autosave stays quiet; Save then sends them', async () => {
+      localStorage.setItem('user', JSON.stringify({ id: 'sv-1' }))
+      state.roster = [servant('sv-1', 'Peter'), servant('sv-2', 'Paul')]
+      await open()
+      await waitFor(() => expect(screen.getByRole('button', { name: /^Peter Smith/ })).toHaveAttribute('aria-pressed', 'true'))
+      await settle()
+      expect(mockPost).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: /^Save$/i }))
+      await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/attendance/sessions/sess-1/mark', expect.anything()))
+      expect(servantBody('/mark').servantRecords).toEqual([{ servantId: 'sv-1', status: 'present' }])
+    })
+
+    it('pressing Start Class on a scheduled class starts it, then the prefill applies (and still nothing autosaves)', async () => {
+      localStorage.setItem('user', JSON.stringify({ id: 'sv-1' }))
+      state.status = 'scheduled'
+      state.roster = [servant('sv-1', 'Peter'), servant('sv-2', 'Paul')]
+      mockPost.mockImplementationOnce(async () => { state.status = 'in_progress'; return { ok: true } })
+      await open()
+      expect(await screen.findByText('Servants (2)')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /^Peter Smith/ })).toHaveAttribute('aria-pressed', 'false')
+
+      fireEvent.click(screen.getByRole('button', { name: /Start Class/i }))
+      await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/attendance/sessions/sess-1/start'))
+      await waitFor(() => expect(screen.getByRole('button', { name: /^Peter Smith/ })).toHaveAttribute('aria-pressed', 'true'))
+      await settle()
+      expect(mockPost).toHaveBeenCalledTimes(1)
+    })
   })
 
   it('logged-in user is prefilled present and Save posts servantRecords including them', async () => {

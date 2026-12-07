@@ -45,17 +45,18 @@ export function useServantMarking(initial: RosterEntry[] = []) {
   // present by default, but never overrides a status that is already saved.
   const initFromRoster = useCallback((list: RosterEntry[], prefillUserId?: string | null) => {
     const nextMarks = marksOf(list)
-    let prefilled = false
     if (prefillUserId && nextMarks[prefillUserId] === 'unmarked') {
       nextMarks[prefillUserId] = 'present'
-      prefilled = true
     }
     baseline.current = baselineOf(list)
     setEntries(list)
     setMarks(nextMarks)
     setNotes(notesOf(list))
     setAutoMarked(autoOf(list))
-    setDirty(prefilled)
+    // The prefill is only a default shown to the user: it is not an edit, so it must not mark the page
+    // dirty (a dirty page autosaves, and a save would start a scheduled class). It still goes out with
+    // the next real save, because buildPayload diffs against the server baseline.
+    setDirty(false)
   }, [])
 
   const setStatus = useCallback((id: string, s: ServantMark) => {

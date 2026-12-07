@@ -29,8 +29,10 @@ interface ServantRow {
   nameAr: string | null
   groupId: string | null
   groupName: string | null
+  groupNameAr?: string | null
   levelId: string | null
   levelName: string | null
+  levelNameAr?: string | null
   stats: ServantStats
   needsCheckIn: boolean
   lastFollowUpAt: string | null
@@ -72,6 +74,9 @@ const formatDate = (iso: string | null, lang: Lang) =>
   iso ? new Date(iso).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'
 
 const servantName = (s: { name: string; nameAr: string | null }, lang: Lang) => (lang === 'ar' && s.nameAr ? s.nameAr : s.name)
+/** Group and level names follow the UI language, falling back to the English name. */
+const groupLabel = (r: ServantRow, lang: Lang) => (lang === 'ar' && r.groupNameAr ? r.groupNameAr : r.groupName)
+const levelLabel = (r: ServantRow, lang: Lang) => (lang === 'ar' && r.levelNameAr ? r.levelNameAr : r.levelName)
 
 const STATUS_LABEL: Record<ServantStatus, { en: string; ar: string; variant: 'success' | 'warning' | 'danger' | 'info' }> = {
   present: { en: 'Present', ar: 'حاضر', variant: 'success' },
@@ -174,14 +179,14 @@ export function ServantsInsights({ lang }: { lang: Lang }) {
 
   const groups = useMemo(() => {
     const m = new Map<string, string>()
-    for (const r of rows ?? []) if (r.groupId && r.groupName) m.set(r.groupId, r.groupName)
+    for (const r of rows ?? []) { const name = groupLabel(r, lang); if (r.groupId && name) m.set(r.groupId, name) }
     return [...m.entries()]
-  }, [rows])
+  }, [rows, lang])
   const levels = useMemo(() => {
     const m = new Map<string, string>()
-    for (const r of rows ?? []) if (r.levelId && r.levelName) m.set(r.levelId, r.levelName)
+    for (const r of rows ?? []) { const name = levelLabel(r, lang); if (r.levelId && name) m.set(r.levelId, name) }
     return [...m.entries()]
-  }, [rows])
+  }, [rows, lang])
 
   if (!rows && !loadError) return <TableSkeleton rows={5} cols={3} />
 
@@ -218,7 +223,7 @@ export function ServantsInsights({ lang }: { lang: Lang }) {
                   <div className="min-w-0">
                     <p className="truncate font-medium text-gray-900">{servantName(r, lang)}</p>
                     <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-gray-500">
-                      <Meta items={[r.groupName, r.levelName]} />
+                      <Meta items={[groupLabel(r, lang), levelLabel(r, lang)]} />
                     </p>
                   </div>
                   <div className="space-y-1 text-sm">
@@ -310,7 +315,7 @@ export function ServantsInsights({ lang }: { lang: Lang }) {
                     <div className="min-w-0 sm:flex-1">
                       <p className="truncate font-medium text-gray-900">{servantName(r, lang)}</p>
                       <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-gray-500">
-                        <Meta items={[r.groupName, r.levelName]} />
+                        <Meta items={[groupLabel(r, lang), levelLabel(r, lang)]} />
                       </p>
                     </div>
                     {s.recordCount === 0 ? (
@@ -342,7 +347,7 @@ export function ServantsInsights({ lang }: { lang: Lang }) {
         open={historyFor !== null}
         onClose={closeHistory}
         title={historyRow ? servantName(historyRow, lang) : history ? servantName(history.servant, lang) : t(lang, 'Servant history', 'سجل الخادم')}
-        subtitle={historyRow ? [historyRow.groupName, historyRow.levelName].filter(Boolean).join(' · ') : undefined}
+        subtitle={historyRow ? [groupLabel(historyRow, lang), levelLabel(historyRow, lang)].filter(Boolean).join(' · ') : undefined}
       >
         {historyLoading && <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-gray-400" /></div>}
         {historyError && (
