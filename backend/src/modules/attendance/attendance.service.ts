@@ -16,6 +16,7 @@ import { CLASS_SESSION_FILTER, preciseRateFromCounts } from './attendance-metric
 import { classTargetFor, isSessionType, normalizeGender, rosterFragments, SessionType, TargetInput } from './attendance-targets';
 import { Actor, canCreateMultiGroup, canCreateType, isAdminActor, isGroupStaffActor, isLevelLeaderActor } from './attendance-permissions';
 import { buildStudentSearchClauses } from '../../common/utils/search';
+import { resolveAssignmentGroupIds } from './servant-attendance.util';
 
 interface StatusTally { present: number; late: number; absent: number; excused: number; unmarked: number }
 const emptyTally = (): StatusTally => ({ present: 0, late: 0, absent: 0, excused: 0, unmarked: 0 });
@@ -53,30 +54,7 @@ export class AttendanceService {
    * A grade is resolved through SchoolGrade (each grade maps to one or more groups).
    */
   private async resolveServantSessionGroupIds(meta: any, schoolId: string): Promise<string[]> {
-    const groupId = meta?.groupId as string | undefined;
-    const gradeId = meta?.gradeId as string | undefined;
-
-    let groupIds: string[] = [];
-    if (groupId) {
-      groupIds = [groupId];
-    } else if (gradeId) {
-      const grades = await this.prisma.schoolGrade.findMany({
-        where: { schoolId, id: gradeId },
-        select: { groupId: true },
-      });
-      groupIds = grades.map((g: any) => g.groupId).filter(Boolean);
-    }
-
-    if (gradeId && groupIds.length > 0) {
-      const grades = await this.prisma.schoolGrade.findMany({
-        where: { schoolId, id: gradeId, groupId: { in: groupIds } },
-        select: { groupId: true },
-      });
-      const gradeGroupIds = new Set(grades.map((g: any) => g.groupId));
-      groupIds = groupIds.filter((g) => gradeGroupIds.has(g));
-    }
-
-    return groupIds;
+    return resolveAssignmentGroupIds(this.prisma, meta, schoolId);
   }
 
   async getSessions(schoolIdentifier: string, filters: {
