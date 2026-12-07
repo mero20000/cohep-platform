@@ -116,7 +116,13 @@ export class ServantAttendanceService {
     const extraIds = [session.servantId, ...recordByServant.keys()].filter((id) => !entries.has(id));
     if (extraIds.length > 0) {
       const extras = await this.prisma.user.findMany({
-        where: { id: { in: [...new Set(extraIds)] }, schoolId: session.schoolId },
+        // Only users buildUpserts would accept: same school, not deleted, servant/priest role.
+        where: {
+          id: { in: [...new Set(extraIds)] },
+          schoolId: session.schoolId,
+          deletedAt: null,
+          userRoles: { some: { role: { name: { in: [...RECORDABLE_ROLE_NAMES] } } } },
+        },
         select: USER_SELECT,
       });
       for (const user of extras) entries.set(user.id, entryFor(user, false));

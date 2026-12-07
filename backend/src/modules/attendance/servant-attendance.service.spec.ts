@@ -79,6 +79,62 @@ describe('ServantAttendanceService', () => {
       expect(roster.map((r) => r.firstName)).toEqual(['Adhoc', 'Anna', 'Owner']);
     });
 
+    describe('extras (owner and record holders) only include users that can be saved', () => {
+      type Fake = ReturnType<typeof u> & { schoolId: string; deletedAt: Date | null; roles: string[] };
+      const fake = (id: string, first: string, roles: string[], deletedAt: Date | null = null): Fake => ({
+        ...u(id, first, { groupId: 'other-group' }), schoolId: 'school-1', deletedAt, roles,
+      });
+      // Applies the extras query filters (id/school/deletedAt/role) to a pool of users.
+      const poolMock = (pool: Fake[]) =>
+        prismaMock.user.findMany.mockImplementation(async ({ where }: any) => {
+          if (!where.id) return [];
+          const allowed: string[] | undefined = where.userRoles?.some?.role?.name?.in;
+          return pool.filter(
+            (x) =>
+              where.id.in.includes(x.id) &&
+              x.schoolId === where.schoolId &&
+              (where.deletedAt === undefined || x.deletedAt === where.deletedAt) &&
+              (!allowed || x.roles.some((r) => allowed.includes(r))),
+          );
+        });
+
+      it('omits an owner without a servant or priest role (e.g. an admin)', async () => {
+        poolMock([fake('owner', 'Admin', ['admin'])]);
+        const roster = await service.getRoster(session);
+        expect(roster.map((r) => r.servantId)).not.toContain('owner');
+      });
+
+      it('omits a soft-deleted owner', async () => {
+        poolMock([fake('owner', 'Gone', ['servant'], new Date())]);
+        const roster = await service.getRoster(session);
+        expect(roster.map((r) => r.servantId)).not.toContain('owner');
+      });
+
+      it('keeps a record holder with a recordable role who is not expected', async () => {
+        poolMock([fake('owner', 'Admin', ['admin']), fake('priest1', 'Priest', ['priest'])]);
+        prismaMock.servantAttendanceRecord.findMany.mockResolvedValue([
+          { servantId: 'priest1', status: 'excused', note: 'away', autoMarked: false },
+        ]);
+        const roster = await service.getRoster(session);
+        expect(roster).toEqual([
+          expect.objectContaining({ servantId: 'priest1', status: 'excused', note: 'away', expected: false }),
+        ]);
+      });
+
+      it('scopes the extras lookup to the school, non-deleted users and recordable roles', async () => {
+        poolMock([]);
+        await service.getRoster(session);
+        const where = prismaMock.user.findMany.mock.calls.map((c: any) => c[0].where).find((w: any) => w.id);
+        expect(where).toEqual(
+          expect.objectContaining({
+            schoolId: 'school-1',
+            deletedAt: null,
+            userRoles: { some: { role: { name: { in: ['servant', 'group_leader', 'level_leader', 'priest'] } } } },
+          }),
+        );
+      });
+    });
+
     it('a level leader with no group assignment is not expected', async () => {
       prismaMock.user.findMany.mockResolvedValue([u('ll', 'Levi', { levelId: 'l1' })]);
       const roster = await service.getRoster(session);
