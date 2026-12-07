@@ -89,7 +89,7 @@ describe('AttendanceService', () => {
   const assessmentsMock = { create: jest.fn() };
   const notificationsMock = { createNotification: jest.fn().mockResolvedValue(undefined) };
   const whatsappMock = { sendText: jest.fn().mockResolvedValue({ sent: false }) };
-  const servantAttendanceMock = { getRoster: jest.fn().mockResolvedValue([]), buildUpserts: jest.fn().mockResolvedValue([]), finalizeServants: jest.fn().mockResolvedValue({ autoAbsentIds: [] }), buildFinalizeOps: jest.fn().mockResolvedValue({ ops: [], autoAbsentIds: [] }), logAutoAbsent: jest.fn().mockResolvedValue(undefined) };
+  const servantAttendanceMock = { getRoster: jest.fn().mockResolvedValue([]), buildUpserts: jest.fn().mockResolvedValue([]), finalizeServants: jest.fn().mockResolvedValue({ autoAbsentIds: [] }), notifyAbsences: jest.fn().mockResolvedValue(undefined), buildFinalizeOps: jest.fn().mockResolvedValue({ ops: [], autoAbsentIds: [] }), logAutoAbsent: jest.fn().mockResolvedValue(undefined) };
   const auditMock = { log: jest.fn() };
 
   beforeEach(async () => {
@@ -116,6 +116,7 @@ describe('AttendanceService', () => {
     servantAttendanceMock.getRoster.mockResolvedValue([]);
     servantAttendanceMock.buildUpserts.mockResolvedValue([]);
     servantAttendanceMock.finalizeServants.mockResolvedValue({ autoAbsentIds: [] });
+    servantAttendanceMock.notifyAbsences.mockResolvedValue(undefined);
     servantAttendanceMock.buildFinalizeOps.mockResolvedValue({ ops: [], autoAbsentIds: [] });
     servantAttendanceMock.logAutoAbsent.mockResolvedValue(undefined);
   });
@@ -640,6 +641,22 @@ describe('AttendanceService', () => {
       expect(servantAttendanceMock.finalizeServants).toHaveBeenCalledWith('sess-1', 'actor-1');
     });
 
+    it('notifies servant absences after the plain-status completion, never blocking it', async () => {
+      const order: string[] = [];
+      servantAttendanceMock.finalizeServants.mockImplementation(async () => { order.push('finalizeServants'); return { autoAbsentIds: [] }; });
+      servantAttendanceMock.notifyAbsences.mockImplementation(() => { order.push('notifyAbsences'); return Promise.reject(new Error('boom')); });
+
+      await expect(service.updateSession('sess-1', { status: 'completed' } as any, { id: 'actor-1' })).resolves.toBeDefined();
+
+      expect(servantAttendanceMock.notifyAbsences).toHaveBeenCalledWith('sess-1');
+      expect(order).toEqual(['finalizeServants', 'notifyAbsences']);
+    });
+
+    it('does not notify servant absences on updates that are not a transition to completed', async () => {
+      await service.updateSession('sess-1', { notes: 'a note' } as any, { id: 'actor-1' });
+      expect(servantAttendanceMock.notifyAbsences).not.toHaveBeenCalled();
+    });
+
     it('falls back to the session owner when no actor is given', async () => {
       await service.updateSession('sess-1', { status: 'completed' } as any);
       expect(servantAttendanceMock.finalizeServants).toHaveBeenCalledWith('sess-1', 'u1');
@@ -1126,6 +1143,23 @@ describe('AttendanceService', () => {
         expect(servantAttendanceMock.logAutoAbsent).toHaveBeenCalledWith(open, ['sv9'], 'u1');
         expect(order.indexOf('tx')).toBeLessThan(order.indexOf('audit:servant_attendance:UPDATE'));
         expect(order.indexOf('tx')).toBeLessThan(order.indexOf('auto-absent-audit'));
+      });
+
+      it('notifies servant absences only after the transaction commits, and a failure does not break finalize', async () => {
+        const order: string[] = [];
+        prisma.$transaction.mockImplementation(async () => { order.push('tx'); return []; });
+        servantAttendanceMock.notifyAbsences.mockImplementation(() => { order.push('notify'); return Promise.reject(new Error('boom')); });
+
+        await expect(service.finalizeSession('sess-1', withServants)).resolves.toBeDefined();
+
+        expect(servantAttendanceMock.notifyAbsences).toHaveBeenCalledWith('sess-1');
+        expect(order).toEqual(['tx', 'notify']);
+      });
+
+      it('does not notify servant absences when the transaction fails', async () => {
+        prisma.$transaction.mockRejectedValue(new Error('tx failed'));
+        await expect(service.finalizeSession('sess-1', withServants)).rejects.toThrow('tx failed');
+        expect(servantAttendanceMock.notifyAbsences).not.toHaveBeenCalled();
       });
 
       it('writes no auto-absent audit when nobody was auto-marked', async () => {

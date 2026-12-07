@@ -3,11 +3,14 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { CLASS_SESSION_FILTER } from './attendance-metrics';
 import { ServantRecordInputDto } from './dto/mark-attendance.dto';
 import {
   RECORDABLE_ROLE_NAMES,
+  SERVANT_ABSENCE_THRESHOLD,
   SERVANT_ROLE_NAMES,
   ServantStatus,
+  computeServantStats,
   isExpectedServant,
   resolveAssignmentGroupIds,
 } from './servant-attendance.util';
@@ -32,6 +35,9 @@ export interface RosterSession {
   gradeId: string | null;
   servantId: string;
 }
+
+/** A leader or priest is told about a given servant at most once in this window. */
+const ABSENCE_NOTIFY_WINDOW_MS = 7 * 24 * 3600 * 1000;
 
 const USER_SELECT = {
   id: true,
@@ -252,5 +258,139 @@ export class ServantAttendanceService {
     await Promise.all(ops);
     if (autoAbsentIds.length > 0) await this.logAutoAbsent(session, autoAbsentIds, actorId);
     return { autoAbsentIds };
+  }
+
+  /**
+   * After a class session is finalized: for each servant recorded absent on it
+   * (manually or auto-marked) whose missed streak, over completed non-deleted
+   * class sessions, has reached SERVANT_ABSENCE_THRESHOLD, tell their group
+   * leaders, level leaders and the school's priests. Recipients come from the
+   * servant's own assignment (not the session's), so a substitute added with
+   * "+ Add" still reaches their real leaders. A recipient already told about
+   * this servant in the last 7 days is skipped. Best effort: never throws.
+   */
+  async notifyAbsences(sessionId: string): Promise<void> {
+    try {
+      const session = await this.prisma.attendanceSession.findUnique({
+        where: { id: sessionId },
+        select: { id: true, schoolId: true, type: true },
+      });
+      if (!session || (session.type ?? 'class') !== 'class') return;
+
+      const absentHere = await this.prisma.servantAttendanceRecord.findMany({
+        where: { attendanceSessionId: sessionId, status: 'absent' },
+        select: { servantId: true },
+      });
+      const servantIds = [...new Set(absentHere.map((r) => r.servantId))];
+      if (servantIds.length === 0) return;
+
+      const [history, servants] = await Promise.all([
+        this.prisma.servantAttendanceRecord.findMany({
+          where: {
+            servantId: { in: servantIds },
+            attendanceSession: { schoolId: session.schoolId, status: 'completed', deletedAt: null, AND: [CLASS_SESSION_FILTER] },
+          },
+          select: { servantId: true, status: true, attendanceSession: { select: { scheduledDate: true } } },
+        }),
+        this.prisma.user.findMany({ where: { id: { in: servantIds }, schoolId: session.schoolId }, select: USER_SELECT }),
+      ]);
+      const servantById = new Map(servants.map((sv) => [sv.id, sv]));
+
+      const now = new Date();
+      let candidates: any[] | null = null;
+      for (const servantId of servantIds) {
+        try {
+          const servant = servantById.get(servantId);
+          if (!servant) continue;
+          const stats = computeServantStats(
+            history
+              .filter((r) => r.servantId === servantId)
+              .map((r) => ({ status: r.status as ServantStatus, sessionDate: r.attendanceSession.scheduledDate })),
+            now,
+          );
+          if (stats.missedStreak < SERVANT_ABSENCE_THRESHOLD) continue;
+
+          candidates ??= await this.findAbsenceRecipientCandidates(session.schoolId);
+          await this.notifyAbsenceRecipients(session, servant, stats.missedStreak, candidates, now);
+        } catch {
+          // One servant failing must not stop the others.
+        }
+      }
+    } catch {
+      // Notifications are best effort and must never affect a finalize.
+    }
+  }
+
+  private findAbsenceRecipientCandidates(schoolId: string) {
+    return this.prisma.user.findMany({
+      where: {
+        schoolId,
+        isActive: true,
+        deletedAt: null,
+        userRoles: { some: { role: { name: { in: ['group_leader', 'level_leader', 'priest'] } } } },
+      },
+      select: { ...USER_SELECT, userRoles: { select: { role: { select: { name: true } } } } },
+    });
+  }
+
+  private async notifyAbsenceRecipients(
+    session: { id: string; schoolId: string },
+    servant: any,
+    streak: number,
+    candidates: any[],
+    now: Date,
+  ): Promise<void> {
+    const meta = servant.metadata ?? {};
+    const servantGroupIds = new Set(await resolveAssignmentGroupIds(this.prisma, meta, session.schoolId));
+
+    const recipientIds: string[] = [];
+    for (const user of candidates) {
+      if (user.id === servant.id) continue;
+      const roles = new Set<string>((user.userRoles ?? []).map((ur: any) => ur.role?.name));
+      const userMeta = user.metadata ?? {};
+      let match = roles.has('priest');
+      if (!match && roles.has('level_leader')) match = !!meta.levelId && userMeta.levelId === meta.levelId;
+      if (!match && roles.has('group_leader') && servantGroupIds.size > 0) {
+        const leaderGroupIds = await resolveAssignmentGroupIds(this.prisma, userMeta, session.schoolId);
+        match = leaderGroupIds.some((g) => servantGroupIds.has(g));
+      }
+      if (match) recipientIds.push(user.id);
+    }
+    if (recipientIds.length === 0) return;
+
+    const recentlyNotified = await this.prisma.notification.findMany({
+      where: {
+        schoolId: session.schoolId,
+        userId: { in: recipientIds },
+        type: 'servant_absence',
+        referenceType: 'servant',
+        referenceId: { startsWith: `${servant.id}:` },
+        createdAt: { gte: new Date(now.getTime() - ABSENCE_NOTIFY_WINDOW_MS) },
+      },
+      select: { userId: true },
+    });
+    const skip = new Set(recentlyNotified.map((n) => n.userId));
+
+    const name = `${servant.firstName} ${servant.lastName}`;
+    const nameAr = servant.firstNameAr && servant.lastNameAr ? `${servant.firstNameAr} ${servant.lastNameAr}` : name;
+    for (const userId of recipientIds) {
+      if (skip.has(userId)) continue;
+      try {
+        await this.notifications.createNotification({
+          schoolId: session.schoolId,
+          userId,
+          type: 'servant_absence',
+          title: 'Servant missing from class',
+          titleAr: 'خادم غائب عن الفصل',
+          body: `${name} has missed the last ${streak} classes.`,
+          bodyAr: `${nameAr} لم يحضر آخر ${streak} فصول متتالية.`,
+          linkPath: '/dashboard/attendance/insights',
+          referenceType: 'servant',
+          referenceId: `${servant.id}:${session.id}`,
+        });
+      } catch {
+        // e.g. the same session notified twice (unique constraint); keep going.
+      }
+    }
   }
 }

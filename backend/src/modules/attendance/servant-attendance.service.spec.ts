@@ -13,9 +13,11 @@ describe('ServantAttendanceService', () => {
     servantAttendanceRecord: { findMany: jest.fn(), upsert: jest.fn(), createMany: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
     attendanceSession: { findUnique: jest.fn() },
     schoolGrade: { findMany: jest.fn() },
+    notification: { findMany: jest.fn() },
   };
 
   const auditMock = { log: jest.fn() };
+  const notificationsMock = { createNotification: jest.fn() };
 
   const session = { id: 'sess-1', schoolId: 'school-1', groupId: 'g1', levelId: 'l1', gradeId: null, servantId: 'owner' };
 
@@ -31,12 +33,14 @@ describe('ServantAttendanceService', () => {
     prismaMock.servantAttendanceRecord.upsert.mockImplementation((args: any) => ({ op: 'upsert', args }));
     prismaMock.servantAttendanceRecord.createMany.mockResolvedValue({ count: 0 });
     prismaMock.attendanceSession.findUnique.mockResolvedValue({ ...session, type: 'class', status: 'completed' });
+    prismaMock.notification.findMany.mockResolvedValue([]);
+    notificationsMock.createNotification.mockResolvedValue({ id: 'n' });
     const module = await Test.createTestingModule({
       providers: [
         ServantAttendanceService,
         { provide: PrismaService, useValue: prismaMock },
         { provide: AuditService, useValue: auditMock },
-        { provide: NotificationsService, useValue: {} },
+        { provide: NotificationsService, useValue: notificationsMock },
       ],
     }).compile();
     service = module.get(ServantAttendanceService);
@@ -344,6 +348,154 @@ describe('ServantAttendanceService', () => {
         schoolId: 'school-1', userId: 'actor-1', action: 'AUTO_ABSENT', entityType: 'servant_attendance', entityId: 'sess-1',
         newValues: expect.objectContaining({ servantIds: ['s2'], count: 1 }),
       }));
+    });
+  });
+  describe('notifyAbsences', () => {
+    const day = (n: number) => new Date(Date.UTC(2026, 10, n));
+    const rec = (status: string, d: number) => ({ servantId: 'sv1', status, attendanceSession: { scheduledDate: day(d) } });
+    const roleUser = (id: string, role: string, metadata: any = {}) => ({
+      id, firstName: id, lastName: 'L', firstNameAr: null, lastNameAr: null, metadata, userRoles: [{ role: { name: role } }],
+    });
+    const servant = { ...u('sv1', 'Sami', { groupId: 'g1', levelId: 'l1' }), firstNameAr: 'سامي', lastNameAr: 'علي' };
+
+    /** The session record (absent), the servant's history, the servant row and the recipient candidates. */
+    function arrange(opts: { history?: any[]; sessionRecords?: any[]; candidates?: any[]; servants?: any[] } = {}) {
+      const history = opts.history ?? [rec('absent', 20), rec('absent', 13), rec('present', 6)];
+      prismaMock.servantAttendanceRecord.findMany.mockImplementation(async ({ where }: any) => {
+        if (where.attendanceSessionId) return opts.sessionRecords ?? [{ servantId: 'sv1', status: 'absent', autoMarked: false }];
+        return history;
+      });
+      const candidates = opts.candidates ?? [
+        roleUser('gl', 'group_leader', { groupId: 'g1' }),
+        roleUser('ll', 'level_leader', { levelId: 'l1' }),
+        roleUser('pr', 'priest'),
+      ];
+      prismaMock.user.findMany.mockImplementation(async ({ where }: any) => (where.id ? opts.servants ?? [servant] : candidates));
+    }
+
+    it('notifies group leader, level leader and priest when streak reaches 2', async () => {
+      arrange();
+
+      await service.notifyAbsences('sess-1');
+
+      const calls = notificationsMock.createNotification.mock.calls.map((c) => c[0]);
+      expect(calls).toHaveLength(3);
+      expect(calls.map((c) => c.userId).sort()).toEqual(['gl', 'll', 'pr']);
+      for (const c of calls) {
+        expect(c).toEqual(expect.objectContaining({
+          schoolId: 'school-1', type: 'servant_absence', referenceType: 'servant', referenceId: 'sv1:sess-1',
+        }));
+        expect(c.body).toBe('Sami X has missed the last 2 classes.');
+        expect(c.bodyAr).toContain('سامي علي');
+        expect(c.title).toBeTruthy();
+        expect(c.titleAr).toBeTruthy();
+        expect(c.body.length).toBeLessThan(500);
+      }
+    });
+
+    it('only counts records on completed, non-deleted class sessions', async () => {
+      arrange();
+      await service.notifyAbsences('sess-1');
+      const where = prismaMock.servantAttendanceRecord.findMany.mock.calls
+        .map((c) => c[0].where)
+        .find((w: any) => w.servantId);
+      expect(where.attendanceSession).toEqual(
+        expect.objectContaining({ status: 'completed', deletedAt: null, AND: [expect.objectContaining({ type: 'class' })] }),
+      );
+    });
+
+    it('no notification at streak 1', async () => {
+      arrange({ history: [rec('absent', 20), rec('present', 13)] });
+      await service.notifyAbsences('sess-1');
+      expect(notificationsMock.createNotification).not.toHaveBeenCalled();
+    });
+
+    it('counts autoMarked absences like manual ones', async () => {
+      arrange({ sessionRecords: [{ servantId: 'sv1', status: 'absent', autoMarked: true }] });
+      await service.notifyAbsences('sess-1');
+      expect(notificationsMock.createNotification).toHaveBeenCalledTimes(3);
+    });
+
+    it('does nothing for servants who are not absent in this session', async () => {
+      arrange({ sessionRecords: [] });
+      await service.notifyAbsences('sess-1');
+      expect(notificationsMock.createNotification).not.toHaveBeenCalled();
+    });
+
+    it('does nothing for a non-class session', async () => {
+      prismaMock.attendanceSession.findUnique.mockResolvedValue({ ...session, type: 'liturgy' });
+      arrange();
+      await service.notifyAbsences('sess-1');
+      expect(notificationsMock.createNotification).not.toHaveBeenCalled();
+    });
+
+    it("recipients come from the servant's assignment, not the session", async () => {
+      // The session is for g1/l1, but the substitute's own assignment is g9/l9.
+      const sub = { ...u('sv1', 'Sami', { groupId: 'g9', levelId: 'l9' }) };
+      arrange({
+        servants: [sub],
+        candidates: [
+          roleUser('gl-session', 'group_leader', { groupId: 'g1' }),
+          roleUser('gl-own', 'group_leader', { groupId: 'g9' }),
+          roleUser('ll-session', 'level_leader', { levelId: 'l1' }),
+          roleUser('ll-own', 'level_leader', { levelId: 'l9' }),
+        ],
+      });
+
+      await service.notifyAbsences('sess-1');
+
+      expect(notificationsMock.createNotification.mock.calls.map((c) => c[0].userId).sort()).toEqual(['gl-own', 'll-own']);
+    });
+
+    it('resolves a group leader assigned by grade through the servant group set', async () => {
+      prismaMock.schoolGrade.findMany.mockResolvedValue([{ groupId: 'g1' }]);
+      arrange({ candidates: [roleUser('gl-grade', 'group_leader', { gradeId: 'gr1' })] });
+      await service.notifyAbsences('sess-1');
+      expect(notificationsMock.createNotification.mock.calls.map((c) => c[0].userId)).toEqual(['gl-grade']);
+    });
+
+    it('never notifies the servant themselves', async () => {
+      arrange({ candidates: [roleUser('sv1', 'group_leader', { groupId: 'g1' }), roleUser('pr', 'priest')] });
+      await service.notifyAbsences('sess-1');
+      expect(notificationsMock.createNotification.mock.calls.map((c) => c[0].userId)).toEqual(['pr']);
+    });
+
+    it('skips a recipient notified for this servant within 7 days', async () => {
+      arrange();
+      prismaMock.notification.findMany.mockResolvedValue([{ userId: 'gl' }]);
+
+      await service.notifyAbsences('sess-1');
+
+      expect(notificationsMock.createNotification.mock.calls.map((c) => c[0].userId).sort()).toEqual(['ll', 'pr']);
+      const where = prismaMock.notification.findMany.mock.calls[0][0].where;
+      expect(where).toEqual(expect.objectContaining({
+        schoolId: 'school-1', type: 'servant_absence', referenceType: 'servant', referenceId: { startsWith: 'sv1:' },
+      }));
+      const since: Date = where.createdAt.gte;
+      expect(Date.now() - since.getTime()).toBeGreaterThan(7 * 24 * 3600 * 1000 - 60_000);
+      expect(Date.now() - since.getTime()).toBeLessThan(7 * 24 * 3600 * 1000 + 60_000);
+    });
+
+    it('sends nothing and does not throw when no leaders or priests exist', async () => {
+      arrange({ candidates: [] });
+      await expect(service.notifyAbsences('sess-1')).resolves.toBeUndefined();
+      expect(notificationsMock.createNotification).not.toHaveBeenCalled();
+    });
+
+    it('a failing createNotification does not stop other recipients', async () => {
+      arrange();
+      notificationsMock.createNotification
+        .mockRejectedValueOnce(new Error('unique violation'))
+        .mockResolvedValue({ id: 'n' });
+
+      await expect(service.notifyAbsences('sess-1')).resolves.toBeUndefined();
+
+      expect(notificationsMock.createNotification).toHaveBeenCalledTimes(3);
+    });
+
+    it('never throws, even when a query fails', async () => {
+      prismaMock.attendanceSession.findUnique.mockRejectedValue(new Error('db down'));
+      await expect(service.notifyAbsences('sess-1')).resolves.toBeUndefined();
     });
   });
 });

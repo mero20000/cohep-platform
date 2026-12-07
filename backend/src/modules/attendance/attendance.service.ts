@@ -1153,7 +1153,11 @@ export class AttendanceService {
     // Auto-absent students count like any other absence (badges, 3-in-a-row parent alert).
     const effective = [...records, ...autoAbsentIds.map(studentId => ({ studentId, status: 'absent' }))] as MarkAttendanceDto['records'];
     this.runMarkSideEffects(session, sessionId, effective, recordedBy, previousStatus);
-    if (isClass) this.sendPracticeGuideNotifications(sessionId).catch(() => {});
+    if (isClass) {
+      this.sendPracticeGuideNotifications(sessionId).catch(() => {});
+      // The finalize has committed: tell leaders and priests about servants on a missed streak.
+      void this.servantAttendance.notifyAbsences(sessionId).catch(() => {});
+    }
 
     return this.getSessionById(sessionId);
   }
@@ -2221,6 +2225,7 @@ export class AttendanceService {
       await this.markUnmarkedAbsent(updated, user?.id || session.servantId);
       // Servants expected on the class and still unmarked are recorded absent too.
       await this.servantAttendance.finalizeServants(id, user?.id || session.servantId);
+      if ((updated.type ?? 'class') === 'class') void this.servantAttendance.notifyAbsences(id).catch(() => {});
     }
 
     // When session is completed, notify parents of present students with practice guide
