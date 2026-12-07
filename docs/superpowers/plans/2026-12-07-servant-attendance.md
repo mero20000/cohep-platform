@@ -16,7 +16,7 @@
 
 - Statuses are exactly `present | late | absent | excused` (stored lower-case strings; `unmarked` exists only in API/UI, never stored for servants).
 - `SERVANT_ABSENCE_THRESHOLD = 2` classes; `RATE_WINDOW_WEEKS = 12`; `STALE_ABSENCE_WEEKS = 6`; notification dedupe `7` days.
-- Rates, streaks, needs-check-in and notifications count **only records on `completed`, non-deleted sessions**. `excused` neither breaks nor extends a streak. Plain Save never creates absences; only Save & Finalize does.
+- Rates, streaks, needs-check-in and notifications count **only records on `completed`, non-deleted, `class`-type sessions** (current `main` also has liturgy/event session types and a legacy `recorded` status; they never count — reuse the existing `CLASS_SESSION_FILTER` in `attendance.service.ts`). `excused` neither breaks nor extends a streak. Plain Save never creates absences; only Save & Finalize does.
 - Expected servants = active, non-deleted, same school, role in `['servant','group_leader','level_leader']`, matching the session on group (via the existing group-then-grade resolution), level (equal when both set), grade (equal when both set), gender (owner `teachingGender` of `male`/`female` requires servant `teachingGender` equal or `both`/unset).
 - Visibility (spec §8): school-wide = `priest`, `principal`, `admin`, `super_admin`; `group_leader` = servants resolving to own group; `level_leader` = servants with `metadata.levelId` equal to own; plain `servant` = own record only. Follow-ups may be logged by leaders (in scope), `priest`, `admin`, `super_admin`; `principal` is view-only. Follow-up notes are never returned to the servant they concern.
 - Every user-facing string is bilingual via the page's `lang === 'ar' ? … : …` pattern, RTL-safe (`start/end` utilities), touch targets `min-h-[44px]`, icon + text (never colour-only), `focus-visible:ring-2 ring-gold-500`.
@@ -165,7 +165,7 @@ Each line has its test in Task 3, 4, 5 or 6 below.
   - `› sends nothing and does not throw when no leaders or priests exist`.
   - `› a failing createNotification does not stop other recipients`.
 - [ ] **Step 2:** Run `npx jest src/modules/attendance src/modules/notifications`. Expected: FAIL.
-- [ ] **Step 3:** Implement; in `AttendanceService.updateSession` call `void this.servantAttendance.notifyAbsences(id).catch(() => {})` after `finalizeServants` resolves.
+- [ ] **Step 3:** Implement; call `void this.servantAttendance.notifyAbsences(id).catch(() => {})` after BOTH finalize paths have committed: in `AttendanceService.finalizeSession` (the path the Mark screen uses) and in `updateSession` after `finalizeServants` resolves. Add a test for each path.
 - [ ] **Step 4:** Run the same command. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(attendance): notify leaders and priests of servant absence streaks`.
 
@@ -246,7 +246,7 @@ Each line has its test in Task 3, 4, 5 or 6 below.
 ### Task 9: Mark screen integration
 
 **Files:**
-- Modify: `frontend/src/app/dashboard/attendance/mark/mark-client.tsx` (load ~90-110, `save` ~114-132, render ~385-470, footer ~532-546)
+- Modify: `frontend/src/app/dashboard/attendance/mark/mark-client.tsx` (line numbers in this task are from an older checkout: locate by symbol — `load`, `save(finalize, confirmedUnmarked)`, the `finalizeUnmarked` state and its confirm dialog, the footer Save / Save & Finalize buttons)
 - Test: `frontend/src/app/dashboard/attendance/mark/__tests__/mark-client.test.tsx`
 
 **Interfaces:**
@@ -254,8 +254,8 @@ Each line has its test in Task 3, 4, 5 or 6 below.
 - Produces: behaviour only.
   - Load: `servantMarking.initFromRoster(detail.servantRoster ?? [], userId)` — prefill only on non-quiet loads and not for completed sessions (same rule as the existing `prefill=present` comment).
   - The strip renders below the page header, above the sticky student summary, only when `detail.servantRoster` is defined; `readOnly` when completed.
-  - `save()` sends `{ records, recordedBy, servantRecords: servantMarking.buildPayload() }` (omit `servantRecords` when `servantRoster` undefined); the dirty indicator is `marking.dirty || servantMarking.dirty`; both reset after a successful save.
-  - Save & Finalize: if `unmarkedExpected().length > 0` open a confirm dialog (same dialog markup as the mark-all confirm) listing the names: "N servants not marked will be recorded absent: …"; if `markedCount() === 0` the dialog instead says "You haven't recorded any servants. All N will be recorded absent." Confirm → `save(true)`. If none unmarked, finalize proceeds as today.
+  - Current `main` already finalizes through `POST /attendance/sessions/:id/finalize` (Save & Finalize) and plain Save through `POST /attendance/sessions/:id/mark`. Both calls send `{ records, recordedBy, servantRecords: servantMarking.buildPayload() }` (omit `servantRecords` when `servantRoster` undefined); the dirty indicator is `marking.dirty || servantMarking.dirty`; both reset after a successful save.
+  - Save & Finalize: the screen already has a confirm for unmarked **students** (`finalizeUnmarked` state and its dialog). Extend that same dialog (do not add a second one): if `unmarkedExpected().length > 0` it also lists the servants: "N servants not marked will be recorded absent: …"; if `markedCount() === 0` the dialog instead says "You haven't recorded any servants. All N will be recorded absent." Confirm → `save(true)`. If none unmarked, finalize proceeds as today.
 
 - [ ] **Step 1: Write failing tests** (extend the existing mocks so `GET /attendance/sessions/sess-1` can return `servantRoster`):
   - `strip is hidden when the response has no servantRoster`.
