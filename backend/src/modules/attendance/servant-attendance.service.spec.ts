@@ -498,6 +498,7 @@ describe('ServantAttendanceService', () => {
           schoolId: 'school-1', type: 'servant_absence', referenceType: 'servant', referenceId: 'sv1:sess-1',
         }));
         expect(c.body).toBe('Sami X has missed the last 2 classes.');
+        expect(c.linkPath).toBe('/dashboard/attendance/insights?tab=servants');
         expect(c.bodyAr).toContain('سامي علي');
         expect(c.title).toBeTruthy();
         expect(c.titleAr).toBeTruthy();

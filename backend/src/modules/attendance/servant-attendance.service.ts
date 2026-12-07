@@ -408,7 +408,7 @@ export class ServantAttendanceService {
           titleAr: 'خادم غائب عن الفصل',
           body: `${name} has missed the last ${streak} classes.`,
           bodyAr: `${nameAr} لم يحضر آخر ${streak} فصول متتالية.`,
-          linkPath: '/dashboard/attendance/insights',
+          linkPath: '/dashboard/attendance/insights?tab=servants',
           referenceType: 'servant',
           referenceId: `${servant.id}:${session.id}`,
         });
