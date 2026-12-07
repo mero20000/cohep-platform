@@ -10,7 +10,7 @@ describe('ServantAttendanceService', () => {
 
   const prismaMock: any = {
     user: { findMany: jest.fn(), findUnique: jest.fn() },
-    servantAttendanceRecord: { findMany: jest.fn(), upsert: jest.fn(), createMany: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
+    servantAttendanceRecord: { findMany: jest.fn(), upsert: jest.fn(), deleteMany: jest.fn(), createMany: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
     attendanceSession: { findUnique: jest.fn() },
     schoolGrade: { findMany: jest.fn() },
     notification: { findMany: jest.fn() },
@@ -31,6 +31,7 @@ describe('ServantAttendanceService', () => {
     prismaMock.user.findUnique.mockResolvedValue({ metadata: {} });
     prismaMock.servantAttendanceRecord.findMany.mockResolvedValue([]);
     prismaMock.servantAttendanceRecord.upsert.mockImplementation((args: any) => ({ op: 'upsert', args }));
+    prismaMock.servantAttendanceRecord.deleteMany.mockImplementation((args: any) => ({ op: 'deleteMany', args }));
     prismaMock.servantAttendanceRecord.createMany.mockResolvedValue({ count: 0 });
     prismaMock.attendanceSession.findUnique.mockResolvedValue({ ...session, type: 'class', status: 'completed' });
     prismaMock.notification.findMany.mockResolvedValue([]);
@@ -195,6 +196,57 @@ describe('ServantAttendanceService', () => {
       );
     });
 
+    describe("status 'unmarked' removes the saved record", () => {
+      const ok = (id: string) => ({ id, schoolId: 'school-1', userRoles: role('servant') });
+
+      it('deletes that servant\'s record for the session and never creates one', async () => {
+        prismaMock.user.findMany.mockResolvedValue([ok('s1')]);
+        const ops: any[] = await service.buildUpserts(session, [{ servantId: 's1', status: 'unmarked' }], 'rec');
+        expect(ops).toEqual([{ op: 'deleteMany', args: { where: { attendanceSessionId: 'sess-1', servantId: { in: ['s1'] } } } }]);
+        expect(prismaMock.servantAttendanceRecord.upsert).not.toHaveBeenCalled();
+      });
+
+      it('puts the deletes before the upserts, in one batch', async () => {
+        prismaMock.user.findMany.mockResolvedValue([ok('s1'), ok('s2')]);
+        const ops: any[] = await service.buildUpserts(
+          session,
+          [{ servantId: 's2', status: 'present' }, { servantId: 's1', status: 'unmarked' }],
+          'rec',
+        );
+        expect(ops.map((o) => o.op)).toEqual(['deleteMany', 'upsert']);
+        expect(ops[1].args.where.attendanceSessionId_servantId.servantId).toBe('s2');
+      });
+
+      it('skips an unknown servant id instead of failing the save', async () => {
+        prismaMock.user.findMany.mockResolvedValue([ok('s2')]);
+        const ops: any[] = await service.buildUpserts(
+          session,
+          [{ servantId: 'ghost', status: 'unmarked' }, { servantId: 's2', status: 'present' }],
+          'rec',
+        );
+        expect(ops.map((o) => o.op)).toEqual(['upsert']);
+        expect(prismaMock.servantAttendanceRecord.deleteMany).not.toHaveBeenCalled();
+      });
+
+      it('skips a servant from another school or without a recordable role', async () => {
+        prismaMock.user.findMany.mockResolvedValue([
+          { id: 'f', schoolId: 'other', userRoles: role('servant') },
+          { id: 'a', schoolId: 'school-1', userRoles: role('admin') },
+        ]);
+        await expect(
+          service.buildUpserts(session, [{ servantId: 'f', status: 'unmarked' }, { servantId: 'a', status: 'unmarked' }], 'rec'),
+        ).resolves.toEqual([]);
+        expect(prismaMock.servantAttendanceRecord.deleteMany).not.toHaveBeenCalled();
+      });
+
+      it('still rejects an invalid servant that is being marked present', async () => {
+        prismaMock.user.findMany.mockResolvedValue([ok('s1')]);
+        await expect(
+          service.buildUpserts(session, [{ servantId: 's1', status: 'unmarked' }, { servantId: 'ghost', status: 'present' }], 'rec'),
+        ).rejects.toBeInstanceOf(BadRequestException);
+      });
+    });
+
     it('returns no operations for an empty list without querying', async () => {
       expect(await service.buildUpserts(session, [], 'rec')).toEqual([]);
       expect(prismaMock.user.findMany).not.toHaveBeenCalled();
@@ -340,6 +392,66 @@ describe('ServantAttendanceService', () => {
       const result = await service.buildFinalizeOps(session, [], 'actor-1');
       expect(result).toEqual({ ops: [], autoAbsentIds: [] });
       expect(prismaMock.servantAttendanceRecord.createMany).not.toHaveBeenCalled();
+    });
+
+    it('treats an expected servant listed as unmarked in this request as unmarked, even though the roster still shows a saved status', async () => {
+      jest.spyOn(service, 'getRoster').mockResolvedValue([entry('s1', 'present', true), entry('s2', 'present', true)] as any);
+      prismaMock.servantAttendanceRecord.createMany.mockReturnValue('create-op');
+
+      const { ops, autoAbsentIds } = await service.buildFinalizeOps(session, [], 'actor-1', ['s1']);
+
+      expect(ops).toEqual(['create-op']);
+      expect(autoAbsentIds).toEqual(['s1']);
+      expect(prismaMock.servantAttendanceRecord.createMany.mock.calls[0][0].data.map((d: any) => d.servantId)).toEqual(['s1']);
+    });
+
+    it('does not auto-absent a non-expected (added) servant who was un-marked', async () => {
+      jest.spyOn(service, 'getRoster').mockResolvedValue([entry('s3', 'present', false)] as any);
+      const result = await service.buildFinalizeOps(session, [], 'actor-1', ['s3']);
+      expect(result).toEqual({ ops: [], autoAbsentIds: [] });
+    });
+
+    describe('un-mark then finalize, run in transaction order (deletes, upserts, auto-absent)', () => {
+      const role = (name: string) => [{ role: { name } }];
+      type Row = { status: string; autoMarked: boolean };
+      let store: Map<string, Row>;
+
+      beforeEach(() => {
+        // Stateful fake: ops are thunks, run in array order like $transaction([...]).
+        store = new Map<string, Row>([['s1', { status: 'present', autoMarked: false }], ['s3', { status: 'present', autoMarked: false }]]);
+        const prm = prismaMock.servantAttendanceRecord;
+        prm.deleteMany.mockImplementation((a: any) => () => { for (const id of a.where.servantId.in) store.delete(id); });
+        prm.upsert.mockImplementation((a: any) => () => { store.set(a.where.attendanceSessionId_servantId.servantId, { status: a.update.status, autoMarked: false }); });
+        prm.createMany.mockImplementation((a: any) => () => { for (const d of a.data) if (!store.has(d.servantId)) store.set(d.servantId, { status: d.status, autoMarked: d.autoMarked }); });
+        prismaMock.user.findMany.mockResolvedValue([
+          { id: 's1', schoolId: 'school-1', userRoles: role('servant') },
+          { id: 's3', schoolId: 'school-1', userRoles: role('priest') },
+        ]);
+        jest.spyOn(service, 'getRoster').mockImplementation(async () => [
+          ...[...store].map(([servantId, r]) => ({ ...entry(servantId, r.status, servantId === 's1'), autoMarked: r.autoMarked })),
+          entry('s2', 'unmarked', true),
+        ] as any);
+      });
+
+      const run = async (records: any[]) => {
+        const upserts = await service.buildUpserts(session, records, 'actor-1');
+        const unmarked = records.filter((r) => r.status === 'unmarked').map((r) => r.servantId);
+        const explicit = records.filter((r) => r.status !== 'unmarked').map((r) => r.servantId);
+        const fin = await service.buildFinalizeOps(session, explicit, 'actor-1', unmarked);
+        for (const op of [...upserts, ...fin.ops] as any[]) op();
+        return fin;
+      };
+
+      it('an expected servant un-marked at finalize ends up absent, autoMarked', async () => {
+        const { autoAbsentIds } = await run([{ servantId: 's1', status: 'unmarked' }]);
+        expect(autoAbsentIds).toEqual(expect.arrayContaining(['s1', 's2']));
+        expect(store.get('s1')).toEqual({ status: 'absent', autoMarked: true });
+      });
+
+      it('an added (not expected) servant un-marked at finalize ends with no record', async () => {
+        await run([{ servantId: 's3', status: 'unmarked' }]);
+        expect(store.has('s3')).toBe(false);
+      });
     });
 
     it('logAutoAbsent writes the AUTO_ABSENT audit entry', async () => {

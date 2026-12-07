@@ -1096,7 +1096,13 @@ export class AttendanceService {
 
     // Expected servants nobody marked become absent in this same transaction (spec section 7).
     const servantFinalize = isClass
-      ? await this.servantAttendance.buildFinalizeOps(session, servantRecords.map(r => r.servantId), recordedBy)
+      ? await this.servantAttendance.buildFinalizeOps(
+          session,
+          servantRecords.filter(r => r.status !== 'unmarked').map(r => r.servantId),
+          recordedBy,
+          // Un-marked here: their record is deleted above, so an expected one becomes absent (auto) again.
+          servantRecords.filter(r => r.status === 'unmarked').map(r => r.servantId),
+        )
       : { ops: [] as any[], autoAbsentIds: [] as string[] };
 
     const now = new Date();

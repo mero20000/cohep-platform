@@ -41,8 +41,9 @@ export class ServantRecordInputDto {
   @IsUUID()
   servantId: string;
 
-  @IsEnum(['present', 'late', 'absent', 'excused'])
-  status: 'present' | 'late' | 'absent' | 'excused';
+  // 'unmarked' removes this servant's saved record for the session (a row toggled back off).
+  @IsEnum(['present', 'late', 'absent', 'excused', 'unmarked'])
+  status: 'present' | 'late' | 'absent' | 'excused' | 'unmarked';
 
   // null explicitly clears an existing note; undefined leaves it untouched.
   @IsString()

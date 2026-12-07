@@ -277,7 +277,10 @@ export class ServantAttendanceInsightsService {
   }
 
   /** Name search for the "+ Add" substitute picker: school-wide, deliberately not scoped to the viewer's group. */
-  async searchRoster(user: AuthUser, q: string): Promise<Array<{ id: string; name: string }>> {
+  async searchRoster(
+    user: AuthUser,
+    q: string,
+  ): Promise<Array<{ id: string; name: string; firstName: string; lastName: string; firstNameAr: string | null; lastNameAr: string | null }>> {
     const terms = (q ?? '').trim().split(/\s+/).filter(Boolean);
     if ((q ?? '').trim().length < ROSTER_SEARCH_MIN_CHARS) return [];
     const schoolId = await this.schoolIdOf(user);
@@ -294,11 +297,19 @@ export class ServantAttendanceInsightsService {
           })),
         })),
       },
-      select: { id: true, firstName: true, lastName: true },
+      select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true },
       orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
       take: ROSTER_SEARCH_LIMIT,
     });
-    return users.map((u) => ({ id: u.id, name: displayName(u) }));
+    // `name` stays for compatibility; clients show the Arabic fields when present.
+    return users.map((u) => ({
+      id: u.id,
+      name: displayName(u),
+      firstName: u.firstName,
+      lastName: u.lastName,
+      firstNameAr: u.firstNameAr ?? null,
+      lastNameAr: u.lastNameAr ?? null,
+    }));
   }
 
   // ---------------------------------------------------------------------------

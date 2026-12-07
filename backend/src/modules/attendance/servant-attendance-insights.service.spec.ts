@@ -497,14 +497,11 @@ describe('ServantAttendanceInsightsService', () => {
       );
     });
 
-    it('returns id and name only, ignores viewer\'s group, same school, priests included', async () => {
+    it('returns id, name and the four name fields, ignores viewer\'s group, same school, priests included', async () => {
       const res = await service.searchRoster({ id: 'gl', roles: ['group_leader'], schoolId: 'school-1' }, 'ann');
 
-      expect(res).toEqual([
-        { id: 'a', name: 'Anna X' },
-        { id: 'b', name: 'Annabel X' },
-        { id: 'pr', name: 'Annas X' },
-      ]);
+      const names = (id: string, firstName: string) => ({ id, name: `${firstName} X`, firstName, lastName: 'X', firstNameAr: null, lastNameAr: null });
+      expect(res).toEqual([names('a', 'Anna'), names('b', 'Annabel'), names('pr', 'Annas')]);
       const where = prismaMock.user.findMany.mock.calls[0][0].where;
       expect(where).toEqual(expect.objectContaining({ schoolId: 'school-1', deletedAt: null, userRoles: { some: { role: { name: { in: ['servant', 'group_leader', 'level_leader', 'priest'] } } } } }));
       expect(JSON.stringify(where)).not.toContain('g1');
@@ -525,7 +522,17 @@ describe('ServantAttendanceInsightsService', () => {
     it('matches several words against first and last name', async () => {
       users.push(u('z', 'Mina', ['servant'], {}, { lastName: 'Zaki' }));
       const res = await service.searchRoster(school, 'mina zak');
-      expect(res).toEqual([{ id: 'z', name: 'Mina Zaki' }]);
+      expect(res).toEqual([expect.objectContaining({ id: 'z', name: 'Mina Zaki' })]);
+    });
+
+    it('returns Arabic names so the picker can show them in an Arabic UI', async () => {
+      users.push(u('ar', 'Mariam', ['servant'], {}, { firstNameAr: 'مريم', lastNameAr: 'جرجس' }));
+      const res = await service.searchRoster(school, 'mari');
+      expect(res).toEqual([
+        { id: 'ar', name: 'Mariam X', firstName: 'Mariam', lastName: 'X', firstNameAr: 'مريم', lastNameAr: 'جرجس' },
+      ]);
+      const select = prismaMock.user.findMany.mock.calls[0][0].select;
+      expect(select).toEqual(expect.objectContaining({ firstNameAr: true, lastNameAr: true }));
     });
 
     it('takes the school from the user lookup when the token has none', async () => {

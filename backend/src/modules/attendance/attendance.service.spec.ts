@@ -1108,7 +1108,20 @@ describe('AttendanceService', () => {
       it('does not auto-absent a servant who is explicitly marked in the same request', async () => {
         servantAttendanceMock.buildUpserts.mockResolvedValue(['servant-upsert-op']);
         await service.finalizeSession('sess-1', withServants);
-        expect(servantAttendanceMock.buildFinalizeOps).toHaveBeenCalledWith(open, ['sv1'], 'u1');
+        expect(servantAttendanceMock.buildFinalizeOps).toHaveBeenCalledWith(open, ['sv1'], 'u1', []);
+      });
+
+      it("an un-marked servant is not 'explicit': it is passed separately so the auto-absent step can re-create it, after the deletes", async () => {
+        const dtoUnmarked = { ...withServants, servantRecords: [{ servantId: 'sv1', status: 'unmarked' }, { servantId: 'sv2', status: 'present' }] };
+        servantAttendanceMock.buildUpserts.mockResolvedValue(['servant-delete-op', 'servant-upsert-op']);
+        servantAttendanceMock.buildFinalizeOps.mockResolvedValue({ ops: ['servant-create-op'], autoAbsentIds: ['sv1'] });
+
+        await service.finalizeSession('sess-1', dtoUnmarked);
+
+        expect(servantAttendanceMock.buildFinalizeOps).toHaveBeenCalledWith(open, ['sv2'], 'u1', ['sv1']);
+        expect(prisma.$transaction.mock.calls[0][0]).toEqual([
+          'upsert-op', 'servant-delete-op', 'servant-upsert-op', 'servant-create-op', 'absent-op', 'complete-op',
+        ]);
       });
 
       it('an invalid servant id saves nothing and does not call $transaction', async () => {
@@ -1221,6 +1234,15 @@ describe('AttendanceService', () => {
         await service.markAttendance('sess-1', withServants);
         expect(prisma.$transaction).toHaveBeenCalledTimes(1);
         expect(servantAttendanceMock.finalizeServants).not.toHaveBeenCalled();
+      });
+
+      it("passes an 'unmarked' servant entry through to buildUpserts and audits it as unmarked", async () => {
+        const dtoUnmarked = { ...withServants, servantRecords: [{ servantId: 'sv1', status: 'unmarked' }] };
+        servantAttendanceMock.buildUpserts.mockResolvedValue(['servant-delete-op']);
+        await service.markAttendance('sess-1', dtoUnmarked);
+        expect(servantAttendanceMock.buildUpserts).toHaveBeenCalledWith(open, dtoUnmarked.servantRecords, 'u1');
+        expect(prisma.$transaction.mock.calls[0][0]).toEqual(['upsert-op', 'servant-delete-op']);
+        expect(auditMock.log).toHaveBeenCalledWith(expect.objectContaining({ entityType: 'servant_attendance', newValues: { sv1: 'unmarked' } }));
       });
 
       it('saves nothing when a servant id is invalid', async () => {

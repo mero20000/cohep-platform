@@ -156,31 +156,47 @@ export class ServantAttendanceService {
     });
     const byId = new Map(users.map((u) => [u.id, u]));
     const recordable: readonly string[] = RECORDABLE_ROLE_NAMES;
-    for (const id of ids) {
+    const isValid = (id: string) => {
       const user = byId.get(id);
       const roleNames = (user?.userRoles ?? []).map((ur: any) => ur.role?.name);
-      if (!user || user.schoolId !== session.schoolId || !roleNames.some((n: string) => recordable.includes(n))) {
-        throw new BadRequestException(`Invalid servant: ${id}`);
-      }
+      return !!user && user.schoolId === session.schoolId && roleNames.some((n: string) => recordable.includes(n));
+    };
+
+    const marks = records.filter((r) => r.status !== 'unmarked');
+    for (const id of new Set(marks.map((r) => r.servantId))) {
+      if (!isValid(id)) throw new BadRequestException(`Invalid servant: ${id}`);
     }
+    const removeIds = [...new Set(records.filter((r) => r.status === 'unmarked').map((r) => r.servantId))].filter(isValid);
 
     const now = new Date();
-    return records.map((r) =>
-      this.prisma.servantAttendanceRecord.upsert({
-        where: { attendanceSessionId_servantId: { attendanceSessionId: session.id, servantId: r.servantId } },
-        create: {
-          attendanceSessionId: session.id,
-          servantId: r.servantId,
-          status: r.status,
-          note: r.note ?? null,
-          autoMarked: false,
-          recordedBy,
-          recordedAt: now,
-        },
-        // undefined note leaves an existing note untouched; null clears it.
-        update: { status: r.status, ...(r.note !== undefined && { note: r.note }), autoMarked: false, recordedBy, recordedAt: now },
-      }),
-    );
+    const ops: Prisma.PrismaPromise<unknown>[] = [];
+    if (removeIds.length > 0) {
+      ops.push(
+        this.prisma.servantAttendanceRecord.deleteMany({
+          where: { attendanceSessionId: session.id, servantId: { in: removeIds } },
+        }),
+      );
+    }
+    for (const r of marks) {
+      const status = r.status as ServantStatus;
+      ops.push(
+        this.prisma.servantAttendanceRecord.upsert({
+          where: { attendanceSessionId_servantId: { attendanceSessionId: session.id, servantId: r.servantId } },
+          create: {
+            attendanceSessionId: session.id,
+            servantId: r.servantId,
+            status,
+            note: r.note ?? null,
+            autoMarked: false,
+            recordedBy,
+            recordedAt: now,
+          },
+          // undefined note leaves an existing note untouched; null clears it.
+          update: { status, ...(r.note !== undefined && { note: r.note }), autoMarked: false, recordedBy, recordedAt: now },
+        }),
+      );
+    }
+    return ops;
   }
 
   /**
@@ -197,6 +213,12 @@ export class ServantAttendanceService {
    * returned ids are the candidates read from the roster just before; they only
    * differ from the inserted set if another save lands in that tiny window.
    *
+   * `unmarkedServantIds` are servants this same request un-marks (buildUpserts
+   * deletes their record earlier in the same transaction). The roster read here
+   * still shows their old status, so they are treated as unmarked and an
+   * expected one is recorded absent again. They must NOT be in
+   * `explicitServantIds`. Order in the transaction: deletes, upserts, then this insert.
+   *
    * The caller runs `ops` (alone or inside its own $transaction) and then calls
    * logAutoAbsent once the write has committed.
    */
@@ -204,11 +226,13 @@ export class ServantAttendanceService {
     session: RosterSession,
     explicitServantIds: string[],
     actorId: string,
+    unmarkedServantIds: string[] = [],
   ): Promise<{ ops: Prisma.PrismaPromise<unknown>[]; autoAbsentIds: string[] }> {
     const explicit = new Set(explicitServantIds);
+    const unmarkedNow = new Set(unmarkedServantIds);
     const roster = await this.getRoster(session);
     const autoAbsentIds = roster
-      .filter((r) => r.expected && r.status === 'unmarked' && !explicit.has(r.servantId))
+      .filter((r) => r.expected && (r.status === 'unmarked' || unmarkedNow.has(r.servantId)) && !explicit.has(r.servantId))
       .map((r) => r.servantId);
     if (autoAbsentIds.length === 0) return { ops: [], autoAbsentIds: [] };
 
