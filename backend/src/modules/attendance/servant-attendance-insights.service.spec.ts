@@ -47,6 +47,9 @@ describe('ServantAttendanceInsightsService', () => {
 
   const school = { id: 'viewer-school', roles: ['admin'], schoolId: 'school-1' };
 
+  /** The summary's servant rows (the payload is `{ viewer, servants }`). */
+  const rowsOf = async (user: any, query: any) => (await service.getSummary(user, query)).servants;
+
   beforeEach(async () => {
     jest.resetAllMocks();
     users = [];
@@ -168,7 +171,7 @@ describe('ServantAttendanceInsightsService', () => {
       users.push(u('a', 'Anna', ['servant'], { groupId: 'g1', levelId: 'l1' }), u('b', 'Boula', ['servant'], { groupId: 'g1' }));
       records.push({ servantId: 'a', status: 'present', sessionDate: daysAgo(7) });
 
-      const rows = await service.getSummary(school, {});
+      const rows = await rowsOf(school, {});
 
       const byId = Object.fromEntries(rows.map((r) => [r.servantId, r]));
       expect(rows).toHaveLength(2);
@@ -182,7 +185,7 @@ describe('ServantAttendanceInsightsService', () => {
         u('a', 'Anna', ['servant'], { groupId: 'g1' }, { firstNameAr: 'آنا', lastNameAr: 'ص' }),
         u('b', 'Boula', ['servant'], { groupId: 'g1' }, { firstNameAr: 'بولا', lastNameAr: null }),
       );
-      const rows = await service.getSummary(school, {});
+      const rows = await rowsOf(school, {});
       const byId = Object.fromEntries(rows.map((r) => [r.servantId, r]));
       expect(byId.a.nameAr).toBe('آنا ص');
       expect(byId.b.nameAr).toBeNull();
@@ -191,7 +194,7 @@ describe('ServantAttendanceInsightsService', () => {
     it('loads records and contact logs in one query each, counting only completed non-deleted class sessions of the school', async () => {
       users.push(u('a', 'Anna', ['servant'], { groupId: 'g1' }), u('b', 'Boula', ['servant'], { groupId: 'g1' }), u('c', 'Cyril', ['servant'], { groupId: 'g1' }));
 
-      await service.getSummary(school, {});
+      await rowsOf(school, {});
 
       expect(prismaMock.servantAttendanceRecord.findMany).toHaveBeenCalledTimes(1);
       expect(prismaMock.servantContactLog.groupBy).toHaveBeenCalledTimes(1);
@@ -213,7 +216,7 @@ describe('ServantAttendanceInsightsService', () => {
       // A record held by a user who is no longer enumerable must not break anything.
       records.push({ servantId: 'gone', status: 'absent', sessionDate: daysAgo(7) }, { servantId: 'a', status: 'present', sessionDate: daysAgo(7) });
 
-      const rows = await service.getSummary(school, {});
+      const rows = await rowsOf(school, {});
 
       expect(rows.map((r) => r.servantId)).toEqual(['a']);
     });
@@ -226,7 +229,7 @@ describe('ServantAttendanceInsightsService', () => {
         u('c', 'Cyril', ['servant'], {}),
       );
 
-      const rows = await service.getSummary({ id: 'gl', roles: ['group_leader'], schoolId: 'school-1' }, {});
+      const rows = await rowsOf({ id: 'gl', roles: ['group_leader'], schoolId: 'school-1' }, {});
 
       expect(rows.map((r) => r.servantId).sort()).toEqual(['a', 'gl']);
     });
@@ -235,7 +238,7 @@ describe('ServantAttendanceInsightsService', () => {
       users.push(u('a', 'Anna', ['servant'], { gradeId: 'gr1' }), u('b', 'Boula', ['servant'], { groupId: 'g2' }));
       prismaMock.schoolGrade.findMany.mockImplementation(async ({ where }: any) => (where.id === 'gr1' ? [{ groupId: 'g1' }] : []));
 
-      const rows = await service.getSummary(school, { groupId: 'g1' });
+      const rows = await rowsOf(school, { groupId: 'g1' });
 
       expect(rows.map((r) => r.servantId)).toEqual(['a']);
       expect(rows[0].groupId).toBe('g1');
@@ -249,9 +252,59 @@ describe('ServantAttendanceInsightsService', () => {
         u('c', 'Cyril', ['servant'], { groupId: 'g1' }),
       );
 
-      const rows = await service.getSummary({ id: 'll', roles: ['level_leader'], schoolId: 'school-1' }, {});
+      const rows = await rowsOf({ id: 'll', roles: ['level_leader'], schoolId: 'school-1' }, {});
 
       expect(rows.map((r) => r.servantId).sort()).toEqual(['a', 'll']);
+    });
+
+    it.each([
+      ['priest', true],
+      ['admin', true],
+      ['super_admin', true],
+      ['principal', false],
+      ['servant', false],
+      ['curriculum_manager', false],
+      ['group_leader', true],
+      ['level_leader', true],
+    ])('viewer.canFollowUp for %s is %s', async (role, expected) => {
+      users.push(u('v', 'Viewer', [role], { groupId: 'g1', levelId: 'l1' }));
+      const res = await service.getSummary({ id: 'v', roles: [role], schoolId: 'school-1' }, {});
+      expect(res.viewer).toEqual({ canFollowUp: expected });
+    });
+
+    it('viewer.canFollowUp is true when a principal also leads a group (matches addFollowUp)', async () => {
+      users.push(u('v', 'Viewer', ['principal', 'group_leader'], { groupId: 'g1' }));
+      const res = await service.getSummary({ id: 'v', roles: ['principal', 'group_leader'], schoolId: 'school-1' }, {});
+      expect(res.viewer.canFollowUp).toBe(true);
+    });
+
+    it.each([
+      ['group_leader', { groupId: 'g1' }],
+      ['level_leader', { levelId: 'l1' }],
+      ['priest', { groupId: 'g1' }],
+    ])('a %s\'s own row never needs a check-in, while others in scope still do', async (role, meta) => {
+      users.push(
+        u('me', 'Me', [role, 'servant'], { groupId: 'g1', levelId: 'l1', ...meta }),
+        u('a', 'Anna', ['servant'], { groupId: 'g1', levelId: 'l1' }),
+      );
+      absentStreak('me', 3);
+      absentStreak('a', 3);
+      contactLogs.push({ id: 'x', servantId: 'me', contactedAt: daysAgo(1), contactedBy: 'a', note: 'secret' });
+
+      const rows = await rowsOf({ id: 'me', roles: [role, 'servant'], schoolId: 'school-1' }, {});
+
+      const mine = rows.find((r) => r.servantId === 'me');
+      expect(mine).toEqual(expect.objectContaining({ needsCheckIn: false, lastFollowUpAt: null }));
+      expect(mine!.stats.missedStreak).toBe(3);
+      expect(rows.find((r) => r.servantId === 'a')!.needsCheckIn).toBe(true);
+      expect(JSON.stringify(rows)).not.toContain('secret');
+    });
+
+    it('a school-scope viewer who is also a listed servant gets needsCheckIn false on their own row', async () => {
+      users.push(u('me', 'Me', ['admin', 'servant'], { groupId: 'g1' }));
+      absentStreak('me', 3);
+      const rows = await rowsOf({ id: 'me', roles: ['admin', 'servant'], schoolId: 'school-1' }, {});
+      expect(rows).toEqual([expect.objectContaining({ servantId: 'me', needsCheckIn: false, lastFollowUpAt: null })]);
     });
 
     it('a group leader passing another groupId still sees only their own group\'s servants', async () => {
@@ -262,8 +315,8 @@ describe('ServantAttendanceInsightsService', () => {
       );
       const gl = { id: 'gl', roles: ['group_leader'], schoolId: 'school-1' };
 
-      expect(await service.getSummary(gl, { groupId: 'g2' })).toEqual([]);
-      expect((await service.getSummary(gl, { groupId: 'g1' })).map((r) => r.servantId).sort()).toEqual(['a', 'gl']);
+      expect(await rowsOf(gl, { groupId: 'g2' })).toEqual([]);
+      expect((await rowsOf(gl, { groupId: 'g1' })).map((r) => r.servantId).sort()).toEqual(['a', 'gl']);
     });
 
     it('a level leader passing another levelId still sees only their own level\'s servants', async () => {
@@ -274,13 +327,13 @@ describe('ServantAttendanceInsightsService', () => {
       );
       const ll = { id: 'll', roles: ['level_leader'], schoolId: 'school-1' };
 
-      expect(await service.getSummary(ll, { levelId: 'l2' })).toEqual([]);
-      expect((await service.getSummary(ll, { levelId: 'l1' })).map((r) => r.servantId).sort()).toEqual(['a', 'll']);
+      expect(await rowsOf(ll, { levelId: 'l2' })).toEqual([]);
+      expect((await rowsOf(ll, { levelId: 'l1' })).map((r) => r.servantId).sort()).toEqual(['a', 'll']);
     });
 
     it('a group leader with no resolvable group sees only their own row', async () => {
       users.push(u('gl', 'Lead', ['group_leader'], {}), u('a', 'Anna', ['servant'], { groupId: 'g1' }));
-      const rows = await service.getSummary({ id: 'gl', roles: ['group_leader'], schoolId: 'school-1' }, {});
+      const rows = await rowsOf({ id: 'gl', roles: ['group_leader'], schoolId: 'school-1' }, {});
       expect(rows.map((r) => r.servantId)).toEqual(['gl']);
     });
 
@@ -290,9 +343,9 @@ describe('ServantAttendanceInsightsService', () => {
         u('b', 'Boula', ['servant'], { groupId: 'g2', levelId: 'l1' }),
         u('c', 'Cyril', ['servant'], { groupId: 'g1', levelId: 'l2' }),
       );
-      expect((await service.getSummary(school, { groupId: 'g1' })).map((r) => r.servantId).sort()).toEqual(['a', 'c']);
-      expect((await service.getSummary(school, { levelId: 'l1' })).map((r) => r.servantId).sort()).toEqual(['a', 'b']);
-      expect((await service.getSummary(school, { groupId: 'g1', levelId: 'l1' })).map((r) => r.servantId)).toEqual(['a']);
+      expect((await rowsOf(school, { groupId: 'g1' })).map((r) => r.servantId).sort()).toEqual(['a', 'c']);
+      expect((await rowsOf(school, { levelId: 'l1' })).map((r) => r.servantId).sort()).toEqual(['a', 'b']);
+      expect((await rowsOf(school, { groupId: 'g1', levelId: 'l1' })).map((r) => r.servantId)).toEqual(['a']);
     });
 
     it('servant sees only self and lastFollowUpAt null, even when a follow-up exists', async () => {
@@ -300,7 +353,7 @@ describe('ServantAttendanceInsightsService', () => {
       contactLogs.push({ id: 'x', servantId: 'me', contactedAt: daysAgo(1), contactedBy: 'b', note: 'secret' });
       absentStreak('me', 3);
 
-      const rows = await service.getSummary({ id: 'me', roles: ['servant'], schoolId: 'school-1' }, {});
+      const rows = await rowsOf({ id: 'me', roles: ['servant'], schoolId: 'school-1' }, {});
 
       expect(rows).toHaveLength(1);
       expect(rows[0]).toEqual(expect.objectContaining({ servantId: 'me', lastFollowUpAt: null, needsCheckIn: false }));
@@ -320,7 +373,7 @@ describe('ServantAttendanceInsightsService', () => {
       absentStreak('d', 3);
       contactLogs.push({ id: 'l', servantId: 'd', contactedAt: daysAgo(0.5), contactedBy: 'a', note: null });
 
-      const rows = await service.getSummary(school, {});
+      const rows = await rowsOf(school, {});
 
       expect(rows.map((r) => [r.servantId, r.needsCheckIn])).toEqual([['c', true], ['b', true], ['d', false], ['a', false]]);
       expect(rows.find((r) => r.servantId === 'd')!.lastFollowUpAt).toEqual(expect.any(String));
@@ -473,12 +526,12 @@ describe('ServantAttendanceInsightsService', () => {
     it('a new follow-up clears needsCheckIn in the next summary', async () => {
       absentStreak('a', 3);
 
-      const before = await service.getSummary(school, {});
+      const before = await rowsOf(school, {});
       expect(before.find((r) => r.servantId === 'a')!.needsCheckIn).toBe(true);
 
       await service.addFollowUp({ id: 'gl', roles: ['group_leader'], schoolId: 'school-1' }, 'a', 'spoke to him');
 
-      const after = await service.getSummary(school, {});
+      const after = await rowsOf(school, {});
       const row = after.find((r) => r.servantId === 'a')!;
       expect(row.needsCheckIn).toBe(false);
       expect(row.lastFollowUpAt).toEqual(expect.any(String));

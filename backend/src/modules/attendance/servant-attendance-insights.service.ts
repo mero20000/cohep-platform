@@ -32,6 +32,12 @@ export interface ServantSummaryRow {
   lastFollowUpAt: string | null;
 }
 
+/** GET servants/summary payload: `viewer.canFollowUp` says whether to show the Contacted button. */
+export interface ServantSummary {
+  viewer: { canFollowUp: boolean };
+  servants: ServantSummaryRow[];
+}
+
 export interface ServantHistory {
   servant: { id: string; name: string; nameAr: string | null };
   stats: ServantStats;
@@ -51,6 +57,15 @@ const SCHOOL_SCOPE_ROLES = ['priest', 'principal', 'admin', 'super_admin'];
 /** Roles that may log a follow-up anywhere in the school (principal is view-only). */
 const FOLLOW_UP_SCHOOL_ROLES = ['priest', 'admin', 'super_admin'];
 const LEADER_ROLES = ['group_leader', 'level_leader'];
+
+/**
+ * The single rule for "may this user log follow-ups at all": priests, admins,
+ * super admins and group/level leaders. Principals (view-only) and plain
+ * servants may not. addFollowUp enforces it and getSummary reports it, so the
+ * two cannot drift. (Which servants a leader may log for is a separate scope check.)
+ */
+export const canLogFollowUps = (roles: string[] | undefined): boolean =>
+  (roles ?? []).some((r) => FOLLOW_UP_SCHOOL_ROLES.includes(r) || LEADER_ROLES.includes(r));
 
 const ROSTER_SEARCH_MIN_CHARS = 2;
 const ROSTER_SEARCH_LIMIT = 20;
@@ -99,7 +114,12 @@ export class ServantAttendanceInsightsService {
     return (await this.buildContext(user, user.roles)).scope;
   }
 
-  async getSummary(user: AuthUser, query: { groupId?: string; levelId?: string }): Promise<ServantSummaryRow[]> {
+  async getSummary(user: AuthUser, query: { groupId?: string; levelId?: string }): Promise<ServantSummary> {
+    const viewer = { canFollowUp: canLogFollowUps(user.roles) };
+    return { viewer, servants: await this.getSummaryRows(user, query) };
+  }
+
+  private async getSummaryRows(user: AuthUser, query: { groupId?: string; levelId?: string }): Promise<ServantSummaryRow[]> {
     const { schoolId, scope, groupIdsFor } = await this.buildContext(user, user.roles);
     const isSelf = scope.kind === 'self';
 
@@ -168,7 +188,9 @@ export class ServantAttendanceInsightsService {
     const now = new Date();
     const rows = picked.map((s): ServantSummaryRow => {
       const stats = computeServantStats(recordsByServant.get(s.user.id) ?? [], now);
-      const lastFollowUp = isSelf ? null : lastContactByServant.get(s.user.id) ?? null;
+      // Nobody sees check-in state about themselves, whatever their scope.
+      const isViewer = s.user.id === user.id;
+      const lastFollowUp = isSelf || isViewer ? null : lastContactByServant.get(s.user.id) ?? null;
       return {
         servantId: s.user.id,
         name: displayName(s.user),
@@ -178,8 +200,8 @@ export class ServantAttendanceInsightsService {
         levelId: s.levelId,
         levelName: s.levelId ? levelNames.get(s.levelId) ?? null : null,
         stats,
-        // The check-in list is for leaders; a servant never sees a flag about themselves.
-        needsCheckIn: isSelf ? false : needsCheckIn(stats, lastFollowUp, now),
+        // The check-in list is for leaders; nobody sees a flag about themselves.
+        needsCheckIn: isSelf || isViewer ? false : needsCheckIn(stats, lastFollowUp, now),
         lastFollowUpAt: lastFollowUp ? lastFollowUp.toISOString() : null,
       };
     });
@@ -259,9 +281,9 @@ export class ServantAttendanceInsightsService {
    */
   async addFollowUp(user: AuthUser, servantId: string, note?: string): Promise<{ id: string; contactedAt: string }> {
     const roles = user.roles ?? [];
+    if (!canLogFollowUps(roles)) throw new ForbiddenException('You cannot log follow-ups');
     const privileged = roles.some((r) => FOLLOW_UP_SCHOOL_ROLES.includes(r));
     const leaderRoles = roles.filter((r) => LEADER_ROLES.includes(r));
-    if (!privileged && leaderRoles.length === 0) throw new ForbiddenException('You cannot log follow-ups');
     if (servantId === user.id) throw new ForbiddenException('You cannot log a follow-up about yourself');
 
     // Not privileged: only the leader roles count, so a principal who also leads a group stays inside it.
