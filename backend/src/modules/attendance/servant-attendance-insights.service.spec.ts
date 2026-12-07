@@ -152,6 +152,11 @@ describe('ServantAttendanceInsightsService', () => {
       await expect(service.resolveViewerScope({ id: 'gl', roles: ['servant', 'group_leader', 'priest'], schoolId: 'school-1' })).resolves.toEqual({ kind: 'school' });
     });
 
+    it('group leader with no resolvable group falls back to self (not school-wide)', async () => {
+      users.push(u('gl', 'Gl', ['group_leader'], {}));
+      await expect(service.resolveViewerScope({ id: 'gl', roles: ['group_leader'], schoolId: 'school-1' })).resolves.toEqual({ kind: 'self' });
+    });
+
     it('a level leader with no level on file falls back to self', async () => {
       users.push(u('ll', 'Ll', ['level_leader'], {}));
       await expect(service.resolveViewerScope({ id: 'll', roles: ['level_leader'], schoolId: 'school-1' })).resolves.toEqual({ kind: 'self' });
@@ -249,6 +254,36 @@ describe('ServantAttendanceInsightsService', () => {
       expect(rows.map((r) => r.servantId).sort()).toEqual(['a', 'll']);
     });
 
+    it('a group leader passing another groupId still sees only their own group\'s servants', async () => {
+      users.push(
+        u('gl', 'Lead', ['group_leader'], { groupId: 'g1' }),
+        u('a', 'Anna', ['servant'], { groupId: 'g1' }),
+        u('b', 'Boula', ['servant'], { groupId: 'g2' }),
+      );
+      const gl = { id: 'gl', roles: ['group_leader'], schoolId: 'school-1' };
+
+      expect(await service.getSummary(gl, { groupId: 'g2' })).toEqual([]);
+      expect((await service.getSummary(gl, { groupId: 'g1' })).map((r) => r.servantId).sort()).toEqual(['a', 'gl']);
+    });
+
+    it('a level leader passing another levelId still sees only their own level\'s servants', async () => {
+      users.push(
+        u('ll', 'Lead', ['level_leader'], { levelId: 'l1' }),
+        u('a', 'Anna', ['servant'], { groupId: 'g1', levelId: 'l1' }),
+        u('b', 'Boula', ['servant'], { groupId: 'g1', levelId: 'l2' }),
+      );
+      const ll = { id: 'll', roles: ['level_leader'], schoolId: 'school-1' };
+
+      expect(await service.getSummary(ll, { levelId: 'l2' })).toEqual([]);
+      expect((await service.getSummary(ll, { levelId: 'l1' })).map((r) => r.servantId).sort()).toEqual(['a', 'll']);
+    });
+
+    it('a group leader with no resolvable group sees only their own row', async () => {
+      users.push(u('gl', 'Lead', ['group_leader'], {}), u('a', 'Anna', ['servant'], { groupId: 'g1' }));
+      const rows = await service.getSummary({ id: 'gl', roles: ['group_leader'], schoolId: 'school-1' }, {});
+      expect(rows.map((r) => r.servantId)).toEqual(['gl']);
+    });
+
     it('applies the groupId and levelId filters on top of the scope', async () => {
       users.push(
         u('a', 'Anna', ['servant'], { groupId: 'g1', levelId: 'l1' }),
@@ -304,6 +339,20 @@ describe('ServantAttendanceInsightsService', () => {
     it('403 for a servant outside scope', async () => {
       await expect(service.getHistory({ id: 'gl', roles: ['group_leader'], schoolId: 'school-1' }, 'b')).rejects.toBeInstanceOf(ForbiddenException);
       await expect(service.getHistory({ id: 'a', roles: ['servant'], schoolId: 'school-1' }, 'b')).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('level leader gets 403 for a servant outside their level', async () => {
+      users.push(
+        u('ll', 'Lead', ['level_leader'], { levelId: 'l1' }),
+        u('in', 'Inside', ['servant'], { groupId: 'g1', levelId: 'l1' }),
+        u('out', 'Outside', ['servant'], { groupId: 'g1', levelId: 'l2' }),
+        u('none', 'NoLevel', ['servant'], { groupId: 'g1' }),
+      );
+      const ll = { id: 'll', roles: ['level_leader'], schoolId: 'school-1' };
+
+      await expect(service.getHistory(ll, 'in')).resolves.toEqual(expect.objectContaining({ servant: expect.objectContaining({ id: 'in' }) }));
+      await expect(service.getHistory(ll, 'out')).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(service.getHistory(ll, 'none')).rejects.toBeInstanceOf(ForbiddenException);
     });
 
     it('403 for an unknown, soft-deleted or other-school user', async () => {
@@ -385,6 +434,19 @@ describe('ServantAttendanceInsightsService', () => {
         expect.objectContaining({ data: { schoolId: 'school-1', servantId: 'a', contactedBy: 'gl', note: 'called him' } }),
       );
       await expect(service.addFollowUp(gl, 'b')).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('level leader gets 403 for a servant outside their level', async () => {
+      users.push(
+        u('ll', 'LvLead', ['level_leader'], { levelId: 'l1' }),
+        u('in', 'Inside', ['servant'], { groupId: 'g1', levelId: 'l1' }),
+        u('out', 'Outside', ['servant'], { groupId: 'g1', levelId: 'l2' }),
+      );
+      const ll = { id: 'll', roles: ['level_leader'], schoolId: 'school-1' };
+
+      await expect(service.addFollowUp(ll, 'in')).resolves.toEqual(expect.objectContaining({ id: expect.any(String) }));
+      await expect(service.addFollowUp(ll, 'out')).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prismaMock.servantContactLog.create).toHaveBeenCalledTimes(1);
     });
 
     it.each(['priest', 'admin', 'super_admin'])('%s can log for any servant in the school', async (role) => {
