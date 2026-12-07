@@ -73,6 +73,12 @@ export class FinalizeAttendanceDto {
   @Type(() => AttendanceRecordInputDto)
   records?: AttendanceRecordInputDto[];
 
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ServantRecordInputDto)
+  servantRecords?: ServantRecordInputDto[];
+
   @IsUUID()
   @IsOptional()
   recordedBy?: string;

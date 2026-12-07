@@ -297,4 +297,53 @@ describe('ServantAttendanceService', () => {
       expect(result.autoAbsentIds).toEqual([]);
     });
   });
+
+  describe('buildFinalizeOps', () => {
+    const entry = (servantId: string, status: string, expected: boolean) => ({
+      servantId, firstName: servantId, lastName: 'X', firstNameAr: null, lastNameAr: null,
+      status, note: null, autoMarked: false, expected,
+    });
+
+    it('returns one createMany op for expected unmarked servants, without running it', async () => {
+      jest.spyOn(service, 'getRoster').mockResolvedValue([
+        entry('s1', 'present', true), entry('s2', 'unmarked', true), entry('s3', 'unmarked', false),
+      ] as any);
+      prismaMock.servantAttendanceRecord.createMany.mockReturnValue('create-op');
+
+      const { ops, autoAbsentIds } = await service.buildFinalizeOps(session, [], 'actor-1');
+
+      expect(ops).toEqual(['create-op']);
+      expect(autoAbsentIds).toEqual(['s2']);
+      const args = prismaMock.servantAttendanceRecord.createMany.mock.calls[0][0];
+      expect(args.skipDuplicates).toBe(true);
+      expect(args.data).toEqual([
+        expect.objectContaining({ attendanceSessionId: 'sess-1', servantId: 's2', status: 'absent', autoMarked: true, recordedBy: 'actor-1' }),
+      ]);
+      expect(auditMock.log).not.toHaveBeenCalled();
+    });
+
+    it('excludes servants explicitly marked in the same request', async () => {
+      jest.spyOn(service, 'getRoster').mockResolvedValue([entry('s1', 'unmarked', true), entry('s2', 'unmarked', true)] as any);
+
+      const { autoAbsentIds } = await service.buildFinalizeOps(session, ['s1'], 'actor-1');
+
+      expect(autoAbsentIds).toEqual(['s2']);
+      expect(prismaMock.servantAttendanceRecord.createMany.mock.calls[0][0].data.map((d: any) => d.servantId)).toEqual(['s2']);
+    });
+
+    it('returns no ops when nothing is unmarked', async () => {
+      jest.spyOn(service, 'getRoster').mockResolvedValue([entry('s1', 'present', true)] as any);
+      const result = await service.buildFinalizeOps(session, [], 'actor-1');
+      expect(result).toEqual({ ops: [], autoAbsentIds: [] });
+      expect(prismaMock.servantAttendanceRecord.createMany).not.toHaveBeenCalled();
+    });
+
+    it('logAutoAbsent writes the AUTO_ABSENT audit entry', async () => {
+      await service.logAutoAbsent(session, ['s2'], 'actor-1');
+      expect(auditMock.log).toHaveBeenCalledWith(expect.objectContaining({
+        schoolId: 'school-1', userId: 'actor-1', action: 'AUTO_ABSENT', entityType: 'servant_attendance', entityId: 'sess-1',
+        newValues: expect.objectContaining({ servantIds: ['s2'], count: 1 }),
+      }));
+    });
+  });
 });

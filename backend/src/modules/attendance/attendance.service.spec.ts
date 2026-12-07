@@ -89,7 +89,7 @@ describe('AttendanceService', () => {
   const assessmentsMock = { create: jest.fn() };
   const notificationsMock = { createNotification: jest.fn().mockResolvedValue(undefined) };
   const whatsappMock = { sendText: jest.fn().mockResolvedValue({ sent: false }) };
-  const servantAttendanceMock = { getRoster: jest.fn().mockResolvedValue([]), buildUpserts: jest.fn().mockResolvedValue([]), finalizeServants: jest.fn().mockResolvedValue({ autoAbsentIds: [] }) };
+  const servantAttendanceMock = { getRoster: jest.fn().mockResolvedValue([]), buildUpserts: jest.fn().mockResolvedValue([]), finalizeServants: jest.fn().mockResolvedValue({ autoAbsentIds: [] }), buildFinalizeOps: jest.fn().mockResolvedValue({ ops: [], autoAbsentIds: [] }), logAutoAbsent: jest.fn().mockResolvedValue(undefined) };
   const auditMock = { log: jest.fn() };
 
   beforeEach(async () => {
@@ -116,6 +116,8 @@ describe('AttendanceService', () => {
     servantAttendanceMock.getRoster.mockResolvedValue([]);
     servantAttendanceMock.buildUpserts.mockResolvedValue([]);
     servantAttendanceMock.finalizeServants.mockResolvedValue({ autoAbsentIds: [] });
+    servantAttendanceMock.buildFinalizeOps.mockResolvedValue({ ops: [], autoAbsentIds: [] });
+    servantAttendanceMock.logAutoAbsent.mockResolvedValue(undefined);
   });
 
   describe('getSessions', () => {
@@ -1056,6 +1058,82 @@ describe('AttendanceService', () => {
       });
     });
 
+    describe('finalizeSession with servants', () => {
+      const withServants = {
+        recordedBy: 'u1',
+        records: [{ studentId: 's1', status: 'present' }],
+        servantRecords: [{ servantId: 'sv1', status: 'present' }],
+      } as any;
+
+      beforeEach(() => {
+        prisma.attendanceSession.findUnique.mockResolvedValue(open);
+        prisma.attendanceRecord.findMany
+          .mockResolvedValueOnce([])
+          .mockResolvedValueOnce([{ studentId: 's1', status: 'unmarked' }, { studentId: 's2', status: 'unmarked' }])
+          .mockResolvedValue([]);
+        prisma.attendanceRecord.updateMany.mockReturnValue('absent-op');
+      });
+
+      it('carries servantRecords and auto-absent servants in the single $transaction call', async () => {
+        servantAttendanceMock.buildUpserts.mockResolvedValue(['servant-upsert-op']);
+        servantAttendanceMock.buildFinalizeOps.mockResolvedValue({ ops: ['servant-create-op'], autoAbsentIds: ['sv9'] });
+
+        await service.finalizeSession('sess-1', withServants);
+
+        expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+        expect(prisma.$transaction.mock.calls[0][0]).toEqual([
+          'upsert-op', 'servant-upsert-op', 'servant-create-op', 'absent-op', 'complete-op',
+        ]);
+        expect(servantAttendanceMock.buildUpserts).toHaveBeenCalledWith(open, withServants.servantRecords, 'u1');
+        expect(servantAttendanceMock.finalizeServants).not.toHaveBeenCalled();
+      });
+
+      it('does not auto-absent a servant who is explicitly marked in the same request', async () => {
+        servantAttendanceMock.buildUpserts.mockResolvedValue(['servant-upsert-op']);
+        await service.finalizeSession('sess-1', withServants);
+        expect(servantAttendanceMock.buildFinalizeOps).toHaveBeenCalledWith(open, ['sv1'], 'u1');
+      });
+
+      it('an invalid servant id saves nothing and does not call $transaction', async () => {
+        servantAttendanceMock.buildUpserts.mockRejectedValue(new BadRequestException('bad servant'));
+        await expect(service.finalizeSession('sess-1', withServants)).rejects.toThrow(BadRequestException);
+        expect(prisma.$transaction).not.toHaveBeenCalled();
+        expect(prisma.attendanceRecord.upsert).not.toHaveBeenCalled();
+        expect(prisma.attendanceRecord.createMany).not.toHaveBeenCalled();
+        expect(prisma.attendanceRecord.deleteMany).not.toHaveBeenCalled();
+        expect(servantAttendanceMock.buildFinalizeOps).not.toHaveBeenCalled();
+      });
+
+      it('adds no servant op when nothing is unmarked and none are sent', async () => {
+        await service.finalizeSession('sess-1', dto);
+        expect(prisma.$transaction.mock.calls[0][0]).toEqual(['upsert-op', 'absent-op', 'complete-op']);
+        expect(servantAttendanceMock.buildUpserts).not.toHaveBeenCalled();
+      });
+
+      it('audits explicit servant marks and the auto-absent ids after the transaction commits', async () => {
+        servantAttendanceMock.buildUpserts.mockResolvedValue(['servant-upsert-op']);
+        servantAttendanceMock.buildFinalizeOps.mockResolvedValue({ ops: ['servant-create-op'], autoAbsentIds: ['sv9'] });
+        const order: string[] = [];
+        prisma.$transaction.mockImplementation(async () => { order.push('tx'); return []; });
+        auditMock.log.mockImplementation(async (a: any) => { order.push(`audit:${a.entityType}:${a.action}`); });
+        servantAttendanceMock.logAutoAbsent.mockImplementation(async () => { order.push('auto-absent-audit'); });
+
+        await service.finalizeSession('sess-1', withServants);
+
+        expect(auditMock.log).toHaveBeenCalledWith(expect.objectContaining({
+          schoolId, userId: 'u1', action: 'UPDATE', entityType: 'servant_attendance', entityId: 'sess-1', newValues: { sv1: 'present' },
+        }));
+        expect(servantAttendanceMock.logAutoAbsent).toHaveBeenCalledWith(open, ['sv9'], 'u1');
+        expect(order.indexOf('tx')).toBeLessThan(order.indexOf('audit:servant_attendance:UPDATE'));
+        expect(order.indexOf('tx')).toBeLessThan(order.indexOf('auto-absent-audit'));
+      });
+
+      it('writes no auto-absent audit when nobody was auto-marked', async () => {
+        await service.finalizeSession('sess-1', withServants);
+        expect(servantAttendanceMock.logAutoAbsent).not.toHaveBeenCalled();
+      });
+    });
+
     it('finalizeSession rejects an empty roster', async () => {
       prisma.attendanceSession.findUnique.mockResolvedValue(open);
       prisma.attendanceRecord.findMany.mockResolvedValue([]);
@@ -1602,6 +1680,24 @@ describe('AttendanceService', () => {
         where: { attendanceSessionId: 's-lit', status: 'unmarked' },
         data: expect.objectContaining({ status: 'absent', attendedLiturgy: false }),
       });
+    });
+
+    it('liturgy/event sessions skip all servant logic on finalize', async () => {
+      prisma.user.findUnique.mockResolvedValue(actorRow(['admin']));
+      prisma.attendanceRecord.findMany.mockResolvedValue([{ studentId: 's1', status: 'unmarked' }]);
+      prisma.attendanceRecord.upsert.mockReturnValue('op');
+      prisma.attendanceRecord.updateMany.mockReturnValue('op');
+      prisma.attendanceSession.updateMany.mockReturnValue('op');
+      prisma.$transaction.mockResolvedValue([]);
+      const body = { records: [{ studentId: 's1', status: 'present' }], servantRecords: [{ servantId: 'sv1', status: 'present' }] } as any;
+      for (const type of ['liturgy', 'event']) {
+        prisma.attendanceSession.findUnique.mockResolvedValue(typedSession({ type }));
+        await service.finalizeSession('s-lit', body, { id: 'u1' });
+      }
+      expect(servantAttendanceMock.buildUpserts).not.toHaveBeenCalled();
+      expect(servantAttendanceMock.buildFinalizeOps).not.toHaveBeenCalled();
+      expect(servantAttendanceMock.logAutoAbsent).not.toHaveBeenCalled();
+      expect(prisma.$transaction.mock.calls[0][0]).toEqual(['op', 'op', 'op']);
     });
 
     it('liturgy/event finalize triggers no class XP or absence alerts; events trigger no badges either', async () => {

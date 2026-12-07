@@ -1071,6 +1071,12 @@ export class AttendanceService {
     const recordedBy = (!isClass && user?.id) || dto.recordedBy || session.servantId;
     const records = this.sanitizeRecordsForType(type, dto.records ?? []);
 
+    // Class sessions only: validate servant ids BEFORE any write, so an invalid id saves nothing, students included.
+    const servantRecords = isClass ? (dto.servantRecords ?? []) : [];
+    const servantUpserts = servantRecords.length > 0
+      ? await this.servantAttendance.buildUpserts(session, servantRecords, recordedBy)
+      : [];
+
     await this.syncSessionStudents(sessionId, recordedBy);
 
     // Validate against the roster as it will be after this save.
@@ -1088,6 +1094,11 @@ export class AttendanceService {
     const autoAbsentIds = [...finalStatus.entries()].filter(([, st]) => st === 'unmarked').map(([id]) => id);
     const unmarkedCount = autoAbsentIds.length;
 
+    // Expected servants nobody marked become absent in this same transaction (spec section 7).
+    const servantFinalize = isClass
+      ? await this.servantAttendance.buildFinalizeOps(session, servantRecords.map(r => r.servantId), recordedBy)
+      : { ops: [] as any[], autoAbsentIds: [] as string[] };
+
     const now = new Date();
     // A class finalized on a later day is labelled; an existing label is never overwritten.
     const existingMeta = (session.metadata as any) || {};
@@ -1097,6 +1108,9 @@ export class AttendanceService {
       : null;
     await this.prisma.$transaction([
       ...records.map(record => this.buildRecordUpsert(sessionId, record, recordedBy)),
+      // Servants: explicit marks first, then the auto-absent insert (skipDuplicates, never overwrites).
+      ...servantUpserts,
+      ...servantFinalize.ops,
       // Whoever is still unmarked is absent (after the explicit marks above are written).
       this.prisma.attendanceRecord.updateMany({
         where: { attendanceSessionId: sessionId, status: 'unmarked' },
@@ -1121,6 +1135,20 @@ export class AttendanceService {
       oldValues: { status: session.status },
       newValues: { status: 'completed', type, autoMarkedAbsent: unmarkedCount },
     });
+
+    if (servantRecords.length > 0) {
+      await this.audit.log({
+        schoolId: session.schoolId,
+        userId: recordedBy,
+        action: 'UPDATE',
+        entityType: 'servant_attendance',
+        entityId: sessionId,
+        newValues: Object.fromEntries(servantRecords.map(r => [r.servantId, r.status])),
+      });
+    }
+    if (servantFinalize.autoAbsentIds.length > 0) {
+      await this.servantAttendance.logAutoAbsent(session, servantFinalize.autoAbsentIds, recordedBy);
+    }
 
     // Auto-absent students count like any other absence (badges, 3-in-a-row parent alert).
     const effective = [...records, ...autoAbsentIds.map(studentId => ({ studentId, status: 'absent' }))] as MarkAttendanceDto['records'];

@@ -178,8 +178,11 @@ export class ServantAttendanceService {
   }
 
   /**
-   * Finalize: every servant expected on a class session who is still unmarked
-   * is recorded absent (autoMarked). Expected is evaluated now, via getRoster.
+   * Builds (does not run) the insert that records every servant expected on a
+   * class session and still unmarked as absent (autoMarked). Expected is
+   * evaluated now, via getRoster. `explicitServantIds` are servants marked in
+   * the same request: they are saved by the caller's own upserts, so they are
+   * never auto-absented here.
    *
    * Insert-only on purpose: createMany with skipDuplicates never updates a row
    * that already exists, so a servant marked by hand (or edited from auto-absent
@@ -187,21 +190,24 @@ export class ServantAttendanceService {
    * no-op. Because skipDuplicates hides which rows were really inserted, the
    * returned ids are the candidates read from the roster just before; they only
    * differ from the inserted set if another save lands in that tiny window.
+   *
+   * The caller runs `ops` (alone or inside its own $transaction) and then calls
+   * logAutoAbsent once the write has committed.
    */
-  async finalizeServants(sessionId: string, actorId: string): Promise<{ autoAbsentIds: string[] }> {
-    const session = await this.prisma.attendanceSession.findUnique({
-      where: { id: sessionId },
-      select: { id: true, schoolId: true, groupId: true, levelId: true, gradeId: true, servantId: true, type: true },
-    });
-    // Servant attendance only exists for class sessions (liturgy and events have no roster).
-    if (!session || (session.type ?? 'class') !== 'class') return { autoAbsentIds: [] };
-
+  async buildFinalizeOps(
+    session: RosterSession,
+    explicitServantIds: string[],
+    actorId: string,
+  ): Promise<{ ops: Prisma.PrismaPromise<unknown>[]; autoAbsentIds: string[] }> {
+    const explicit = new Set(explicitServantIds);
     const roster = await this.getRoster(session);
-    const autoAbsentIds = roster.filter((r) => r.expected && r.status === 'unmarked').map((r) => r.servantId);
-    if (autoAbsentIds.length === 0) return { autoAbsentIds: [] };
+    const autoAbsentIds = roster
+      .filter((r) => r.expected && r.status === 'unmarked' && !explicit.has(r.servantId))
+      .map((r) => r.servantId);
+    if (autoAbsentIds.length === 0) return { ops: [], autoAbsentIds: [] };
 
     const now = new Date();
-    await this.prisma.servantAttendanceRecord.createMany({
+    const op = this.prisma.servantAttendanceRecord.createMany({
       data: autoAbsentIds.map((servantId) => ({
         attendanceSessionId: session.id,
         servantId,
@@ -213,16 +219,38 @@ export class ServantAttendanceService {
       })),
       skipDuplicates: true,
     });
+    return { ops: [op], autoAbsentIds };
+  }
 
+  /** Audit entry for servants the system recorded absent on Finalize (call only when there are some). */
+  async logAutoAbsent(session: { id: string; schoolId: string }, autoAbsentIds: string[], actorId: string): Promise<void> {
     await this.audit.log({
       schoolId: session.schoolId,
       userId: actorId,
       action: 'AUTO_ABSENT',
       entityType: 'servant_attendance',
       entityId: session.id,
-      newValues: { servantIds: autoAbsentIds, status: 'absent', autoMarked: true },
+      newValues: { servantIds: autoAbsentIds, count: autoAbsentIds.length, status: 'absent', autoMarked: true },
     });
+  }
 
+  /**
+   * Finalize through the plain status update (PUT sessions/:id, status
+   * 'completed'): records unmarked expected servants absent. The Mark screen's
+   * Save & Finalize does the same inside AttendanceService.finalizeSession's
+   * own transaction, using buildFinalizeOps.
+   */
+  async finalizeServants(sessionId: string, actorId: string): Promise<{ autoAbsentIds: string[] }> {
+    const session = await this.prisma.attendanceSession.findUnique({
+      where: { id: sessionId },
+      select: { id: true, schoolId: true, groupId: true, levelId: true, gradeId: true, servantId: true, type: true },
+    });
+    // Servant attendance only exists for class sessions (liturgy and events have no roster).
+    if (!session || (session.type ?? 'class') !== 'class') return { autoAbsentIds: [] };
+
+    const { ops, autoAbsentIds } = await this.buildFinalizeOps(session, [], actorId);
+    await Promise.all(ops);
+    if (autoAbsentIds.length > 0) await this.logAutoAbsent(session, autoAbsentIds, actorId);
     return { autoAbsentIds };
   }
 }
