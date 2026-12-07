@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Loader2 } from 'lucide-react'
 import { useToast } from '@/components/ui/toast'
 import { Button } from '@/components/ui/button'
@@ -35,6 +35,20 @@ interface ServantRow {
   needsCheckIn: boolean
   lastFollowUpAt: string | null
 }
+/** The summary is a bare array on older backends, or `{ viewer, <rows> }` once the viewer flag exists. */
+interface ServantSummary { viewer?: { canFollowUp: boolean }; [rows: string]: unknown }
+function parseSummary(data: unknown): { rows: ServantRow[]; canFollowUp: boolean } {
+  if (Array.isArray(data)) return { rows: data as ServantRow[], canFollowUp: true }
+  const d = (data ?? {}) as ServantSummary
+  const rows = [d.servants, d.rows, d.data, d.items].find(Array.isArray) as ServantRow[] | undefined
+  // A missing viewer field means an older backend: assume the viewer may log follow-ups.
+  return { rows: rows ?? [], canFollowUp: d.viewer?.canFollowUp !== false }
+}
+
+const currentUserId = () => {
+  try { return JSON.parse(localStorage.getItem('user') || '{}').id || '' } catch { return '' }
+}
+
 interface ServantHistory {
   servant: { id: string; name: string; nameAr: string | null }
   stats: ServantStats
@@ -87,6 +101,7 @@ export function ServantsInsights({ lang }: { lang: Lang }) {
   const [rows, setRows] = useState<ServantRow[] | null>(null)
   const [loadError, setLoadError] = useState('')
   const [canFollowUp, setCanFollowUp] = useState(true)
+  const historyRequest = useRef(0)
   const [groupFilter, setGroupFilter] = useState('')
   const [levelFilter, setLevelFilter] = useState('')
 
@@ -102,8 +117,9 @@ export function ServantsInsights({ lang }: { lang: Lang }) {
   const load = useCallback(async () => {
     setLoadError('')
     try {
-      const data = await http.get<ServantRow[]>('/attendance/servants/summary')
-      setRows(Array.isArray(data) ? data : [])
+      const parsed = parseSummary(await http.get<unknown>('/attendance/servants/summary'))
+      setRows(parsed.rows)
+      setCanFollowUp(parsed.canFollowUp)
     } catch (e: any) {
       const message = e?.message || t(lang, 'Failed to load servants', 'فشل تحميل الخدام')
       setLoadError(message)
@@ -114,17 +130,29 @@ export function ServantsInsights({ lang }: { lang: Lang }) {
   useEffect(() => { load() }, [load])
 
   const openHistory = useCallback(async (servantId: string) => {
+    // Only the newest request may touch the drawer: a slow response for a servant the
+    // user has since moved on from (or closed) must not overwrite what is on screen.
+    const requestId = ++historyRequest.current
     setHistoryFor(servantId)
     setHistory(null)
     setHistoryError('')
     setHistoryLoading(true)
     try {
-      setHistory(await http.get<ServantHistory>(`/attendance/servants/${servantId}/history`))
+      const data = await http.get<ServantHistory>(`/attendance/servants/${servantId}/history`)
+      if (requestId !== historyRequest.current) return
+      setHistory(data)
     } catch (e: any) {
+      if (requestId !== historyRequest.current) return
       setHistoryError(e?.message || t(lang, 'Failed to load history', 'فشل تحميل السجل'))
     }
     setHistoryLoading(false)
   }, [lang])
+
+  const closeHistory = useCallback(() => {
+    historyRequest.current++
+    setHistoryFor(null)
+    setHistoryLoading(false)
+  }, [])
 
   const submitFollowUp = async (servantId: string) => {
     setSaving(true)
@@ -136,9 +164,8 @@ export function ServantsInsights({ lang }: { lang: Lang }) {
       setNote('')
       await load()
     } catch (e: any) {
-      // The summary has no "can this viewer log follow-ups" flag, so a 403 is how we learn they cannot.
+      // The summary's viewer flag is the main gate; a 403 here is a per-attempt refusal for this card only.
       if (e?.status === 403) {
-        setCanFollowUp(false)
         setFollowUpFor(null)
         setNote('')
       }
@@ -203,7 +230,7 @@ export function ServantsInsights({ lang }: { lang: Lang }) {
                     </p>
                   </div>
                   {canFollowUp && !open && (
-                    <Button variant="outline" onClick={() => { setFollowUpFor(r.servantId); setNote('') }} className="min-h-[44px] w-full">
+                    <Button variant="outline" disabled={saving} onClick={() => { setFollowUpFor(r.servantId); setNote('') }} className="min-h-[44px] w-full">
                       {t(lang, 'Contacted', 'تم التواصل')}
                     </Button>
                   )}
@@ -315,7 +342,7 @@ export function ServantsInsights({ lang }: { lang: Lang }) {
 
       <DetailDrawer
         open={historyFor !== null}
-        onClose={() => setHistoryFor(null)}
+        onClose={closeHistory}
         title={historyRow ? servantName(historyRow, lang) : history ? servantName(history.servant, lang) : t(lang, 'Servant history', 'سجل الخادم')}
         subtitle={historyRow ? [historyRow.groupName, historyRow.levelName].filter(Boolean).join(' · ') : undefined}
       >
@@ -352,7 +379,8 @@ export function ServantsInsights({ lang }: { lang: Lang }) {
                 </ul>
               )}
             </DetailSection>
-            <DetailSection label={t(lang, 'Contact log', 'سجل التواصل')}>
+            {/* The backend withholds the contact log from the servant it is about, so empty means "hidden" there. */}
+            {history.servant.id !== currentUserId() && <DetailSection label={t(lang, 'Contact log', 'سجل التواصل')}>
               {history.followUps.length === 0 ? (
                 <p className="text-sm text-gray-500">{t(lang, 'Nobody has reached out yet', 'لم يتم التواصل بعد')}</p>
               ) : (
@@ -368,7 +396,7 @@ export function ServantsInsights({ lang }: { lang: Lang }) {
                   ))}
                 </ul>
               )}
-            </DetailSection>
+            </DetailSection>}
           </>
         )}
       </DetailDrawer>

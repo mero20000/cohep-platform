@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, within, cleanup } from '@testing-library/react'
 
 const state = { lang: 'en' as 'en' | 'ar', search: '' }
 const mockGet = vi.fn()
@@ -114,15 +114,44 @@ describe('ServantsInsights', () => {
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/attendance/servants/s2/follow-ups', {}))
   })
 
-  it('hides the Contacted button and shows the error toast on a 403', async () => {
-    mockPost.mockRejectedValue(Object.assign(new Error('You cannot log follow-ups'), { status: 403 }))
+  it('a 403 toasts and closes that card\'s form but keeps every Contacted button', async () => {
+    summary = [checkIn(), checkIn({ servantId: 's4', name: 'Other Absent', nameAr: 'غائب آخر' })]
+    mockPost.mockRejectedValue(Object.assign(new Error('Servant is outside your scope'), { status: 403 }))
     render(<ServantsInsights lang="en" />)
     const card = await screen.findByTestId('checkin-s2')
     fireEvent.click(within(card).getByRole('button', { name: /contacted/i }))
     fireEvent.click(within(card).getByRole('button', { name: /save/i }))
-    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('error', expect.any(String), expect.any(String)))
-    await waitFor(() => expect(screen.queryByRole('button', { name: /contacted/i })).not.toBeInTheDocument())
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('error', expect.any(String), 'Servant is outside your scope'))
+    await waitFor(() => expect(within(card).queryByRole('textbox')).not.toBeInTheDocument())
+    expect(screen.getAllByRole('button', { name: /contacted/i })).toHaveLength(2)
+  })
+
+  it('hides Contacted on every card when viewer.canFollowUp is false', async () => {
+    summary = { viewer: { canFollowUp: false }, servants: [checkIn(), checkIn({ servantId: 's4', name: 'Other Absent' })] } as any
+    render(<ServantsInsights lang="en" />)
+    await screen.findByTestId('checkin-s4')
     expect(screen.getByTestId('checkin-s2')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /contacted/i })).not.toBeInTheDocument()
+  })
+
+  it('shows Contacted when the payload has viewer.canFollowUp true', async () => {
+    summary = { viewer: { canFollowUp: true }, servants: [checkIn()] } as any
+    render(<ServantsInsights lang="en" />)
+    expect(await screen.findByRole('button', { name: /contacted/i })).toBeInTheDocument()
+  })
+
+  it('disables the other cards\' Contacted buttons while a follow-up is saving', async () => {
+    summary = [checkIn(), checkIn({ servantId: 's4', name: 'Other Absent' })]
+    let release!: () => void
+    mockPost.mockReturnValue(new Promise<void>(r => { release = r }))
+    render(<ServantsInsights lang="en" />)
+    const card = await screen.findByTestId('checkin-s2')
+    fireEvent.click(within(card).getByRole('button', { name: /contacted/i }))
+    fireEvent.click(within(card).getByRole('button', { name: /save/i }))
+    const other = within(screen.getByTestId('checkin-s4')).getByRole('button', { name: /contacted/i })
+    await waitFor(() => expect(other).toBeDisabled())
+    release()
+    await waitFor(() => expect(other).not.toBeDisabled())
   })
 
   it('row click opens history with an auto tag for autoMarked records', async () => {
@@ -183,11 +212,117 @@ describe('ServantsInsights', () => {
   })
 })
 
+describe('ServantsInsights history drawer', () => {
+  const deferred = <T,>() => {
+    let resolve!: (v: T) => void, reject!: (e: any) => void
+    const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej })
+    return { promise, resolve, reject }
+  }
+  const historyFor = (id: string, name: string) => ({ ...history, servant: { id, name, nameAr: null }, records: [{ ...history.records[1], sessionId: `r-${id}`, groupName: `Group of ${name}` }] })
+  const setup = () => {
+    summary = [row(), row({ servantId: 's5', name: 'Beta Person' })]
+    const a = deferred<any>(), b = deferred<any>()
+    mockGet.mockImplementation(async (url: string) => {
+      if (url.endsWith('/servants/summary')) return summary
+      if (url.includes('/servants/s1/history')) return a.promise
+      if (url.includes('/servants/s5/history')) return b.promise
+      return []
+    })
+    return { a, b }
+  }
+
+  it('ignores a late response for a servant the user moved on from', async () => {
+    const { a, b } = setup()
+    render(<ServantsInsights lang="en" />)
+    fireEvent.click(await screen.findByTestId('servant-row-s1'))
+    fireEvent.click(screen.getByRole('button', { name: /close/i }))
+    fireEvent.click(await screen.findByTestId('servant-row-s5'))
+    b.resolve(historyFor('s5', 'Beta Person'))
+    expect(await screen.findByText('Group of Beta Person')).toBeInTheDocument()
+    a.resolve(historyFor('s1', 'Mina George'))
+    await new Promise(r => setTimeout(r, 20))
+    expect(screen.queryByText('Group of Mina George')).not.toBeInTheDocument()
+    expect(screen.getByText('Group of Beta Person')).toBeInTheDocument()
+  })
+
+  it('ignores a late error for a servant the user moved on from', async () => {
+    const { a, b } = setup()
+    render(<ServantsInsights lang="en" />)
+    fireEvent.click(await screen.findByTestId('servant-row-s1'))
+    fireEvent.click(screen.getByRole('button', { name: /close/i }))
+    fireEvent.click(await screen.findByTestId('servant-row-s5'))
+    b.resolve(historyFor('s5', 'Beta Person'))
+    await screen.findByText('Group of Beta Person')
+    a.reject(new Error('stale failure'))
+    await new Promise(r => setTimeout(r, 20))
+    expect(screen.queryByText('stale failure')).not.toBeInTheDocument()
+    expect(screen.getByText('Group of Beta Person')).toBeInTheDocument()
+  })
+
+  it('a response that lands after the drawer was closed does not reopen or fill it', async () => {
+    const { a } = setup()
+    render(<ServantsInsights lang="en" />)
+    fireEvent.click(await screen.findByTestId('servant-row-s1'))
+    fireEvent.click(screen.getByRole('button', { name: /close/i }))
+    a.resolve(historyFor('s1', 'Mina George'))
+    await new Promise(r => setTimeout(r, 20))
+    expect(screen.queryByTestId('history-record')).not.toBeInTheDocument()
+  })
+
+  it('history error shows the message and Retry reloads it', async () => {
+    let calls = 0
+    mockGet.mockImplementation(async (url: string) => {
+      if (url.endsWith('/servants/summary')) return summary
+      if (url.includes('/history')) { if (++calls === 1) throw new Error('History unavailable'); return history }
+      return []
+    })
+    render(<ServantsInsights lang="en" />)
+    fireEvent.click(await screen.findByTestId('servant-row-s1'))
+    expect(await screen.findByText('History unavailable')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /retry/i }))
+    expect(await screen.findAllByTestId('history-record')).toHaveLength(2)
+    expect(screen.queryByText('History unavailable')).not.toBeInTheDocument()
+  })
+
+  it('closing the drawer removes the history', async () => {
+    render(<ServantsInsights lang="en" />)
+    fireEvent.click(await screen.findByTestId('servant-row-s1'))
+    await screen.findAllByTestId('history-record')
+    fireEvent.click(screen.getByRole('button', { name: /close/i }))
+    await waitFor(() => expect(screen.queryByTestId('history-record')).not.toBeInTheDocument())
+  })
+
+  it('shows the contact log for someone else but not on the viewer\'s own history', async () => {
+    localStorage.setItem('user', JSON.stringify({ id: 's1' }))
+    try {
+      render(<ServantsInsights lang="en" />)
+      fireEvent.click(await screen.findByTestId('servant-row-s1')) // own history: history.servant.id === 's1'
+      await screen.findAllByTestId('history-record')
+      expect(screen.queryByText(/contact log/i)).not.toBeInTheDocument()
+      expect(screen.queryByText("Nobody has reached out yet")).not.toBeInTheDocument()
+    } finally {
+      localStorage.removeItem('user')
+    }
+    // Someone else (no matching logged-in user): the log is shown.
+    cleanup()
+    render(<ServantsInsights lang="en" />)
+    fireEvent.click(await screen.findByTestId('servant-row-s1'))
+    expect(await screen.findByText(/contact log/i)).toBeInTheDocument()
+  })
+})
+
 describe('InsightsClient deep link', () => {
   it('?tab=servants opens the Servants tab', async () => {
     state.search = 'tab=servants'
     render(<InsightsClient />)
     expect((await screen.findAllByText('Sami Ali')).length).toBeGreaterThan(0)
     expect(screen.getByRole('tab', { name: /servants/i })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('?tab=bogus falls back to the Students tab', async () => {
+    state.search = 'tab=bogus'
+    render(<InsightsClient />)
+    await waitFor(() => expect(screen.getByRole('tab', { name: /students/i })).toHaveAttribute('aria-selected', 'true'))
+    expect(mockGet.mock.calls.some(c => String(c[0]).includes('/servants/summary'))).toBe(false)
   })
 })
