@@ -42,7 +42,7 @@ describe('AttendanceController.updateSession', () => {
 
 describe('AttendanceController servant insights routes', () => {
   const insights = {
-    getSummary: jest.fn().mockResolvedValue([{ servantId: 's1' }]),
+    getSummary: jest.fn().mockResolvedValue({ viewer: { canFollowUp: true }, servants: [{ servantId: 's1' }] }),
     getHistory: jest.fn().mockResolvedValue({ servant: { id: 's1' } }),
     addFollowUp: jest.fn().mockResolvedValue({ id: 'f1', contactedAt: 'now' }),
     searchRoster: jest.fn().mockResolvedValue([{ id: 's1', name: 'Anna X' }]),
@@ -53,13 +53,25 @@ describe('AttendanceController servant insights routes', () => {
   beforeEach(() => jest.clearAllMocks());
 
   it('GET servants/summary passes the user and the group/level filters', async () => {
-    await expect(controller.getServantSummary(req, 'g1', 'l1')).resolves.toEqual([{ servantId: 's1' }]);
+    await expect(controller.getServantSummary(req, 'g1', 'l1')).resolves.toEqual({ viewer: { canFollowUp: true }, servants: [{ servantId: 's1' }] });
     expect(insights.getSummary).toHaveBeenCalledWith(req.user, { groupId: 'g1', levelId: 'l1' });
   });
 
   it('GET servants/roster-search passes the user and the query', async () => {
     await expect(controller.searchServantRoster(req, 'ann')).resolves.toEqual([{ id: 's1', name: 'Anna X' }]);
     expect(insights.searchRoster).toHaveBeenCalledWith(req.user, 'ann');
+  });
+
+  it('GET servants/roster-search takes the first of a repeated ?q=a&q=b and ignores non-strings', async () => {
+    await controller.searchServantRoster(req, ['ann', 'bob'] as any);
+    expect(insights.searchRoster).toHaveBeenLastCalledWith(req.user, 'ann');
+    await controller.searchServantRoster(req, { x: 'y' } as any);
+    expect(insights.searchRoster).toHaveBeenLastCalledWith(req.user, '');
+  });
+
+  it('GET servants/roster-search trims and caps q at 100 characters', async () => {
+    await controller.searchServantRoster(req, `  ${'a'.repeat(150)}  `);
+    expect(insights.searchRoster).toHaveBeenLastCalledWith(req.user, 'a'.repeat(100));
   });
 
   it('GET servants/roster-search treats a missing q as empty', async () => {

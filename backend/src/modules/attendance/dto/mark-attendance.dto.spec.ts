@@ -21,3 +21,28 @@ describe('servantRecords status validation', () => {
     expect(await validate(finalize('maybe'))).not.toEqual([]);
   });
 });
+
+describe('servantRecords size limits', () => {
+  const entry = (note?: unknown) => ({ servantId: ID, status: 'present', ...(note === undefined ? {} : { note }) });
+  const mark = (servantRecords: unknown[]) => plainToInstance(MarkAttendanceDto, { records: [], recordedBy: ID, servantRecords });
+  const finalize = (servantRecords: unknown[]) => plainToInstance(FinalizeAttendanceDto, { servantRecords });
+
+  it('accepts a note of exactly 1000 chars and rejects 1001', async () => {
+    expect(await validate(mark([entry('x'.repeat(1000))]))).toEqual([]);
+    expect(await validate(finalize([entry('x'.repeat(1000))]))).toEqual([]);
+    expect(await validate(mark([entry('x'.repeat(1001))]))).not.toEqual([]);
+    expect(await validate(finalize([entry('x'.repeat(1001))]))).not.toEqual([]);
+  });
+
+  it('still accepts a null note (clears it)', async () => {
+    expect(await validate(mark([entry(null)]))).toEqual([]);
+  });
+
+  it('accepts 200 servant records and rejects 201 on both DTOs', async () => {
+    const many = (n: number) => Array.from({ length: n }, () => entry());
+    expect(await validate(mark(many(200)))).toEqual([]);
+    expect(await validate(finalize(many(200)))).toEqual([]);
+    expect(await validate(mark(many(201)))).not.toEqual([]);
+    expect(await validate(finalize(many(201)))).not.toEqual([]);
+  });
+});

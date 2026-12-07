@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException, ConflictException, ForbiddenException, Inject, forwardRef } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, BadRequestException, ConflictException, ForbiddenException, Inject, forwardRef } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { localToday } from '../../common/utils/birthday';
 import { zonedTimeToUtc } from '../../common/utils/timezone';
@@ -36,6 +36,8 @@ export const MISSED_LOOKBACK_DAYS = 7;
 
 @Injectable()
 export class AttendanceService {
+  private readonly logger = new Logger(AttendanceService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private schoolResolver: SchoolResolver,
@@ -194,8 +196,9 @@ export class AttendanceService {
       });
       passedStudentIds = passes.map(x => x.studentId);
     }
-    // Servant attendance is taken on class sessions only.
-    const servantRoster = (session.type ?? 'class') === 'class' ? await this.servantAttendance.getRoster(session) : [];
+    // Servant attendance is taken on class sessions only. Other types omit the key, so clients show no servant strip.
+    if ((session.type ?? 'class') !== 'class') return { ...session, subjectItem, passedStudentIds };
+    const servantRoster = await this.servantAttendance.getRoster(session);
     return { ...session, subjectItem, passedStudentIds, servantRoster };
   }
 
@@ -1011,8 +1014,8 @@ export class AttendanceService {
     const isClass = (session.type ?? 'class') === 'class';
     const recordedBy = (!isClass && user?.id) || dto.recordedBy || session.servantId;
 
-    // Validate servant ids BEFORE any write: an invalid id must save nothing, students included.
-    const servantRecords = dto.servantRecords ?? [];
+    // Class sessions only. Validate servant ids BEFORE any write: an invalid id must save nothing, students included.
+    const servantRecords = isClass ? (dto.servantRecords ?? []) : [];
     const servantUpserts = servantRecords.length > 0
       ? await this.servantAttendance.buildUpserts(session, servantRecords, recordedBy)
       : [];
@@ -1034,17 +1037,8 @@ export class AttendanceService {
       ...servantUpserts,
     ]);
 
-    if (servantRecords.length > 0) {
-      // After the commit, so edits by someone other than the owner are traceable.
-      await this.audit.log({
-        schoolId: session.schoolId,
-        userId: recordedBy,
-        action: 'UPDATE',
-        entityType: 'servant_attendance',
-        entityId: sessionId,
-        newValues: Object.fromEntries(servantRecords.map(r => [r.servantId, r.status])),
-      });
-    }
+    // After the commit, so edits by someone other than the owner are traceable.
+    await this.auditServantRecords(session.schoolId, sessionId, servantRecords, user?.id ?? recordedBy);
 
     this.runMarkSideEffects(session, sessionId, records, recordedBy, previousStatus);
 
@@ -1058,6 +1052,10 @@ export class AttendanceService {
    * Anyone still `unmarked` when a session is finalized is saved as absent, in
    * the same transaction. Classes: anything other than present/late/excused
    * counts as absent. Liturgy and events: anything other than present.
+   *
+   * Expected servants nobody marked are auto-absented only when the caller sent
+   * `servantRecords` (the Mark screen always does, possibly empty); without it
+   * servants are left untouched.
    */
   async finalizeSession(sessionId: string, dto: FinalizeAttendanceDto, user?: { id: string }) {
     const session = await this.prisma.attendanceSession.findUnique({ where: { id: sessionId } });
@@ -1073,6 +1071,9 @@ export class AttendanceService {
 
     // Class sessions only: validate servant ids BEFORE any write, so an invalid id saves nothing, students included.
     const servantRecords = isClass ? (dto.servantRecords ?? []) : [];
+    // Servants are only auto-absented for a servant-aware caller: the Mark screen always sends the array
+    // (possibly empty) when a roster exists. Without it (old bundle, End class, other clients) servants are untouched.
+    const servantAware = isClass && dto.servantRecords !== undefined;
     const servantUpserts = servantRecords.length > 0
       ? await this.servantAttendance.buildUpserts(session, servantRecords, recordedBy)
       : [];
@@ -1095,7 +1096,7 @@ export class AttendanceService {
     const unmarkedCount = autoAbsentIds.length;
 
     // Expected servants nobody marked become absent in this same transaction (spec section 7).
-    const servantFinalize = isClass
+    const servantFinalize = servantAware
       ? await this.servantAttendance.buildFinalizeOps(
           session,
           servantRecords.filter(r => r.status !== 'unmarked').map(r => r.servantId),
@@ -1133,27 +1134,18 @@ export class AttendanceService {
       }),
     ]);
 
-    await this.audit.log({
+    // The commit is done: an audit failure must never turn it into an error (or stop the notification below).
+    await this.warnOnFailure('finalize audit', () => this.audit.log({
       schoolId: session.schoolId,
       action: 'FINALIZE',
       entityType: 'attendance_session',
       entityId: sessionId,
       oldValues: { status: session.status },
       newValues: { status: 'completed', type, autoMarkedAbsent: unmarkedCount },
-    });
-
-    if (servantRecords.length > 0) {
-      await this.audit.log({
-        schoolId: session.schoolId,
-        userId: recordedBy,
-        action: 'UPDATE',
-        entityType: 'servant_attendance',
-        entityId: sessionId,
-        newValues: Object.fromEntries(servantRecords.map(r => [r.servantId, r.status])),
-      });
-    }
+    }));
+    await this.warnOnFailure('servant audit', () => this.auditServantRecords(session.schoolId, sessionId, servantRecords, user?.id ?? recordedBy));
     if (servantFinalize.autoAbsentIds.length > 0) {
-      await this.servantAttendance.logAutoAbsent(session, servantFinalize.autoAbsentIds, recordedBy);
+      await this.warnOnFailure('servant auto-absent audit', () => this.servantAttendance.logAutoAbsent(session, servantFinalize.autoAbsentIds, user?.id ?? recordedBy));
     }
 
     // Auto-absent students count like any other absence (badges, 3-in-a-row parent alert).
@@ -1162,10 +1154,42 @@ export class AttendanceService {
     if (isClass) {
       this.sendPracticeGuideNotifications(sessionId).catch(() => {});
       // The finalize has committed: tell leaders and priests about servants on a missed streak.
-      void this.servantAttendance.notifyAbsences(sessionId).catch(() => {});
+      this.notifyServantAbsences(sessionId);
     }
 
     return this.getSessionById(sessionId);
+  }
+
+  /** One audit entry for the servant marks of a save (no-op when there are none). */
+  private async auditServantRecords(
+    schoolId: string,
+    sessionId: string,
+    servantRecords: Array<{ servantId: string; status: string }>,
+    actorId: string,
+  ): Promise<void> {
+    if (servantRecords.length === 0) return;
+    await this.audit.log({
+      schoolId,
+      userId: actorId,
+      action: 'UPDATE',
+      entityType: 'servant_attendance',
+      entityId: sessionId,
+      newValues: Object.fromEntries(servantRecords.map(r => [r.servantId, r.status])),
+    });
+  }
+
+  /** Runs a best-effort post-commit step; a failure is logged, never thrown. */
+  private async warnOnFailure(label: string, fn: () => Promise<unknown>): Promise<void> {
+    try {
+      await fn();
+    } catch (e) {
+      this.logger.warn(`${label} failed: ${(e as Error)?.message ?? e}`);
+    }
+  }
+
+  /** Fire-and-forget: tell leaders and priests about servants on a missed streak. */
+  private notifyServantAbsences(sessionId: string): void {
+    void this.servantAttendance.notifyAbsences(sessionId).catch(e => this.logger.warn(`servant absence notification failed: ${(e as Error)?.message ?? e}`));
   }
 
   /**
@@ -2229,9 +2253,10 @@ export class AttendanceService {
     // Completing a session by status change also saves unmarked students as absent.
     if (statusChanged && dto.status === 'completed') {
       await this.markUnmarkedAbsent(updated, user?.id || session.servantId);
-      // Servants expected on the class and still unmarked are recorded absent too.
-      await this.servantAttendance.finalizeServants(id, user?.id || session.servantId);
-      if ((updated.type ?? 'class') === 'class') void this.servantAttendance.notifyAbsences(id).catch(() => {});
+      // Servants are NOT auto-absented here: this path (End class, the status select) has no servant UI, so
+      // nobody could review who would be recorded absent. Only the Mark screen's finalize does that.
+      // Tell leaders about absences people actually marked (it reads existing records only).
+      if ((updated.type ?? 'class') === 'class') this.notifyServantAbsences(id);
     }
 
     // When session is completed, notify parents of present students with practice guide

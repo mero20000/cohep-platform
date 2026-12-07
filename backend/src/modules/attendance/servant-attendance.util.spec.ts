@@ -2,6 +2,7 @@ import {
   computeServantStats,
   needsCheckIn,
   isExpectedServant,
+  missedClassesPhraseAr,
   resolveAssignmentGroupIds,
   RECORDABLE_ROLE_NAMES,
   SERVANT_ROLE_NAMES,
@@ -197,5 +198,16 @@ describe('resolveAssignmentGroupIds', () => {
     expect(await resolveAssignmentGroupIds(prisma, { groupId: 'g1', gradeId: 'gr1' }, 'sch')).toEqual(['g1']);
     const mismatch = makePrisma([]);
     expect(await resolveAssignmentGroupIds(mismatch, { groupId: 'g1', gradeId: 'gr1' }, 'sch')).toEqual([]);
+  });
+});
+
+describe('missedClassesPhraseAr', () => {
+  it('uses singular, dual, 3-10 plural and 11+ singular agreement', () => {
+    expect(missedClassesPhraseAr(1)).toBe('آخر حصة');
+    expect(missedClassesPhraseAr(2)).toBe('آخر حصتين');
+    expect(missedClassesPhraseAr(3)).toBe('آخر 3 حصص');
+    expect(missedClassesPhraseAr(10)).toBe('آخر 10 حصص');
+    expect(missedClassesPhraseAr(11)).toBe('آخر 11 حصة');
+    expect(missedClassesPhraseAr(25)).toBe('آخر 25 حصة');
   });
 });

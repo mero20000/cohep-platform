@@ -141,3 +141,13 @@ export async function resolveAssignmentGroupIds(
 
   return groupIds;
 }
+
+/**
+ * "Last N classes" in Arabic with correct number agreement (mirrors the frontend missedLabel):
+ * 1 singular, 2 dual, 3-10 plural, 11+ singular again.
+ */
+export function missedClassesPhraseAr(n: number): string {
+  if (n === 1) return 'آخر حصة';
+  if (n === 2) return 'آخر حصتين';
+  return n <= 10 ? `آخر ${n} حصص` : `آخر ${n} حصة`;
+}

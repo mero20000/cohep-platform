@@ -143,6 +143,30 @@ describe('ServantsService.listServants', () => {
       expect(result.find(r => r.id === 'u2')!.attendanceRate).toBeNull();
     });
 
+    describe('who sees whose rate', () => {
+      const withRates = () => {
+        prisma.user.findMany.mockResolvedValue([S({ id: 'me' }), S({ id: 'peer' })]);
+        prisma.servantAttendanceRecord.findMany.mockResolvedValue([
+          { servantId: 'me', status: 'present', attendanceSession: { scheduledDate: daysAgo(7) } },
+          { servantId: 'peer', status: 'absent', attendanceSession: { scheduledDate: daysAgo(7) } },
+        ]);
+      };
+
+      it('a plain servant sees their own rate and null for peers', async () => {
+        withRates();
+        const result = await service.listServants({ id: 'me', schoolId: 'school-1', roles: ['servant'] }, {});
+        expect(result.find(r => r.id === 'me')!.attendanceRate).toBe(100);
+        expect(result.find(r => r.id === 'peer')!.attendanceRate).toBeNull();
+      });
+
+      it.each(['admin', 'super_admin', 'principal', 'priest', 'group_leader', 'level_leader'])('%s sees every rate', async (role) => {
+        withRates();
+        const result = await service.listServants({ id: 'someone', schoolId: 'school-1', roles: [role] }, {});
+        expect(result.find(r => r.id === 'me')!.attendanceRate).toBe(100);
+        expect(result.find(r => r.id === 'peer')!.attendanceRate).toBe(0);
+      });
+    });
+
     it('reads records with one school-scoped query limited to completed, non-deleted class sessions', async () => {
       prisma.user.findMany.mockResolvedValue([S({ id: 'u1' }), S({ id: 'u2' }), S({ id: 'u3' })]);
 

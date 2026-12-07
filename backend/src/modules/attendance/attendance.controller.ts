@@ -35,8 +35,11 @@ export class AttendanceController {
 
   @Get('servants/roster-search')
   @ApiOperation({ summary: 'Search servants and priests school-wide by name (for adding a substitute)' })
-  async searchServantRoster(@Req() req: any, @Query('q') q?: string) {
-    return this.servantInsights.searchRoster(req.user, q ?? '');
+  async searchServantRoster(@Req() req: any, @Query('q') q?: string | string[]) {
+    // A repeated ?q=a&q=b arrives as an array, ?q[x]=y as an object: take the first string, never throw.
+    const first = Array.isArray(q) ? q[0] : q;
+    const query = typeof first === 'string' ? first.trim().slice(0, 100) : '';
+    return this.servantInsights.searchRoster(req.user, query);
   }
 
   @Get('servants/:id/history')

@@ -115,8 +115,8 @@ describe('ServantAttendanceInsightsService', () => {
       return row;
     });
     prismaMock.schoolGrade.findMany.mockResolvedValue([]);
-    prismaMock.group.findMany.mockResolvedValue([{ id: 'g1', name: 'Group One' }, { id: 'g2', name: 'Group Two' }]);
-    prismaMock.level.findMany.mockResolvedValue([{ id: 'l1', name: 'Level One' }, { id: 'l2', name: 'Level Two' }]);
+    prismaMock.group.findMany.mockResolvedValue([{ id: 'g1', name: 'Group One', nameAr: 'المجموعة الأولى' }, { id: 'g2', name: 'Group Two', nameAr: null }]);
+    prismaMock.level.findMany.mockResolvedValue([{ id: 'l1', name: 'Level One', nameAr: 'المستوى الأول' }, { id: 'l2', name: 'Level Two', nameAr: null }]);
 
     const module = await Test.createTestingModule({
       providers: [ServantAttendanceInsightsService, { provide: PrismaService, useValue: prismaMock }],
@@ -538,6 +538,21 @@ describe('ServantAttendanceInsightsService', () => {
     });
   });
 
+  describe('summary Arabic group and level names', () => {
+    it('rows carry groupNameAr / levelNameAr (null when none) and the lookups select nameAr', async () => {
+      users.push(
+        u('a', 'Anna', ['servant'], { groupId: 'g1', levelId: 'l1' }),
+        u('b', 'Boula', ['servant'], { groupId: 'g2', levelId: 'l2' }),
+      );
+      const rows = await rowsOf(school, {});
+      const byId = Object.fromEntries(rows.map((r) => [r.servantId, r]));
+      expect(byId.a).toEqual(expect.objectContaining({ groupName: 'Group One', groupNameAr: 'المجموعة الأولى', levelName: 'Level One', levelNameAr: 'المستوى الأول' }));
+      expect(byId.b).toEqual(expect.objectContaining({ groupName: 'Group Two', groupNameAr: null, levelName: 'Level Two', levelNameAr: null }));
+      expect(prismaMock.group.findMany.mock.calls[0][0].select).toEqual({ id: true, name: true, nameAr: true });
+      expect(prismaMock.level.findMany.mock.calls[0][0].select).toEqual({ id: true, name: true, nameAr: true });
+    });
+  });
+
   describe('searchRoster', () => {
     beforeEach(() => {
       users.push(
@@ -586,6 +601,19 @@ describe('ServantAttendanceInsightsService', () => {
       ]);
       const select = prismaMock.user.findMany.mock.calls[0][0].select;
       expect(select).toEqual(expect.objectContaining({ firstNameAr: true, lastNameAr: true }));
+    });
+
+    it('a repeated ?q=a&q=b (array) or an object does not throw: only a string is searched', async () => {
+      await expect(service.searchRoster(school, ['ann', 'bob'] as any)).resolves.toEqual(expect.any(Array));
+      await expect(service.searchRoster(school, { a: 'b' } as any)).resolves.toEqual([]);
+      await expect(service.searchRoster(school, undefined as any)).resolves.toEqual([]);
+    });
+
+    it('caps the query at 100 characters', async () => {
+      await service.searchRoster(school, 'a'.repeat(150));
+      const where = prismaMock.user.findMany.mock.calls[0][0].where;
+      expect(where.AND).toHaveLength(1);
+      expect(where.AND[0].OR[0].firstName.contains).toHaveLength(100);
     });
 
     it('takes the school from the user lookup when the token has none', async () => {

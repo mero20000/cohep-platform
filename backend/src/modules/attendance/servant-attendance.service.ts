@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
@@ -12,6 +12,7 @@ import {
   ServantStatus,
   computeServantStats,
   isExpectedServant,
+  missedClassesPhraseAr,
   resolveAssignmentGroupIds,
 } from './servant-attendance.util';
 
@@ -39,6 +40,8 @@ export interface RosterSession {
 /** A leader or priest is told about a given servant at most once in this window. */
 const ABSENCE_NOTIFY_WINDOW_MS = 7 * 24 * 3600 * 1000;
 
+const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
 const USER_SELECT = {
   id: true,
   firstName: true,
@@ -50,6 +53,8 @@ const USER_SELECT = {
 
 @Injectable()
 export class ServantAttendanceService {
+  private readonly logger = new Logger(ServantAttendanceService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
@@ -267,10 +272,12 @@ export class ServantAttendanceService {
   }
 
   /**
-   * Finalize through the plain status update (PUT sessions/:id, status
-   * 'completed'): records unmarked expected servants absent. The Mark screen's
-   * Save & Finalize does the same inside AttendanceService.finalizeSession's
-   * own transaction, using buildFinalizeOps.
+   * Standalone variant of the auto-absent step (builds and runs it, then audits).
+   * Deliberately NOT called from the plain status update (PUT sessions/:id,
+   * status 'completed'): that path has no servant UI, so nobody would see who
+   * gets recorded absent. Only the Mark screen's Save & Finalize auto-absents,
+   * inside AttendanceService.finalizeSession's own transaction (buildFinalizeOps),
+   * and only when the client sent servantRecords.
    */
   async finalizeServants(sessionId: string, actorId: string): Promise<{ autoAbsentIds: string[] }> {
     const session = await this.prisma.attendanceSession.findUnique({
@@ -338,12 +345,14 @@ export class ServantAttendanceService {
 
           candidates ??= await this.findAbsenceRecipientCandidates(session.schoolId);
           await this.notifyAbsenceRecipients(session, servant, stats.missedStreak, candidates, now);
-        } catch {
+        } catch (e) {
           // One servant failing must not stop the others.
+          this.logger.warn(`Absence notification for servant ${servantId} failed: ${errorMessage(e)}`);
         }
       }
-    } catch {
+    } catch (e) {
       // Notifications are best effort and must never affect a finalize.
+      this.logger.warn(`Servant absence notifications for session ${sessionId} failed: ${errorMessage(e)}`);
     }
   }
 
@@ -409,13 +418,14 @@ export class ServantAttendanceService {
           title: 'Servant missing from class',
           titleAr: 'خادم غائب عن الفصل',
           body: `${name} has missed the last ${streak} classes.`,
-          bodyAr: `${nameAr} لم يحضر آخر ${streak} فصول متتالية.`,
+          bodyAr: `${nameAr} لم يحضر ${missedClassesPhraseAr(streak)}.`,
           linkPath: '/dashboard/attendance/insights?tab=servants',
           referenceType: 'servant',
           referenceId: `${servant.id}:${session.id}`,
         });
-      } catch {
+      } catch (e) {
         // e.g. the same session notified twice (unique constraint); keep going.
+        this.logger.warn(`Absence notification to ${userId} about servant ${servant.id} failed: ${errorMessage(e)}`);
       }
     }
   }

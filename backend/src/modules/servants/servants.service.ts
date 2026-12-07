@@ -10,6 +10,8 @@ import { CLASS_SESSION_FILTER } from '../attendance/attendance-metrics';
 import { computeServantStats, ServantStatus } from '../attendance/servant-attendance.util';
 
 const SERVANT_ROLE_NAMES = ['servant', 'group_leader', 'level_leader'] as const;
+/** Roles that may see other servants' attendance rates; a plain servant sees only their own. */
+const ATTENDANCE_RATE_VIEWER_ROLES = ['admin', 'super_admin', 'principal', 'priest', 'group_leader', 'level_leader'];
 
 // Roles (besides the servant themselves) that may open another servant's profile.
 const PROFILE_VIEWER_ROLES = ['super_admin', 'admin', 'principal', 'level_leader'];
@@ -253,6 +255,7 @@ export class ServantsService {
       }
     }
     const now = new Date();
+    const canSeeRates = (user.roles ?? []).some((r: string) => ATTENDANCE_RATE_VIEWER_ROLES.includes(r));
 
     return filtered.map((u: any) => {
       const meta = (u.metadata as any) || {};
@@ -273,8 +276,9 @@ export class ServantsService {
         levelId: meta.levelId,
         levelName: level?.name,
         levelNameAr: level?.nameAr,
-        // null = no countable records in the window ("nothing to measure"), not 0%.
-        attendanceRate: computeServantStats(recordsByServant.get(u.id) ?? [], now).rate,
+        // null = no countable records in the window ("nothing to measure"), not 0%. Also null when the
+        // viewer may not see this person's rate (a plain servant sees only their own).
+        attendanceRate: canSeeRates || u.id === user.id ? computeServantStats(recordsByServant.get(u.id) ?? [], now).rate : null,
         studentsManaged: 0, // Placeholder: calculated from group students
         role: u.userRoles?.[0]?.role?.name,
       };

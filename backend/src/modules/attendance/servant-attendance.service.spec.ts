@@ -1,5 +1,5 @@
 import { Test } from '@nestjs/testing';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, Logger } from '@nestjs/common';
 import { ServantAttendanceService } from './servant-attendance.service';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
@@ -662,6 +662,58 @@ describe('ServantAttendanceService', () => {
     it('never throws, even when a query fails', async () => {
       prismaMock.attendanceSession.findUnique.mockRejectedValue(new Error('db down'));
       await expect(service.notifyAbsences('sess-1')).resolves.toBeUndefined();
+    });
+
+    describe('failures are logged, not swallowed', () => {
+      let warn: jest.SpyInstance;
+      beforeEach(() => { warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined); });
+      afterEach(() => warn.mockRestore());
+
+      it('warns when the whole run fails', async () => {
+        prismaMock.attendanceSession.findUnique.mockRejectedValue(new Error('db down'));
+        await service.notifyAbsences('sess-1');
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('db down'));
+      });
+
+      it('warns when one recipient fails and still notifies the others', async () => {
+        arrange();
+        notificationsMock.createNotification.mockRejectedValueOnce(new Error('insert failed')).mockResolvedValue({ id: 'n' });
+        await service.notifyAbsences('sess-1');
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('insert failed'));
+        expect(notificationsMock.createNotification).toHaveBeenCalledTimes(3);
+      });
+
+      it('warns when one servant fails and still handles the next', async () => {
+        arrange({ sessionRecords: [{ servantId: 'sv1', status: 'absent' }, { servantId: 'sv2', status: 'absent' }] });
+        const sv2 = { ...u('sv2', 'Mina', { groupId: 'g1', levelId: 'l1' }) };
+        prismaMock.user.findMany.mockImplementation(async ({ where }: any) =>
+          where.id ? [servant, sv2] : [roleUser('pr', 'priest')]);
+        prismaMock.servantAttendanceRecord.findMany.mockImplementation(async ({ where }: any) =>
+          where.attendanceSessionId
+            ? [{ servantId: 'sv1', status: 'absent' }, { servantId: 'sv2', status: 'absent' }]
+            : ['sv1', 'sv2'].flatMap((id) => [
+                { servantId: id, status: 'absent', attendanceSession: { scheduledDate: day(20) } },
+                { servantId: id, status: 'absent', attendanceSession: { scheduledDate: day(13) } },
+              ]));
+        notificationsMock.createNotification.mockRejectedValueOnce(new Error('first one fails')).mockResolvedValue({ id: 'n' });
+        await service.notifyAbsences('sess-1');
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('first one fails'));
+        expect(notificationsMock.createNotification).toHaveBeenCalledTimes(2);
+      });
+    });
+
+    it.each([
+      [2, 'آخر حصتين'],
+      [3, 'آخر 3 حصص'],
+      [10, 'آخر 10 حصص'],
+      [11, 'آخر 11 حصة'],
+    ])('Arabic body for a streak of %i uses correct agreement (%s)', async (streak, phrase) => {
+      const history = Array.from({ length: streak }, (_, i) => rec('absent', 28 - i));
+      arrange({ history, candidates: [roleUser('pr', 'priest')] });
+      await service.notifyAbsences('sess-1');
+      const body = notificationsMock.createNotification.mock.calls[0][0].bodyAr;
+      expect(body).toBe(`سامي علي لم يحضر ${phrase}.`);
+      expect(body).not.toContain('فصول');
     });
   });
 });

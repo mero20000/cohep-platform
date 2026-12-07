@@ -25,8 +25,10 @@ export interface ServantSummaryRow {
   nameAr: string | null;
   groupId: string | null;
   groupName: string | null;
+  groupNameAr: string | null;
   levelId: string | null;
   levelName: string | null;
+  levelNameAr: string | null;
   stats: ServantStats;
   needsCheckIn: boolean;
   lastFollowUpAt: string | null;
@@ -69,6 +71,7 @@ export const canLogFollowUps = (roles: string[] | undefined): boolean =>
 
 const ROSTER_SEARCH_MIN_CHARS = 2;
 const ROSTER_SEARCH_LIMIT = 20;
+const ROSTER_SEARCH_MAX_CHARS = 100;
 const HISTORY_RECORD_LIMIT = 100;
 const HISTORY_FOLLOW_UP_LIMIT = 50;
 
@@ -196,9 +199,11 @@ export class ServantAttendanceInsightsService {
         name: displayName(s.user),
         nameAr: displayNameAr(s.user),
         groupId: s.groupId,
-        groupName: s.groupId ? groupNames.get(s.groupId) ?? null : null,
+        groupName: s.groupId ? groupNames.get(s.groupId)?.name ?? null : null,
+        groupNameAr: s.groupId ? groupNames.get(s.groupId)?.nameAr ?? null : null,
         levelId: s.levelId,
-        levelName: s.levelId ? levelNames.get(s.levelId) ?? null : null,
+        levelName: s.levelId ? levelNames.get(s.levelId)?.name ?? null : null,
+        levelNameAr: s.levelId ? levelNames.get(s.levelId)?.nameAr ?? null : null,
         stats,
         // The check-in list is for leaders; nobody sees a flag about themselves.
         needsCheckIn: isSelf || isViewer ? false : needsCheckIn(stats, lastFollowUp, now),
@@ -303,8 +308,10 @@ export class ServantAttendanceInsightsService {
     user: AuthUser,
     q: string,
   ): Promise<Array<{ id: string; name: string; firstName: string; lastName: string; firstNameAr: string | null; lastNameAr: string | null }>> {
-    const terms = (q ?? '').trim().split(/\s+/).filter(Boolean);
-    if ((q ?? '').trim().length < ROSTER_SEARCH_MIN_CHARS) return [];
+    // Only a string is searched (a repeated ?q= can arrive as an array); the length is capped.
+    const query = (typeof q === 'string' ? q : '').trim().slice(0, ROSTER_SEARCH_MAX_CHARS);
+    const terms = query.split(/\s+/).filter(Boolean);
+    if (query.length < ROSTER_SEARCH_MIN_CHARS) return [];
     const schoolId = await this.schoolIdOf(user);
 
     const users = await this.prisma.user.findMany({
@@ -413,13 +420,13 @@ export class ServantAttendanceInsightsService {
     }
   }
 
-  private async namesById(model: 'group' | 'level', ids: Array<string | null>): Promise<Map<string, string>> {
+  private async namesById(model: 'group' | 'level', ids: Array<string | null>): Promise<Map<string, { name: string; nameAr: string | null }>> {
     const unique = [...new Set(ids.filter((id): id is string => !!id))];
     if (unique.length === 0) return new Map();
-    const rows: Array<{ id: string; name: string }> = await (this.prisma[model] as any).findMany({
+    const rows: Array<{ id: string; name: string; nameAr?: string | null }> = await (this.prisma[model] as any).findMany({
       where: { id: { in: unique } },
-      select: { id: true, name: true },
+      select: { id: true, name: true, nameAr: true },
     });
-    return new Map(rows.map((r) => [r.id, r.name]));
+    return new Map(rows.map((r) => [r.id, { name: r.name, nameAr: r.nameAr ?? null }]));
   }
 }

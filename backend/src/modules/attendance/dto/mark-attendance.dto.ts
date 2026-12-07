@@ -1,6 +1,6 @@
 import {
   IsArray, IsString, IsUUID, IsEnum, IsOptional, ValidateNested,
-  IsNumber, Min, Max, IsBoolean,
+  IsNumber, Min, Max, IsBoolean, MaxLength, ArrayMaxSize,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
@@ -47,9 +47,13 @@ export class ServantRecordInputDto {
 
   // null explicitly clears an existing note; undefined leaves it untouched.
   @IsString()
+  @MaxLength(1000)
   @IsOptional()
   note?: string | null;
 }
+
+/** Most servant entries one save may carry (a school's whole roster, with room to spare). */
+export const MAX_SERVANT_RECORDS = 200;
 
 export class MarkAttendanceDto {
   @IsArray()
@@ -59,6 +63,7 @@ export class MarkAttendanceDto {
 
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(MAX_SERVANT_RECORDS)
   @ValidateNested({ each: true })
   @Type(() => ServantRecordInputDto)
   servantRecords?: ServantRecordInputDto[];
@@ -76,6 +81,7 @@ export class FinalizeAttendanceDto {
 
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(MAX_SERVANT_RECORDS)
   @ValidateNested({ each: true })
   @Type(() => ServantRecordInputDto)
   servantRecords?: ServantRecordInputDto[];
