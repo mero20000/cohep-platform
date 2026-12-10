@@ -4,6 +4,7 @@ import { createQueryWrapper, createTestQueryClient } from '@/test/query-wrapper'
 import { usePendingReviewCount, PENDING_REVIEW_BADGE_KEY } from '../use-pending-review-count'
 import { usePendingRegistrationsCount, PENDING_REGISTRATIONS_BADGE_KEY } from '../use-pending-registrations-count'
 import { useMySchoolQuery } from '../use-my-school'
+import { clearSessionCache, getSessionScope, registerSessionQueryClient } from '../session-scope'
 
 const mockGet = vi.fn()
 vi.mock('../http-client', () => ({ http: { get: (...a: unknown[]) => mockGet(...a) } }))
@@ -17,7 +18,7 @@ beforeEach(() => {
   mockGet.mockReset()
   schoolId = 'school-1'
   localStorage.clear()
-  localStorage.setItem('user', JSON.stringify({ roles: ['admin'], schoolId: 'school-1' }))
+  localStorage.setItem('user', JSON.stringify({ id: 'user-a', roles: ['admin'], schoolId: 'school-1' }))
 })
 
 describe('usePendingReviewCount', () => {
@@ -68,7 +69,7 @@ describe('usePendingReviewCount', () => {
     // Nothing is fetched before the view-as role is read, so no 'guest' count is ever requested.
     const fetched = client.getQueryCache().findAll({ queryKey: PENDING_REVIEW_BADGE_KEY })
       .filter(q => q.state.dataUpdatedAt > 0).map(q => q.queryKey)
-    expect(fetched).toEqual([['badge', 'pending-review', 'school-1', 'servant']])
+    expect(fetched).toEqual([['badge', 'pending-review', 'school-1', 'servant', 'user-a']])
     expect(callsTo('/assessments/pending-review/count')).toHaveLength(1)
   })
 
@@ -120,7 +121,7 @@ describe('usePendingRegistrationsCount', () => {
     const { result } = renderHook(() => usePendingRegistrationsCount(opts), { wrapper: createQueryWrapper(client) })
     await waitFor(() => expect(result.current).toBe(2))
     expect(client.getQueryCache().findAll({ queryKey: PENDING_REGISTRATIONS_BADGE_KEY }).map(q => q.queryKey))
-      .toEqual([['badge', 'pending-registrations', 'school-9', 'admin']])
+      .toEqual([['badge', 'pending-registrations', 'school-9', 'admin', 'user-a']])
     await act(() => client.invalidateQueries({ queryKey: PENDING_REGISTRATIONS_BADGE_KEY }))
     await waitFor(() => expect(result.current).toBe(1))
   })
@@ -148,5 +149,93 @@ describe('useMySchoolQuery', () => {
     const bad = renderHook(() => useMySchoolQuery(), { wrapper: createQueryWrapper(client) })
     await waitFor(() => expect(bad.result.current.isError).toBe(true))
     expect(callsTo('/users/schools/me')).toHaveLength(2)
+  })
+})
+
+// Logout and login are SPA navigations, so the root QueryClient outlives a session. Simulates a
+// second user signing in on the same tab within staleTime: the cache must not be reused.
+const signInAs = (id: string | null, token?: string) => {
+  localStorage.clear()
+  if (id) localStorage.setItem('user', JSON.stringify({ id, roles: ['admin'], schoolId: 'school-1' }))
+  if (token) localStorage.setItem('niangelos_token', token)
+}
+const jwtWithSub = (sub: string) =>
+  `h.${btoa(JSON.stringify({ sub })).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_')}.s`
+
+describe('session scoping', () => {
+  it('scopes by the stored user id, else the token subject (demo guest), else empty', () => {
+    signInAs('user-a')
+    expect(getSessionScope()).toBe('user-a')
+    signInAs(null, jwtWithSub('demo-guest'))
+    expect(getSessionScope()).toBe('demo-guest')
+    signInAs(null, 'not-a-jwt')
+    expect(getSessionScope()).toBe('')
+  })
+
+  it('refetches schools/me when another user signs in on the same client, even within staleTime', async () => {
+    mockGet.mockResolvedValueOnce({ name: 'School A' }).mockResolvedValueOnce({ name: 'School B' })
+    const client = createTestQueryClient()
+    const wrapper = createQueryWrapper(client)
+    const first = renderHook(() => useMySchoolQuery(), { wrapper })
+    await waitFor(() => expect(first.result.current.data).toEqual({ name: 'School A' }))
+    first.unmount() // logout: router.push('/auth/login') unmounts the shell
+
+    signInAs('user-b')
+    const second = renderHook(() => useMySchoolQuery(), { wrapper })
+    await waitFor(() => expect(second.result.current.data).toEqual({ name: 'School B' }))
+    expect(callsTo('/users/schools/me')).toHaveLength(2)
+  })
+
+  it('refetches schools/me when a staff user switches to the demo guest', async () => {
+    mockGet.mockResolvedValueOnce({ name: 'Real school' }).mockResolvedValueOnce({ name: 'Demo school' })
+    const client = createTestQueryClient()
+    const wrapper = createQueryWrapper(client)
+    const first = renderHook(() => useMySchoolQuery(), { wrapper })
+    await waitFor(() => expect(first.result.current.data).toEqual({ name: 'Real school' }))
+    first.unmount()
+
+    signInAs(null, jwtWithSub('demo-guest'))
+    const second = renderHook(() => useMySchoolQuery(), { wrapper })
+    await waitFor(() => expect(second.result.current.data).toEqual({ name: 'Demo school' }))
+  })
+
+  it('refetches both badge counts for a second user of the same school and role', async () => {
+    mockGet.mockImplementation((path: string) => {
+      const who = getSessionScope()
+      if (path === '/assessments/pending-review/count') return Promise.resolve({ count: who === 'user-a' ? 5 : 1 })
+      return Promise.resolve(who === 'user-a' ? [{ id: 'x' }, { id: 'y' }] : [])
+    })
+    const client = createTestQueryClient()
+    const wrapper = createQueryWrapper(client)
+    const useBadges = () => ({
+      review: usePendingReviewCount(true),
+      regs: usePendingRegistrationsCount({ enabled: true, schoolId: 'school-1', effectiveRole: 'admin' }),
+    })
+    const first = renderHook(useBadges, { wrapper })
+    await waitFor(() => expect(first.result.current).toEqual({ review: 5, regs: 2 }))
+    first.unmount()
+
+    signInAs('user-b')
+    const second = renderHook(useBadges, { wrapper })
+    await waitFor(() => expect(second.result.current).toEqual({ review: 1, regs: 0 }))
+    expect(callsTo('/assessments/pending-review/count')).toHaveLength(2)
+    expect(callsTo('/registrations')).toHaveLength(2)
+  })
+
+  it('clearSessionCache drops every cached query of the registered client, and is a no-op without one', async () => {
+    expect(() => clearSessionCache()).not.toThrow()
+    mockGet.mockResolvedValue({ name: 'School A' })
+    const client = createTestQueryClient()
+    registerSessionQueryClient(client)
+    try {
+      const { result, unmount } = renderHook(() => useMySchoolQuery(), { wrapper: createQueryWrapper(client) })
+      await waitFor(() => expect(result.current.data).toEqual({ name: 'School A' }))
+      unmount()
+      expect(client.getQueryCache().getAll()).not.toHaveLength(0)
+      clearSessionCache()
+      expect(client.getQueryCache().getAll()).toHaveLength(0)
+    } finally {
+      registerSessionQueryClient(null)
+    }
   })
 })

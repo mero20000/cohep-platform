@@ -22,6 +22,7 @@ import { usePermission } from '@/lib/use-permission'
 import { usePendingReviewCount } from '@/lib/use-pending-review-count'
 import { usePendingRegistrationsCount } from '@/lib/use-pending-registrations-count'
 import { useMySchoolQuery } from '@/lib/use-my-school'
+import { clearSessionCache } from '@/lib/session-scope'
 import { DashboardSidebar } from './dashboard/sidebar'
 import { DashboardHeader } from './dashboard/header'
 import { DashboardBanners } from './dashboard/banners'
@@ -413,6 +414,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     localStorage.removeItem('user')
     localStorage.removeItem('niangelos_active_school')
     setAppBadge(0)
+    clearSessionCache()
     router.push('/auth/login')
   }
 
