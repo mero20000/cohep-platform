@@ -15,7 +15,7 @@ describe('DashboardService', () => {
     school: { findUnique: jest.fn() },
     user: { findUnique: jest.fn() },
     attendanceSession: { findMany: jest.fn(), findFirst: jest.fn(), count: jest.fn() },
-    attendanceRecord: { findMany: jest.fn() },
+    attendanceRecord: { findMany: jest.fn(), groupBy: jest.fn() },
     group: { findMany: jest.fn(), findUnique: jest.fn() },
     student: { count: jest.fn(), findMany: jest.fn() },
     grade: { findMany: jest.fn() },
@@ -23,7 +23,7 @@ describe('DashboardService', () => {
     academicYear: { findFirst: jest.fn() },
     subjectItem: { findMany: jest.fn() },
     lessonProgress: { findMany: jest.fn() },
-    assessmentSubmission: { findMany: jest.fn() },
+    assessmentSubmission: { findMany: jest.fn(), count: jest.fn() },
     servantFollowUp: { findMany: jest.fn().mockResolvedValue([]), upsert: jest.fn() },
     systemConfig: { findUnique: jest.fn().mockResolvedValue(null) },
   };
@@ -53,6 +53,7 @@ describe('DashboardService', () => {
     prisma.group.findUnique.mockResolvedValue({ name: 'Group A' });
     prisma.grade.findMany.mockResolvedValue([]);
     prisma.attendanceRecord.findMany.mockResolvedValue([]);
+    prisma.attendanceRecord.groupBy.mockResolvedValue([]);
     prisma.academicYear.findFirst.mockResolvedValue(null); // → default activeDays [6, 0]
     prisma.subjectItem.findMany.mockResolvedValue([]);
     prisma.curriculumAllocation.findMany.mockResolvedValue([]);
@@ -338,7 +339,6 @@ describe('DashboardService', () => {
       const sat = saturdayNoon();
       const rec = (status: string) => ({ status, attendanceSession: { scheduledDate: sat } });
       prisma.attendanceRecord.findMany
-        .mockResolvedValueOnce([]) // all-time attendanceRecords (existing stat)
         .mockResolvedValueOnce([
           rec('present'),
           rec('present'),
@@ -361,11 +361,11 @@ describe('DashboardService', () => {
 
     it('filters the week query to the servant groups and the Sat-Sun window', async () => {
       mockMinistryBaseline();
-      prisma.attendanceRecord.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+      prisma.attendanceRecord.findMany.mockResolvedValueOnce([]);
 
       await service.getMine(user, schoolId, 'servant');
 
-      const weekCall = prisma.attendanceRecord.findMany.mock.calls[1][0];
+      const weekCall = prisma.attendanceRecord.findMany.mock.calls[0][0];
       expect(weekCall.where.student).toEqual({ deletedAt: null });
       expect(weekCall.where.attendanceSession).toMatchObject({
         schoolId,
@@ -379,7 +379,7 @@ describe('DashboardService', () => {
 
     it('returns attendanceRate 0 when there are no records this week', async () => {
       mockMinistryBaseline();
-      prisma.attendanceRecord.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+      prisma.attendanceRecord.findMany.mockResolvedValueOnce([]);
 
       const result: any = await service.getMine(user, schoolId, 'servant');
 
@@ -390,12 +390,11 @@ describe('DashboardService', () => {
     it('excludes unmarked records from ministry and week rate denominators', async () => {
       mockMinistryBaseline();
       const sat = saturdayNoon();
+      prisma.attendanceRecord.groupBy.mockResolvedValueOnce([
+        { status: 'present', _count: { _all: 1 } },
+        { status: 'unmarked', _count: { _all: 2 } },
+      ]); // all-time, counted per status in the database
       prisma.attendanceRecord.findMany
-        .mockResolvedValueOnce([
-          { status: 'present' },
-          { status: 'unmarked' },
-          { status: 'unmarked' },
-        ]) // all-time
         .mockResolvedValueOnce([
           { status: 'present', attendanceSession: { scheduledDate: sat } },
           { status: 'unmarked', attendanceSession: { scheduledDate: sat } },
@@ -415,7 +414,6 @@ describe('DashboardService', () => {
       wed.setHours(12, 0, 0, 0);
       const sat = saturdayNoon();
       prisma.attendanceRecord.findMany
-        .mockResolvedValueOnce([])
         .mockResolvedValueOnce([
           { status: 'present', attendanceSession: { scheduledDate: wed } },
           { status: 'present', attendanceSession: { scheduledDate: sat } },
@@ -435,9 +433,9 @@ describe('DashboardService', () => {
       const sessionWhere = prisma.attendanceSession.findMany.mock.calls[0][0].where;
       expect(sessionWhere.deletedAt).toBeNull();
       expect(sessionWhere.status).toBe('scheduled');
-      const allTimeCall = prisma.attendanceRecord.findMany.mock.calls[0][0];
+      const allTimeCall = prisma.attendanceRecord.groupBy.mock.calls[0][0];
       expect(allTimeCall.where.attendanceSession.deletedAt).toBeNull();
-      const weekCall = prisma.attendanceRecord.findMany.mock.calls[1][0];
+      const weekCall = prisma.attendanceRecord.findMany.mock.calls[0][0];
       expect(weekCall.where.attendanceSession.deletedAt).toBeNull();
     });
 
@@ -909,6 +907,234 @@ describe('DashboardService', () => {
       const byId = Object.fromEntries(result.roster.map((r: any) => [r.studentId, r.followUp]));
       expect(byId.s1).toMatchObject({ done: true, note: 'ok' });
       expect(byId.s2).toMatchObject({ done: false });
+    });
+  });
+
+  describe('secondary views — counted in SQL, folded queries', () => {
+    /** A database where every query returns an empty/neutral result unless the test overrides it. */
+    function neutralDb(overrides: Record<string, any> = {}) {
+      const defaults: Record<string, any> = { findMany: [], count: 0, findUnique: null, findFirst: null, groupBy: [], aggregate: { _sum: { amount: null } } };
+      const cache: Record<string, any> = {};
+      const model = (name: string) =>
+        new Proxy({}, {
+          get: (_t, method: string) => {
+            const key = `${name}.${method}`;
+            if (!cache[key]) cache[key] = overrides[key] ?? jest.fn().mockResolvedValue(defaults[method] ?? null);
+            return cache[key];
+          },
+        });
+      return new Proxy({}, { get: (_t, name: string) => model(name) }) as any;
+    }
+    const svcFor = (db: any) => new DashboardService(db, { resolve: jest.fn().mockResolvedValue(schoolId) } as any);
+    const tally = (counts: Record<string, number>) => Object.entries(counts).map(([status, n]) => ({ status, _count: { _all: n } }));
+
+    describe('getMine ministry view', () => {
+      it('computes the all-time rate from per-status counts with the same filters, and counts group students in SQL', async () => {
+        const db = neutralDb({
+          'user.findUnique': jest.fn().mockResolvedValue({ metadata: { groupId: 'g1', gradeId: 'gr1', teachingGender: 'female' } }),
+          'attendanceRecord.groupBy': jest.fn().mockResolvedValue(tally({ present: 6, late: 1, absent: 3, excused: 4, unmarked: 9 })),
+          'group.findMany': jest.fn().mockResolvedValue([{ id: 'g1', name: 'Group A', nameAr: null, _count: { students: 12 } }]),
+        });
+
+        const result: any = await svcFor(db).getMine(user, schoolId, 'servant');
+
+        expect(result.attendanceRate).toBe(70); // (6+1)/(6+1+3); excused and unmarked are neutral
+        expect(db.attendanceRecord.groupBy).toHaveBeenCalledWith({
+          by: ['status'],
+          where: {
+            attendanceSession: { schoolId, groupId: { in: ['g1'] }, type: 'class', deletedAt: null },
+            student: { deletedAt: null },
+          },
+          _count: { _all: true },
+        });
+        // Only the bounded week query still reads rows.
+        expect(db.attendanceRecord.findMany).toHaveBeenCalledTimes(1);
+        expect(db.attendanceRecord.findMany.mock.calls[0][0].where.attendanceSession.scheduledDate).toBeDefined();
+
+        const groupArgs = db.group.findMany.mock.calls.find((c: any[]) => c[0]?.select?._count)[0];
+        expect(groupArgs.select.students).toBeUndefined();
+        expect(groupArgs.select._count.select.students.where).toEqual({
+          deletedAt: null, status: 'active', gradeId: 'gr1', gender: 'female',
+        });
+        expect(result.groups).toEqual([{ id: 'g1', name: 'Group A', studentCount: 12 }]);
+      });
+    });
+
+    describe('getLevelReport / getGroupReport', () => {
+      const students = [
+        { id: 's1', groupId: 'g1', firstName: 'A', lastName: 'B', firstNameAr: null, lastNameAr: null },
+        { id: 's2', groupId: 'g2', firstName: 'C', lastName: 'D', firstNameAr: null, lastNameAr: null },
+      ];
+
+      it('level report counts servants, submissions and attendance statuses in the database', async () => {
+        const db = neutralDb({
+          'student.findMany': jest.fn().mockResolvedValue(students),
+          'user.count': jest.fn().mockResolvedValue(3),
+          'assessmentSubmission.count': jest.fn().mockResolvedValue(5),
+          'attendanceRecord.groupBy': jest.fn().mockResolvedValue(tally({ present: 3, absent: 1, unmarked: 7 })),
+        });
+
+        const report: any = await svcFor(db).getLevelReport({ metadata: { levelId: 'l1' } }, schoolId);
+
+        expect(report).toMatchObject({ totalStudents: 2, totalServants: 3, totalGroups: 2, attendanceRate: 75, assessmentCompletionRate: 50 });
+        expect(db.user.count).toHaveBeenCalledWith({
+          where: { schoolId, metadata: { path: ['levelId'], equals: 'l1' }, deletedAt: null },
+        });
+        expect(db.assessmentSubmission.count).toHaveBeenCalledWith({ where: { studentId: { in: ['s1', 's2'] } } });
+        // No type:'class' filter here: the where clause is unchanged from the row-loading version.
+        expect(db.attendanceRecord.groupBy).toHaveBeenCalledWith({
+          by: ['status'],
+          where: { attendanceSession: { schoolId, groupId: { in: ['g1', 'g2'] }, deletedAt: null } },
+          _count: { _all: true },
+        });
+        expect(db.attendanceRecord.findMany).not.toHaveBeenCalled();
+        expect(db.assessmentSubmission.findMany).not.toHaveBeenCalled();
+        expect(db.user.findMany).not.toHaveBeenCalled();
+      });
+
+      it('group report counts submissions and attendance statuses in the database', async () => {
+        const db = neutralDb({
+          'student.findMany': jest.fn().mockResolvedValue(students),
+          'assessmentSubmission.count': jest.fn().mockResolvedValue(1),
+          'attendanceRecord.groupBy': jest.fn().mockResolvedValue(tally({ present: 1, late: 1, excused: 2 })),
+        });
+
+        const report: any = await svcFor(db).getGroupReport({ metadata: { groupId: 'g1' } }, schoolId);
+
+        expect(report).toMatchObject({ totalStudents: 2, attendanceRate: 100, assessmentCompletionRate: 10 });
+        expect(db.attendanceRecord.groupBy).toHaveBeenCalledWith({
+          by: ['status'],
+          where: { attendanceSession: { schoolId, groupId: 'g1', deletedAt: null } },
+          _count: { _all: true },
+        });
+        expect(db.assessmentSubmission.count).toHaveBeenCalledWith({ where: { studentId: { in: ['s1', 's2'] } } });
+        expect(db.attendanceRecord.findMany).not.toHaveBeenCalled();
+      });
+
+      it('reports a 0% rate when no attendance was decided', async () => {
+        const db = neutralDb({ 'student.findMany': jest.fn().mockResolvedValue([]) });
+        const report: any = await svcFor(db).getGroupReport({ metadata: { groupId: 'g1' } }, schoolId);
+        expect(report).toMatchObject({ totalStudents: 0, attendanceRate: 0, assessmentCompletionRate: 0 });
+      });
+    });
+
+    describe('getServantDigest — streak story', () => {
+      const at = (n: number) => new Date(Date.now() - n * 24 * 60 * 60 * 1000);
+      const namedStudent = () => jest.fn().mockImplementation(({ where }: any) =>
+        Promise.resolve({ id: where.id, firstName: where.id, lastName: 'X', firstNameAr: null, lastNameAr: null }));
+
+      it('reads attendance once (no unused joined query) and computes streaks per student, newest first', async () => {
+        // Newest first, interleaved across students, as the query orders them.
+        const allRecords = [
+          { studentId: 's2', status: 'present', createdAt: at(1) },
+          { studentId: 's1', status: 'present', createdAt: at(1) },
+          { studentId: 's2', status: 'late', createdAt: at(8) },
+          { studentId: 's1', status: 'absent', createdAt: at(8) },
+          { studentId: 's2', status: 'present', createdAt: at(15) },
+          { studentId: 's1', status: 'present', createdAt: at(15) },
+          { studentId: 's2', status: 'absent', createdAt: at(22) },
+        ];
+        const recordsFindMany = jest.fn().mockImplementation((args: any) =>
+          Promise.resolve(args?.where?.attendanceSession ? [] : allRecords));
+        const db = neutralDb({ 'attendanceRecord.findMany': recordsFindMany, 'student.findUnique': namedStudent() });
+        const svc = svcFor(db);
+        jest.spyOn(svc as any, 'resolveServantClass').mockResolvedValue({ groupIds: [], levelIds: [], studentIds: ['s0', 's1', 's2'] });
+
+        const digest: any = await svc.getServantDigest({ id: 'u1', roles: ['servant'] }, schoolId);
+
+        expect(digest.studentStory).toMatchObject({ studentId: 's2', streak: 3 });
+        const streakCalls = recordsFindMany.mock.calls.filter((c: any[]) => !c[0]?.where?.attendanceSession);
+        expect(streakCalls).toHaveLength(1);
+        // Unchanged query: no date bound, no session soft-delete filter, newest first.
+        expect(streakCalls[0][0]).toEqual({
+          where: { studentId: { in: ['s0', 's1', 's2'] } },
+          orderBy: { createdAt: 'desc' },
+          select: { studentId: true, status: true, createdAt: true },
+        });
+        expect(recordsFindMany.mock.calls.some((c: any[]) => c[0]?.include?.student)).toBe(false);
+      });
+
+      it('breaks streak ties by the class student order', async () => {
+        const allRecords = [
+          { studentId: 'a', status: 'present', createdAt: at(1) },
+          { studentId: 'b', status: 'present', createdAt: at(1) },
+          { studentId: 'a', status: 'present', createdAt: at(8) },
+          { studentId: 'b', status: 'present', createdAt: at(8) },
+        ];
+        const db = neutralDb({
+          'attendanceRecord.findMany': jest.fn().mockImplementation((args: any) =>
+            Promise.resolve(args?.where?.attendanceSession ? [] : allRecords)),
+          'student.findUnique': namedStudent(),
+        });
+        const svc = svcFor(db);
+        jest.spyOn(svc as any, 'resolveServantClass').mockResolvedValue({ groupIds: [], levelIds: [], studentIds: ['b', 'a'] });
+
+        const digest: any = await svc.getServantDigest({ id: 'u1', roles: ['servant'] }, schoolId);
+
+        expect(digest.studentStory).toMatchObject({ studentId: 'b', streak: 2 });
+      });
+    });
+
+    describe('getParentView', () => {
+      const children = [
+        { id: 'c1', firstName: 'A', lastName: 'One', levelId: 'l1', level: { name: 'L1', number: 1 }, group: null, grade: null },
+        { id: 'c2', firstName: 'B', lastName: 'Two', levelId: null, level: null, group: null, grade: null },
+      ];
+
+      it('fetches point rules and the academic year once, and runs every per-child query in one wave', async () => {
+        let release!: () => void;
+        const gate = new Promise<void>((r) => { release = r; });
+        const gated = (value: any) => jest.fn().mockImplementation(() => gate.then(() => value));
+        const day = 24 * 60 * 60 * 1000;
+        const rec = (status: string, daysAgo: number, attendedLiturgy = false) =>
+          ({ status, behavior: null, participation: null, attendedLiturgy, createdAt: new Date(Date.now() - daysAgo * day) });
+        const records = [rec('present', 1), rec('absent', 2), rec('late', 9), rec('present', 30, true)];
+        const db = neutralDb({
+          'studentParent.findMany': jest.fn().mockResolvedValue(children.map((student) => ({ student }))),
+          'user.findUnique': jest.fn().mockResolvedValue({ email: 'p@example.com' }),
+          'academicYear.findFirst': jest.fn().mockResolvedValue({ id: 'ay1' }),
+          'systemConfig.findUnique': jest.fn().mockResolvedValue({ value: { presentPoints: 10 } }),
+          'attendanceRecord.findMany': gated(records),
+          'grade.findMany': gated([]),
+          'xPTransaction.aggregate': gated({ _sum: { amount: 7 } }),
+          'studentBadge.count': gated(2),
+          'studentBadge.findMany': gated([]),
+          'attendanceSession.findMany': gated([]),
+          'curriculumAllocation.findMany': gated([{ lesson: { id: 'les1', title: 'Kyrie', titleAr: null } }]),
+        });
+
+        const pending = (svcFor(db) as any).getParentView({ id: 'p1' }, schoolId, 'parent', null);
+        for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r));
+
+        // Before any per-child query has resolved, all of them have been sent for both children.
+        expect(db.attendanceRecord.findMany).toHaveBeenCalledTimes(2);
+        expect(db.grade.findMany).toHaveBeenCalledTimes(4); // averages + recent grades, per child
+        expect(db.xPTransaction.aggregate).toHaveBeenCalledTimes(6); // total, this week, last week, per child
+        expect(db.studentBadge.count).toHaveBeenCalledTimes(2);
+        expect(db.studentBadge.findMany).toHaveBeenCalledTimes(2);
+        expect(db.attendanceSession.findMany).toHaveBeenCalledTimes(1); // only the child with a level
+        expect(db.curriculumAllocation.findMany).toHaveBeenCalledTimes(1); // only the child with a level
+
+        release();
+        const result: any = await pending;
+
+        expect(db.systemConfig.findUnique).toHaveBeenCalledTimes(1);
+        expect(db.academicYear.findFirst).toHaveBeenCalledTimes(1);
+        expect(db.attendanceRecord.findMany.mock.calls[0][0]).toEqual({
+          where: { studentId: 'c1' },
+          select: { status: true, behavior: true, participation: true, attendedLiturgy: true, createdAt: true },
+        });
+
+        const [c1, c2] = result.children;
+        // This week: present + absent gives 50%; last week: late gives 100%.
+        expect(c1.weeklyComparison).toEqual({ attendanceThisWeek: 50, attendanceLastWeek: 100, xpThisWeek: 7, xpLastWeek: 7 });
+        expect(c1.progress.attendancePercent).toBe(75);
+        expect(c1.totalPoints).toBe(10 + 2 + 10 + 3); // school rule present 10; defaults late 2, liturgy 3
+        expect(c1.badges).toBe(2);
+        expect(c1.currentLesson).toEqual({ id: 'les1', title: 'Kyrie', titleAr: null });
+        expect(c2.currentLesson).toBeNull();
+        expect(c2.upcomingSessions).toEqual([]);
+      });
     });
   });
 });
