@@ -172,25 +172,46 @@ describe('AttendanceService', () => {
       );
     });
 
-    it('excludes attendance records of soft-deleted students from the summary', async () => {
+    it('builds the summary from one groupBy that excludes soft-deleted students', async () => {
       prisma.attendanceSession.findMany.mockResolvedValue([
-        {
-          id: 'sess-1',
-          scheduledDate: new Date('2026-01-05'),
-          attendanceRecords: [
-            { status: 'present', student: { deletedAt: null } },
-            { status: 'present', student: { deletedAt: new Date() } },
-            { status: 'absent', student: { deletedAt: null } },
-            { status: 'absent', student: null },
-          ],
-        } as any,
+        { id: 'sess-1', scheduledDate: new Date('2026-01-05') },
+        { id: 'sess-2', scheduledDate: new Date('2026-01-04') },
+        { id: 'sess-3', scheduledDate: new Date('2026-01-03') },
+      ] as any);
+      prisma.attendanceSession.count.mockResolvedValue(3);
+      prisma.attendanceRecord.groupBy.mockResolvedValue([
+        { attendanceSessionId: 'sess-1', status: 'present', _count: { _all: 1 } },
+        { attendanceSessionId: 'sess-1', status: 'absent', _count: { _all: 1 } },
+        { attendanceSessionId: 'sess-2', status: 'late', _count: { _all: 2 } },
+        { attendanceSessionId: 'sess-2', status: 'excused', _count: { _all: 3 } },
+        { attendanceSessionId: 'sess-2', status: 'unknown', _count: { _all: 4 } },
       ]);
-      prisma.attendanceSession.count.mockResolvedValue(1);
 
       const { data } = (await service.getSessions(schoolId, {})) as any;
 
+      expect(prisma.attendanceSession.findMany.mock.calls[0][0].include.attendanceRecords).toBeUndefined();
+      expect(prisma.attendanceRecord.groupBy).toHaveBeenCalledTimes(1);
+      expect(prisma.attendanceRecord.groupBy).toHaveBeenCalledWith({
+        by: ['attendanceSessionId', 'status'],
+        where: { attendanceSessionId: { in: ['sess-1', 'sess-2', 'sess-3'] }, student: { deletedAt: null } },
+        _count: { _all: true },
+      });
+      expect(data.map((s: any) => s.id)).toEqual(['sess-1', 'sess-2', 'sess-3']);
       expect(data[0].summary).toEqual({ present: 1, absent: 1, late: 0, excused: 0, total: 2 });
+      // total counts every status, including ones outside the four named buckets
+      expect(data[1].summary).toEqual({ present: 0, absent: 0, late: 2, excused: 3, total: 9 });
+      expect(data[2].summary).toEqual({ present: 0, absent: 0, late: 0, excused: 0, total: 0 });
       expect(data[0].attendanceRecords).toBeUndefined();
+    });
+
+    it('skips the summary groupBy when no sessions match', async () => {
+      prisma.attendanceSession.findMany.mockResolvedValue([]);
+      prisma.attendanceSession.count.mockResolvedValue(0);
+
+      const res = (await service.getSessions(schoolId, {})) as any;
+
+      expect(prisma.attendanceRecord.groupBy).not.toHaveBeenCalled();
+      expect(res.data).toEqual([]);
     });
   });
 
