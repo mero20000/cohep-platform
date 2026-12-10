@@ -36,6 +36,15 @@ export class UsersService {
     return !!userRole;
   }
 
+  /** One query for the whole batch: which of `userIds` hold the super_admin role. */
+  private async findSuperAdminIds(userIds: string[]): Promise<Set<string>> {
+    const rows = await this.prisma.userRole.findMany({
+      where: { userId: { in: userIds }, role: { name: 'super_admin' } },
+      select: { userId: true },
+    });
+    return new Set(rows.map((r) => r.userId));
+  }
+
   // Single source of truth for who may hand out privileged roles. Every path that
   // attaches a role (assign, create, bulk import) must go through this.
   private mayGrantRole(requestingUser: any, roleName: string): boolean {
@@ -243,11 +252,8 @@ export class UsersService {
 
     // Filter out accounts the caller may not delete: other-school users (implicitly
     // via the schoolId below) and super_admin accounts (non-super-admin callers).
-    const deletable: string[] = [];
-    for (const id of uniqueIds) {
-      if (!isSuperAdmin && (await this.userHasRole(id, 'super_admin'))) continue;
-      deletable.push(id);
-    }
+    const superAdminIds = isSuperAdmin ? new Set<string>() : await this.findSuperAdminIds(uniqueIds);
+    const deletable = uniqueIds.filter((id) => !superAdminIds.has(id));
     if (deletable.length === 0) return { deleted: 0 };
 
     const where: any = { id: { in: deletable }, deletedAt: null };
@@ -265,11 +271,8 @@ export class UsersService {
     const isSuperAdmin = !!requestingUser?.roles?.includes('super_admin');
 
     // Filter out super_admin accounts (non-super-admin callers cannot deactivate them)
-    const deactivatable: string[] = [];
-    for (const id of uniqueIds) {
-      if (!isSuperAdmin && (await this.userHasRole(id, 'super_admin'))) continue;
-      deactivatable.push(id);
-    }
+    const superAdminIds = isSuperAdmin ? new Set<string>() : await this.findSuperAdminIds(uniqueIds);
+    const deactivatable = uniqueIds.filter((id) => !superAdminIds.has(id));
     if (deactivatable.length === 0) return { deactivated: 0 };
 
     const where: any = { id: { in: deactivatable }, deletedAt: null, isActive: true };
