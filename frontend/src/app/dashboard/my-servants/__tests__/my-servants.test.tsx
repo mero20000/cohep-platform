@@ -14,7 +14,10 @@ vi.mock('@/lib/use-language', () => ({
 }))
 
 vi.mock('@/lib/school', () => ({ getSchoolId: () => 'school-1' }))
-vi.mock('@/lib/asset-url', () => ({ assetUrl: (u?: string | null) => u ?? '' }))
+vi.mock('@/lib/asset-url', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/asset-url')>()),
+  assetUrl: (u?: string | null) => u ?? '',
+}))
 
 const servant = (over: Record<string, unknown>) => ({
   id: 's1',
@@ -65,5 +68,15 @@ describe('MyServantsPage attendance rate', () => {
     const widths = Array.from(container.querySelectorAll<HTMLElement>('[style*="width"]')).map((e) => e.style.width)
     expect(widths).toEqual(['50%', '0%'])
     expect(screen.queryByText('—')).toBeNull()
+  })
+
+  it('loads a lazy 40px Cloudinary thumbnail for a servant photo', async () => {
+    mockGet.mockResolvedValue([servant({ attendanceRate: 50, photoUrl: 'https://res.cloudinary.com/demo/image/upload/v1/servants/mina.jpg' })])
+    const { container } = render(<MyServantsPage />)
+    await waitFor(() => expect(screen.getByText('Mina Adel')).toBeTruthy())
+    const img = container.querySelector('img')!
+    expect(img.getAttribute('src')).toBe('https://res.cloudinary.com/demo/image/upload/c_fill,g_face,w_80,h_80,q_auto,f_auto/v1/servants/mina.jpg')
+    expect(img.getAttribute('loading')).toBe('lazy')
+    expect(img.getAttribute('width')).toBe('40')
   })
 })

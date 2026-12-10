@@ -5,7 +5,10 @@ import { BirthdaysSection } from '../birthdays-section'
 const mockGet = vi.fn()
 const mockPut = vi.fn()
 vi.mock('@/lib/http-client', () => ({ http: { get: (...a: any[]) => mockGet(...a), put: (...a: any[]) => mockPut(...a) } }))
-vi.mock('@/lib/asset-url', () => ({ assetUrl: (u?: string | null) => u ?? '' }))
+vi.mock('@/lib/asset-url', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/asset-url')>()),
+  assetUrl: (u?: string | null) => u ?? '',
+}))
 
 const signoff = { servantName: 'Mariam Samir', school: 'NiAngelos School', church: 'St Mark Church' }
 const b = (over: any = {}) => ({
@@ -36,6 +39,17 @@ describe('BirthdaysSection', () => {
     expect(screen.getByText('Today')).toBeInTheDocument()
     expect(screen.getAllByText('Turns 10')).toHaveLength(2)
     expect(screen.getByText('1 of 2 greeted')).toBeInTheDocument()
+  })
+
+  it('loads a lazy 40px Cloudinary thumbnail for the student photo', async () => {
+    mockGet.mockResolvedValue({ signoff, birthdays: [b({ photoUrl: 'https://res.cloudinary.com/demo/image/upload/v1/students/mina.jpg' })] })
+    const { container } = render(<BirthdaysSection lang="en" />)
+    expect(await screen.findByText('Mina Adel')).toBeInTheDocument()
+    const img = container.querySelector('img')!
+    expect(img.getAttribute('src')).toBe('https://res.cloudinary.com/demo/image/upload/c_fill,g_face,w_80,h_80,q_auto,f_auto/v1/students/mina.jpg')
+    expect(img.getAttribute('loading')).toBe('lazy')
+    expect(img.getAttribute('decoding')).toBe('async')
+    expect(img.getAttribute('width')).toBe('40')
   })
 
   it('hides a passed birthday once greeted but keeps an ungreeted one', async () => {

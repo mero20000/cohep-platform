@@ -21,6 +21,19 @@ const nextConfig = {
     NEXT_PUBLIC_BUILD_SHA: process.env.VERCEL_GIT_COMMIT_SHA || 'dev',
   },
 
+  // public/ files are unhashed, so Next serves them with max-age=0 (a 304 per
+  // asset per document load). Give fonts/icons/logo a moderate max-age; no
+  // `immutable`, because the file names are not versioned. sw.js,
+  // manifest.json and offline.html are deliberately not covered so
+  // service-worker and manifest updates still reach users immediately.
+  async headers() {
+    return [
+      { source: '/fonts/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=2592000, stale-while-revalidate=604800' }] },
+      { source: '/icons/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },
+      { source: '/cohep-logo.png', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },
+    ]
+  },
+
   async rewrites() {
     if (process.env.NODE_ENV === 'production') return []
     return [

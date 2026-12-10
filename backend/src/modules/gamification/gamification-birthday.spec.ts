@@ -113,8 +113,8 @@ describe('GamificationService.claimBirthdayGift', () => {
 
     it('is never revoked by a recheck, so its XP is not clawed back', async () => {
       prisma.student.findUnique.mockResolvedValue({ id: 's1', schoolId: 'school-1', groupId: null });
-      prisma.studentBadge.findMany.mockResolvedValue([owned]);
-      prisma.badge.findUnique.mockResolvedValue(birthdayBadge);
+      // The recheck loads each owned badge's definition via include: { badge: true }.
+      prisma.studentBadge.findMany.mockResolvedValue([{ ...owned, badge: birthdayBadge }]);
       prisma.badge.findMany = jest.fn().mockResolvedValue([]);
       await svc.computeBadgesForStudent('s1', undefined, true);
       expect(prisma.$transaction).not.toHaveBeenCalled();

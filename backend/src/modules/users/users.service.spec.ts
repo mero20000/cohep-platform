@@ -145,7 +145,6 @@ describe('UsersService roles', () => {
 
     it('soft-deletes given users within the requester school', async () => {
       prisma.user.updateMany.mockResolvedValue({ count: 2 });
-      prisma.role.findFirst.mockResolvedValue({ id: 'sa-role' });
       prisma.userRole.findMany.mockResolvedValue([]);
 
       const res = await service.bulkDeleteUsers(['u1', 'u2'], { schoolId: 's1', roles: ['admin'] });
@@ -157,21 +156,89 @@ describe('UsersService roles', () => {
       expect(res).toEqual({ deleted: 2 });
     });
 
-    it('excludes super_admin users from deletion', async () => {
-      prisma.role.findFirst.mockResolvedValue({ id: 'sa-role' });
+    it('excludes super_admin users from deletion with a single batched role lookup', async () => {
       // u2 is a super admin
-      prisma.userRole.findUnique.mockImplementation((args: any) =>
-        Promise.resolve(args.where.userId_roleId.userId === 'u2' ? { userId: 'u2' } : null),
-      );
+      prisma.userRole.findMany.mockResolvedValue([{ userId: 'u2' }]);
       prisma.user.updateMany.mockResolvedValue({ count: 1 });
 
-      const res = await service.bulkDeleteUsers(['u1', 'u2'], { schoolId: 's1', roles: ['admin'] });
+      const res = await service.bulkDeleteUsers(['u1', 'u2', 'u1', 'u3'], { schoolId: 's1', roles: ['admin'] });
 
+      expect(prisma.userRole.findMany).toHaveBeenCalledTimes(1);
+      expect(prisma.userRole.findMany).toHaveBeenCalledWith({
+        where: { userId: { in: ['u1', 'u2', 'u3'] }, role: { name: 'super_admin' } },
+        select: { userId: true },
+      });
+      expect(prisma.userRole.findUnique).not.toHaveBeenCalled();
+      expect(prisma.role.findFirst).not.toHaveBeenCalled();
       expect(prisma.user.updateMany).toHaveBeenCalledWith({
-        where: { id: { in: ['u1'] }, schoolId: 's1', deletedAt: null },
+        where: { id: { in: ['u1', 'u3'] }, schoolId: 's1', deletedAt: null },
         data: { deletedAt: expect.any(Date) },
       });
       expect(res).toEqual({ deleted: 1 });
+    });
+
+    it('returns 0 without writing when every target is a super_admin', async () => {
+      prisma.userRole.findMany.mockResolvedValue([{ userId: 'u1' }]);
+
+      const res = await service.bulkDeleteUsers(['u1'], { schoolId: 's1', roles: ['admin'] });
+
+      expect(res).toEqual({ deleted: 0 });
+      expect(prisma.user.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('skips the super_admin lookup entirely for super_admin callers', async () => {
+      prisma.user.updateMany.mockResolvedValue({ count: 2 });
+
+      const res = await service.bulkDeleteUsers(['u1', 'u2'], { id: 'sa', roles: ['super_admin'] });
+
+      expect(prisma.userRole.findMany).not.toHaveBeenCalled();
+      expect(prisma.user.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ['u1', 'u2'] }, deletedAt: null },
+        data: { deletedAt: expect.any(Date) },
+      });
+      expect(res).toEqual({ deleted: 2 });
+    });
+  });
+
+  describe('bulkDeactivateUsers', () => {
+    it('excludes super_admin users with a single batched role lookup', async () => {
+      prisma.userRole.findMany.mockResolvedValue([{ userId: 'u2' }]);
+      prisma.user.updateMany.mockResolvedValue({ count: 1 });
+
+      const res = await service.bulkDeactivateUsers(['u1', 'u2'], { schoolId: 's1', roles: ['admin'] });
+
+      expect(prisma.userRole.findMany).toHaveBeenCalledTimes(1);
+      expect(prisma.userRole.findMany).toHaveBeenCalledWith({
+        where: { userId: { in: ['u1', 'u2'] }, role: { name: 'super_admin' } },
+        select: { userId: true },
+      });
+      expect(prisma.userRole.findUnique).not.toHaveBeenCalled();
+      expect(prisma.user.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ['u1'] }, schoolId: 's1', deletedAt: null, isActive: true },
+        data: { isActive: false },
+      });
+      expect(res).toEqual({ deactivated: 1 });
+    });
+
+    it('returns 0 without writing when every target is a super_admin', async () => {
+      prisma.userRole.findMany.mockResolvedValue([{ userId: 'u1' }, { userId: 'u2' }]);
+
+      const res = await service.bulkDeactivateUsers(['u1', 'u2'], { schoolId: 's1', roles: ['admin'] });
+
+      expect(res).toEqual({ deactivated: 0 });
+      expect(prisma.user.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('skips the super_admin lookup for super_admin callers', async () => {
+      prisma.user.updateMany.mockResolvedValue({ count: 2 });
+
+      await service.bulkDeactivateUsers(['u1', 'u2'], { id: 'sa', roles: ['super_admin'] });
+
+      expect(prisma.userRole.findMany).not.toHaveBeenCalled();
+      expect(prisma.user.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ['u1', 'u2'] }, deletedAt: null, isActive: true },
+        data: { isActive: false },
+      });
     });
   });
 

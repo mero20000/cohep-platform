@@ -436,21 +436,166 @@ export class ParentsService {
     });
     if (!student) throw new NotFoundException('Student not found');
 
+    const levelId = student.levelId;
+    const schoolId = student.schoolId;
+
+    // Best-effort sections (mastery, servant feedback) start immediately and
+    // carry their own fallbacks, so a hymn-learning failure never fails the
+    // home aggregate.
+    type MasteryBySubject = {
+      subjectId: string;
+      subjectName: string;
+      total: number;
+      learned: number;
+      inProgress: number;
+      notStarted: number;
+    };
+    type Mastery = { stats: unknown; dueReviewCount: number; bySubject: MasteryBySubject[] };
+    type RecentFeedback = Array<{ hymnTitle: string; servantRating: number | null; servantNote: string | null; reviewedAt: Date }>;
+
+    // Mastery data — same hymn-learning model the student portal uses, so
+    // parents and students see ONE coherent progress story (Phase A de-silo).
+    const masteryP: Promise<Mastery> = (async (): Promise<Mastery> => {
+      try {
+        const [hymnMap, dueReview, learningStats] = await Promise.all([
+          this.hymnLearning.getStudentHymnMap(studentId, schoolId),
+          this.hymnLearning.getDueForReview(studentId, schoolId),
+          this.hymnLearning.getStudentStats(studentId, schoolId),
+        ]);
+        const items = Array.isArray(hymnMap) ? hymnMap : [];
+        const bySubjectMap = new Map<string, MasteryBySubject>();
+        for (const item of items) {
+          const sid = item?.subject?.id || 'unknown';
+          if (!bySubjectMap.has(sid)) {
+            bySubjectMap.set(sid, {
+              subjectId: String(sid),
+              subjectName: item?.subject?.name || 'Unknown',
+              total: 0, learned: 0, inProgress: 0, notStarted: 0,
+            });
+          }
+          const bucket = bySubjectMap.get(sid)!;
+          bucket.total += 1;
+          // masteryStatus lives on the per-student LessonProgress row (may be absent)
+          const m = (item as { progress?: { masteryStatus?: string } | null })?.progress?.masteryStatus;
+          if (m === 'mastered' || m === 'known') bucket.learned += 1;
+          else if (m && m !== 'not_started') bucket.inProgress += 1;
+          else bucket.notStarted += 1;
+        }
+        return {
+          stats: learningStats,
+          dueReviewCount: Array.isArray(dueReview) ? dueReview.length : 0,
+          bySubject: [...bySubjectMap.values()],
+        };
+      } catch {
+        return { stats: null, dueReviewCount: 0, bySubject: [] };
+      }
+    })();
+
+    // Listening Loop: recent servant reviews of the child's practice
+    // recordings, so parents see the same guidance their child received.
+    const recentFeedbackP: Promise<RecentFeedback> = (async (): Promise<RecentFeedback> => {
+      try {
+        const sessions = await this.prisma.hymnPracticeSession.findMany({
+          where: { studentId, servantReviewedAt: { not: null } } as any,
+          orderBy: { servantReviewedAt: 'desc' } as any,
+          take: 5,
+          select: {
+            servantRating: true,
+            servantNote: true,
+            servantReviewedAt: true,
+            lesson: { select: { title: true, titleAr: true } },
+          },
+        });
+        return sessions.map(s => ({
+          hymnTitle: s.lesson?.title || '',
+          servantRating: s.servantRating ?? null,
+          servantNote: s.servantNote ?? null,
+          reviewedAt: s.servantReviewedAt as unknown as Date,
+        }));
+      } catch {
+        // Feedback is best-effort; never block the home aggregate.
+        return [];
+      }
+    })();
+
+    // Attendance: same filter as before (liturgy sessions excluded, sessions
+    // with null notes kept), counted in the database instead of in JS.
+    const attWhere = {
+      studentId,
+      attendanceSession: { deletedAt: null, OR: [{ notes: null }, { notes: { not: 'liturgy' } }] },
+    };
+
+    // All independent reads run in one wave. The level-gated trio resolves to
+    // empty arrays when the student has no level, exactly as before.
+    const [
+      xpResult,
+      recentTx,
+      studentBadges,
+      present,
+      total,
+      recentActivity,
+      allocations,
+      passedSubs,
+      manualPasses,
+    ] = await Promise.all([
+      this.prisma.xPTransaction.aggregate({
+        where: { studentId },
+        _sum: { amount: true },
+      }),
+      this.prisma.xPTransaction.findMany({
+        where: { studentId },
+        orderBy: { createdAt: 'desc' },
+        take: 60,
+        select: { createdAt: true },
+      }),
+      this.prisma.studentBadge.findMany({
+        where: { studentId },
+        include: { badge: { select: { id: true, name: true, description: true, category: true, iconUrl: true, xpReward: true } } },
+        orderBy: { awardedAt: 'desc' },
+      }),
+      this.prisma.attendanceRecord.count({ where: { ...attWhere, status: 'present' } }),
+      this.prisma.attendanceRecord.count({ where: attWhere }),
+      this.prisma.xPTransaction.findMany({
+        where: { studentId },
+        orderBy: { createdAt: 'desc' },
+        take: 5,
+        select: { amount: true, type: true, description: true, createdAt: true },
+      }),
+      // Distinct subjects for this level via curriculum allocations
+      levelId
+        ? this.prisma.curriculumAllocation.findMany({
+            where: { levelId },
+            include: {
+              subject: { select: { id: true, name: true, nameAr: true } },
+            },
+            orderBy: { orderIndex: 'asc' },
+            take: 30,
+          })
+        : Promise.resolve([]),
+      // Assessments this student passed
+      levelId
+        ? this.prisma.assessmentSubmission.findMany({
+            where: { studentId, status: 'submitted' },
+            select: {
+              assessmentId: true,
+              grades: { select: { score: true, maxScore: true } },
+            },
+          })
+        : Promise.resolve([]),
+      // Servant-awarded manual passes: subject IDs the student passed outright
+      levelId
+        ? this.prisma.studentSubjectPass.findMany({
+            where: { studentId },
+            select: { subjectItem: { select: { subjectId: true } } },
+          })
+        : Promise.resolve([]),
+    ]);
+
     // XP & streak
-    const xpResult = await this.prisma.xPTransaction.aggregate({
-      where: { studentId },
-      _sum: { amount: true },
-    });
     const totalXp = xpResult._sum.amount || 0;
     const xpLevel = Math.floor(totalXp / 100) + 1;
     const xpInCurrentLevel = totalXp % 100;
 
-    const recentTx = await this.prisma.xPTransaction.findMany({
-      where: { studentId },
-      orderBy: { createdAt: 'desc' },
-      take: 60,
-      select: { createdAt: true },
-    });
     let streak = 0;
     const today = new Date(); today.setHours(0, 0, 0, 0);
     let cursor = new Date(today);
@@ -460,77 +605,46 @@ export class ParentsService {
       else break;
     }
 
-    // Badges
-    const studentBadges = await this.prisma.studentBadge.findMany({
-      where: { studentId },
-      include: { badge: { select: { id: true, name: true, description: true, category: true, iconUrl: true, xpReward: true } } },
-      orderBy: { awardedAt: 'desc' },
-    });
-
-    // Attendance
-    const attRecords = await this.prisma.attendanceRecord.findMany({
-      where: { studentId, attendanceSession: { deletedAt: null, OR: [{ notes: null }, { notes: { not: 'liturgy' } }] } },
-      select: { status: true },
-    });
-    const present = attRecords.filter(r => r.status === 'present').length;
-    const total = attRecords.length;
     const attendanceRate = total > 0 ? Math.round((present / total) * 100) : 0;
 
     // Hymn Journey — built from subjects allocated to this student's level
     const journeyItems: any[] = [];
-    if (student.levelId) {
-      // Get distinct subjects for this level via curriculum allocations
-      const allocations = await this.prisma.curriculumAllocation.findMany({
-        where: { levelId: student.levelId },
-        include: {
-          subject: { select: { id: true, name: true, nameAr: true } },
-        },
-        orderBy: { orderIndex: 'asc' },
-        take: 30,
-      });
-
-      // Get lessons the student has attended (proxy for hymns learned)
-      const attendedSessions = await this.prisma.attendanceRecord.findMany({
-        where: { studentId, status: { in: ['present', 'late'] }, attendanceSession: { deletedAt: null } },
-        select: { attendanceSessionId: true },
-      });
-      const attendedSessionIds = new Set(attendedSessions.map(r => r.attendanceSessionId));
-
-      // Get assessments this student passed
-      const passedSubs = await this.prisma.assessmentSubmission.findMany({
-        where: { studentId, status: 'submitted' },
-        select: {
-          assessmentId: true,
-          grades: { select: { score: true, maxScore: true } },
-        },
-      });
+    if (levelId) {
       const passedAssessmentIds = new Set<string>();
       for (const sub of passedSubs) {
         const ts = sub.grades.reduce((s: number, g: any) => s + Number(g.score), 0);
         const ms = sub.grades.reduce((s: number, g: any) => s + Number(g.maxScore), 0);
         if (ms > 0 && ts / ms >= 0.5) passedAssessmentIds.add(sub.assessmentId);
       }
-
-      // Servant-awarded manual passes: subject IDs the student passed outright
-      const manualPasses = await this.prisma.studentSubjectPass.findMany({
-        where: { studentId },
-        select: { subjectItem: { select: { subjectId: true } } },
-      });
       const manuallyPassedSubjectIds = new Set(manualPasses.map(x => x.subjectItem.subjectId));
 
-      // De-duplicate subjects
+      // One batched lookup of every allocated subject's assessments (this used
+      // to be one query per subject inside the loop below).
+      const subjectIdSet = new Set<string>();
+      for (const alloc of allocations) if (alloc.subject) subjectIdSet.add(alloc.subjectId);
+      const subjectIds = [...subjectIdSet];
+      const assessmentIdsBySubject = new Map<string, string[]>();
+      if (subjectIds.length > 0) {
+        const subjectAssessments = await this.prisma.assessment.findMany({
+          where: { subjectId: { in: subjectIds } },
+          select: { id: true, subjectId: true },
+        });
+        for (const a of subjectAssessments) {
+          const list = assessmentIdsBySubject.get(a.subjectId);
+          if (list) list.push(a.id);
+          else assessmentIdsBySubject.set(a.subjectId, [a.id]);
+        }
+      }
+
+      // De-duplicate subjects, keeping allocation orderIndex order
       const seenSubjects = new Set<string>();
       for (const alloc of allocations) {
         if (!alloc.subject || seenSubjects.has(alloc.subject.id)) continue;
         seenSubjects.add(alloc.subject.id);
 
         // Check if student has a passed assessment for this subject
-        const subjectAssessments = await this.prisma.assessment.findMany({
-          where: { subjectId: alloc.subjectId },
-          select: { id: true },
-        });
         const isPassed =
-          subjectAssessments.some(a => passedAssessmentIds.has(a.id)) ||
+          (assessmentIdsBySubject.get(alloc.subjectId) ?? []).some(id => passedAssessmentIds.has(id)) ||
           manuallyPassedSubjectIds.has(alloc.subjectId);
 
         journeyItems.push({
@@ -560,86 +674,7 @@ export class ParentsService {
       icon: '🎵',
     };
 
-    // Recent activity
-    const recentActivity = await this.prisma.xPTransaction.findMany({
-      where: { studentId },
-      orderBy: { createdAt: 'desc' },
-      take: 5,
-      select: { amount: true, type: true, description: true, createdAt: true },
-    });
-
-    // Mastery data — same hymn-learning model the student portal uses, so
-    // parents and students see ONE coherent progress story (Phase A de-silo).
-    let mastery: {
-      stats: unknown;
-      dueReviewCount: number;
-      bySubject: Array<{
-        subjectId: string;
-        subjectName: string;
-        total: number;
-        learned: number;
-        inProgress: number;
-        notStarted: number;
-      }>;
-    };
-    try {
-      const [hymnMap, dueReview, learningStats] = await Promise.all([
-        this.hymnLearning.getStudentHymnMap(studentId, student.schoolId),
-        this.hymnLearning.getDueForReview(studentId, student.schoolId),
-        this.hymnLearning.getStudentStats(studentId, student.schoolId),
-      ]);
-      const items = Array.isArray(hymnMap) ? hymnMap : [];
-      const bySubjectMap = new Map<string, { subjectId: string; subjectName: string; total: number; learned: number; inProgress: number; notStarted: number }>();
-      for (const item of items) {
-        const sid = item?.subject?.id || 'unknown';
-        if (!bySubjectMap.has(sid)) {
-          bySubjectMap.set(sid, {
-            subjectId: String(sid),
-            subjectName: item?.subject?.name || 'Unknown',
-            total: 0, learned: 0, inProgress: 0, notStarted: 0,
-          });
-        }
-        const bucket = bySubjectMap.get(sid)!;
-        bucket.total += 1;
-        // masteryStatus lives on the per-student LessonProgress row (may be absent)
-        const m = (item as { progress?: { masteryStatus?: string } | null })?.progress?.masteryStatus;
-        if (m === 'mastered' || m === 'known') bucket.learned += 1;
-        else if (m && m !== 'not_started') bucket.inProgress += 1;
-        else bucket.notStarted += 1;
-      }
-      mastery = {
-        stats: learningStats,
-        dueReviewCount: Array.isArray(dueReview) ? dueReview.length : 0,
-        bySubject: [...bySubjectMap.values()],
-      };
-    } catch {
-      mastery = { stats: null, dueReviewCount: 0, bySubject: [] };
-    }
-
-    // Listening Loop: recent servant reviews of the child's practice
-    // recordings, so parents see the same guidance their child received.
-    let recentFeedback: Array<{ hymnTitle: string; servantRating: number | null; servantNote: string | null; reviewedAt: Date }> = [];
-    try {
-      const sessions = await this.prisma.hymnPracticeSession.findMany({
-        where: { studentId, servantReviewedAt: { not: null } } as any,
-        orderBy: { servantReviewedAt: 'desc' } as any,
-        take: 5,
-        select: {
-          servantRating: true,
-          servantNote: true,
-          servantReviewedAt: true,
-          lesson: { select: { title: true, titleAr: true } },
-        },
-      });
-      recentFeedback = sessions.map(s => ({
-        hymnTitle: s.lesson?.title || '',
-        servantRating: s.servantRating ?? null,
-        servantNote: s.servantNote ?? null,
-        reviewedAt: s.servantReviewedAt as unknown as Date,
-      }));
-    } catch {
-      // Feedback is best-effort; never block the home aggregate.
-    }
+    const [mastery, recentFeedback] = await Promise.all([masteryP, recentFeedbackP]);
 
     return {
       student: {

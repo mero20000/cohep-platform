@@ -622,25 +622,24 @@ export class ServantsService {
     })
   }
 
-  private async computeServantStats(userId: string, schoolId: string) {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } })
-    if (!user) return null
-
+  /**
+   * Computes a servant's profile stats. The caller passes the already-loaded user
+   * row; the independent per-servant queries run concurrently (servants themselves
+   * are still processed one at a time by the caller).
+   */
+  private async computeServantStats(user: { id: string; schoolId: string; metadata: unknown; createdAt: Date }) {
+    const userId = user.id
+    const schoolId = user.schoolId
     const now = new Date()
     const metadata = (user.metadata as any) || {}
-    
+
     // Use dateJoined from metadata if available, otherwise fall back to createdAt
     const joinDate = metadata.dateJoined ? new Date(metadata.dateJoined) : user.createdAt
     const yearsOfService = Math.floor((now.getTime() - joinDate.getTime()) / (365.25 * 24 * 60 * 60 * 1000))
 
-    const totalSessions = await this.prisma.attendanceSession.count({
-      where: { servantId: userId, deletedAt: null },
-    })
-
     // Calculate students based on current metadata assignment
-    let totalStudents = 0
     const studentWhere: any = { schoolId, deletedAt: null, status: 'active' }
-    
+    let totalStudentsQuery: Promise<number>
     if (metadata.groupId) {
       studentWhere.groupId = metadata.groupId
       if (metadata.levelId) {
@@ -652,10 +651,10 @@ export class ServantsService {
       if (metadata.teachingGender && metadata.teachingGender !== 'both') {
         studentWhere.gender = metadata.teachingGender
       }
-      totalStudents = await this.prisma.student.count({ where: studentWhere })
+      totalStudentsQuery = this.prisma.student.count({ where: studentWhere })
     } else {
       // Fallback: count students from attendance records
-      totalStudents = await this.prisma.attendanceRecord.groupBy({
+      totalStudentsQuery = this.prisma.attendanceRecord.groupBy({
         by: ['studentId'],
         where: {
           attendanceSession: { servantId: userId, deletedAt: null },
@@ -663,31 +662,34 @@ export class ServantsService {
       }).then(records => records.length)
     }
 
-    // Hymns the servant actually taught: distinct curriculum subject items
-    // linked to their own sessions (never the global catalog count).
-    const taughtItems = await this.prisma.attendanceSession.findMany({
-      where: { servantId: userId, deletedAt: null, subjectItemId: { not: null } },
-      select: { subjectItemId: true },
-    });
+    const [totalSessions, totalStudents, taughtItems, totalReviews, level, group] = await Promise.all([
+      this.prisma.attendanceSession.count({
+        where: { servantId: userId, deletedAt: null },
+      }),
+      totalStudentsQuery,
+      // Hymns the servant actually taught: distinct curriculum subject items
+      // linked to their own sessions (never the global catalog count).
+      this.prisma.attendanceSession.findMany({
+        where: { servantId: userId, deletedAt: null, subjectItemId: { not: null } },
+        select: { subjectItemId: true },
+      }),
+      this.prisma.hymnPracticeSession.count({
+        where: { reviewedBy: userId },
+      }),
+      metadata.levelId
+        ? this.prisma.level.findUnique({ where: { id: metadata.levelId }, select: { name: true } })
+        : Promise.resolve(null),
+      metadata.groupId
+        ? this.prisma.group.findUnique({ where: { id: metadata.groupId }, select: { name: true } })
+        : Promise.resolve(null),
+    ])
+
     const totalHymns = new Set(
       taughtItems.map((s: any) => s.subjectItemId).filter((id: any) => id != null),
     ).size;
 
-    const totalReviews = await this.prisma.hymnPracticeSession.count({
-      where: { reviewedBy: userId },
-    })
-
-    let currentLevelName: string | null = null
-    let currentGroupName: string | null = null
-
-    if (metadata.levelId) {
-      const level = await this.prisma.level.findUnique({ where: { id: metadata.levelId }, select: { name: true } })
-      currentLevelName = level?.name || null
-    }
-    if (metadata.groupId) {
-      const group = await this.prisma.group.findUnique({ where: { id: metadata.groupId }, select: { name: true } })
-      currentGroupName = group?.name || null
-    }
+    const currentLevelName: string | null = level?.name || null
+    const currentGroupName: string | null = group?.name || null
 
     return {
       yearsOfService,
@@ -771,17 +773,31 @@ export class ServantsService {
         deletedAt: null,
         userRoles: { some: { role: { name: { in: ['servant', 'group_leader', 'level_leader'] } } } },
       },
+      select: {
+        id: true,
+        schoolId: true,
+        metadata: true,
+        createdAt: true,
+        // All of the user's roles (the `some` filter above only picks which users match).
+        userRoles: { select: { role: { select: { name: true } } } },
+      },
     })
+
+    // Which servants already have a profile. A profile is only ever created in its
+    // own servant's iteration below, so a snapshot taken up front is equivalent.
+    const existingProfiles = servants.length
+      ? await this.prisma.servantProfile.findMany({
+          where: { userId: { in: servants.map((s) => s.id) } },
+          select: { userId: true },
+        })
+      : []
+    const hasProfile = new Set(existingProfiles.map((p) => p.userId))
 
     for (const servant of servants) {
       try {
-        const stats = await this.computeServantStats(servant.id, servant.schoolId)
-        if (!stats) continue
+        const stats = await this.computeServantStats(servant)
 
-        const isFirstRun = !(await this.prisma.servantProfile.findUnique({
-          where: { userId: servant.id },
-          select: { id: true },
-        }))
+        const isFirstRun = !hasProfile.has(servant.id)
 
         const profile = await this.prisma.servantProfile.upsert({
           where: { userId: servant.id },
@@ -799,12 +815,8 @@ export class ServantsService {
 
         await this.checkAndLogMilestones(profile.id, servant.id, stats, { schoolId: servant.schoolId, silent: isFirstRun })
 
-        // Role change detection
-        const roles = await this.prisma.userRole.findMany({
-          where: { userId: servant.id },
-          include: { role: true },
-        })
-        const currentRoles = roles.map(ur => ur.role.name)
+        // Role change detection (roles were loaded with the servant list above)
+        const currentRoles = servant.userRoles.map(ur => ur.role.name)
         const previousRoles = profile.previousRoles || []
         const newRoles = currentRoles.filter(r => !previousRoles.includes(r))
 

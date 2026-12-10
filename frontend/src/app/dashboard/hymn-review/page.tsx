@@ -9,7 +9,7 @@ import { TableSkeleton } from '@/components/ui/skeleton'
 import { AudioPlayer } from '@/components/audio-player'
 import { useToast } from '@/components/ui/toast'
 import { useLanguage } from '@/lib/use-language'
-import { assetUrl } from '@/lib/asset-url'
+import { assetUrl, thumbUrl } from '@/lib/asset-url'
 import {
   useServantReviewQueue,
   useReviewSession,
@@ -193,7 +193,7 @@ export default function HymnReviewPage() {
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gold-50 text-gold-600">
                   {item.student.photoUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={assetUrl(item.student.photoUrl)} alt="" className="h-full w-full object-cover" />
+                    <img src={thumbUrl(item.student.photoUrl, 44)} alt="" width={44} height={44} loading="lazy" decoding="async" className="h-full w-full object-cover" />
                   ) : (
                     <User className="h-5 w-5" />
                   )}
@@ -258,7 +258,7 @@ export default function HymnReviewPage() {
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-green-50 text-green-600">
                     {item.student.photoUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={assetUrl(item.student.photoUrl)} alt="" className="h-full w-full object-cover" />
+                      <img src={thumbUrl(item.student.photoUrl, 44)} alt="" width={44} height={44} loading="lazy" decoding="async" className="h-full w-full object-cover" />
                     ) : (
                       <User className="h-5 w-5" />
                     )}

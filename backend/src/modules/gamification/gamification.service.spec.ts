@@ -124,7 +124,7 @@ describe('GamificationService - points_total late/absent/excused config', () => 
     const prismaMock: any = {
       student: { findUnique: jest.fn().mockResolvedValue({ id: 's1', schoolId: 'sch1', groupId: null }) },
       badge: { findMany: jest.fn().mockResolvedValue([pointsBadge]) },
-      studentBadge: { findFirst: jest.fn().mockResolvedValue(null), create: jest.fn().mockResolvedValue({}) },
+      studentBadge: { findFirst: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]), create: jest.fn().mockResolvedValue({}) },
       attendanceRecord: { findMany: jest.fn().mockResolvedValue(mixedRecords) },
       systemConfig: { findUnique: jest.fn() },
       $transaction: jest.fn((fn: any) => fn(prismaMock)),
@@ -346,6 +346,180 @@ describe('GamificationService - per-transaction XP management', () => {
     it('404s for a student of another school', async () => {
       seed([]);
       await expect(svc.getXpLedger('stu-1', 0, 50, { schoolId: 'other', roles: ['admin'] })).rejects.toThrow('Student not found');
+    });
+  });
+});
+
+describe('GamificationService - batched badge and stats queries', () => {
+  let svc: GamificationService;
+  let prisma: any;
+
+  const ptsBadge = (id: string, points: number, extra: any = {}) => ({
+    id, name: id, schoolId: 'sch1', isActive: true, xpReward: 0,
+    criteria: { rule: 'points_total', points }, ...extra,
+  });
+
+  beforeEach(async () => {
+    const prismaMock: any = {
+      student: { findUnique: jest.fn().mockResolvedValue({ id: 's1', schoolId: 'sch1', groupId: null }) },
+      badge: { findMany: jest.fn(), findUnique: jest.fn() },
+      studentBadge: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn(),
+        create: jest.fn().mockResolvedValue({}),
+        deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+        count: jest.fn(),
+        groupBy: jest.fn(),
+      },
+      attendanceRecord: { findMany: jest.fn().mockResolvedValue([]), groupBy: jest.fn() },
+      assessmentSubmission: { groupBy: jest.fn(), count: jest.fn() },
+      xPTransaction: { aggregate: jest.fn(), findMany: jest.fn(), create: jest.fn() },
+      studentProgress: { updateMany: jest.fn() },
+      group: { findUnique: jest.fn() },
+      systemConfig: { findUnique: jest.fn().mockResolvedValue(null) },
+      $transaction: jest.fn((fn: any) => fn(prismaMock)),
+    };
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        GamificationService,
+        { provide: StudentNotificationsService, useValue: { notify: jest.fn(), notifyOrRefresh: jest.fn() } },
+        { provide: PrismaService, useValue: prismaMock },
+        { provide: SchoolResolver, useValue: { resolve: jest.fn().mockResolvedValue('sch1') } },
+        { provide: AuditService, useValue: { log: jest.fn().mockResolvedValue(undefined) } },
+      ],
+    }).compile();
+    svc = module.get<GamificationService>(GamificationService);
+    prisma = module.get(PrismaService);
+  });
+
+  describe('computeBadgesForStudent', () => {
+    it('loads ownership once instead of one findFirst per badge, and skips owned badges', async () => {
+      // 5 present records: every 1-point badge qualifies.
+      prisma.attendanceRecord.findMany.mockResolvedValue(Array.from({ length: 5 }, () => ({ status: 'present' })));
+      prisma.badge.findMany.mockResolvedValue([ptsBadge('b1', 1), ptsBadge('b2', 1), ptsBadge('b3', 1)]);
+      prisma.studentBadge.findMany.mockResolvedValue([{ badgeId: 'b2' }]);
+
+      const res = await svc.computeBadgesForStudent('s1');
+
+      expect(res).toEqual({ awarded: 2, total: 3 });
+      expect(prisma.studentBadge.findMany).toHaveBeenCalledTimes(1);
+      expect(prisma.studentBadge.findMany).toHaveBeenCalledWith({ where: { studentId: 's1' }, select: { badgeId: true } });
+      // Only the in-transaction idempotency guard remains, once per award.
+      expect(prisma.studentBadge.findFirst).toHaveBeenCalledTimes(2);
+      expect(prisma.studentBadge.create.mock.calls.map((c: any) => c[0].data.badgeId)).toEqual(['b1', 'b3']);
+    });
+
+    it('forceRecheck reads owned badge definitions via include (no per-badge lookup), including inactive ones', async () => {
+      // No attendance: nothing qualifies any more.
+      const inactive = ptsBadge('old', 10, { isActive: false });
+      prisma.badge.findMany.mockResolvedValue([]);
+      prisma.studentBadge.findMany.mockImplementation((args: any) =>
+        Promise.resolve(args.include ? [{ badgeId: 'old', badge: inactive }] : []));
+
+      await svc.computeBadgesForStudent('s1', undefined, true);
+
+      expect(prisma.badge.findUnique).not.toHaveBeenCalled();
+      expect(prisma.studentBadge.findMany).toHaveBeenCalledWith({ where: { studentId: 's1' }, include: { badge: true } });
+      expect(prisma.studentBadge.deleteMany).toHaveBeenCalledWith({ where: { studentId: 's1', badgeId: 'old' } });
+    });
+
+    it('re-evaluates a badge revoked during forceRecheck (ownership is read after revocation)', async () => {
+      const b = ptsBadge('b1', 10);
+      prisma.badge.findMany.mockResolvedValue([b]);
+      // Revocation pass sees no points; the award pass then qualifies.
+      prisma.attendanceRecord.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce(Array.from({ length: 2 }, () => ({ status: 'present' })));
+      const order: string[] = [];
+      prisma.studentBadge.deleteMany.mockImplementation(() => { order.push('revoke'); return Promise.resolve({ count: 1 }); });
+      prisma.studentBadge.findMany.mockImplementation((args: any) => {
+        if (args.include) return Promise.resolve([{ badgeId: 'b1', badge: b }]);
+        order.push('ownership');
+        return Promise.resolve([]); // b1 was just revoked
+      });
+
+      const res = await svc.computeBadgesForStudent('s1', undefined, true);
+
+      expect(order).toEqual(['revoke', 'ownership']);
+      expect(res.awarded).toBe(1);
+      expect(prisma.studentBadge.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ badgeId: 'b1' }) }));
+    });
+  });
+
+  describe('getGroupTrophy', () => {
+    it('computes avgAttendance from groupBy counts with every status in the denominator', async () => {
+      prisma.group.findUnique.mockResolvedValue({
+        id: 'g1', name: 'G',
+        students: ['a', 'b', 'c'].map(id => ({ id, firstName: id, lastName: 'L' })),
+      });
+      prisma.studentBadge.groupBy.mockResolvedValue([]);
+      prisma.assessmentSubmission.groupBy.mockResolvedValue([]);
+      prisma.xPTransaction.aggregate.mockResolvedValue({ _sum: { amount: 0 } });
+      prisma.attendanceRecord.groupBy.mockImplementation((args: any) => {
+        if (args.by.length === 1) return Promise.resolve([]); // attended this month
+        return Promise.resolve([
+          // a: 2 present, 1 late, 1 excused => 75%
+          { studentId: 'a', status: 'present', _count: { _all: 2 } },
+          { studentId: 'a', status: 'late', _count: { _all: 1 } },
+          { studentId: 'a', status: 'excused', _count: { _all: 1 } },
+          // b: 1 absent, 1 excused => 0%
+          { studentId: 'b', status: 'absent', _count: { _all: 1 } },
+          { studentId: 'b', status: 'excused', _count: { _all: 1 } },
+          // c: no records => 0%, still in the average
+        ]);
+      });
+
+      const res: any = await svc.getGroupTrophy('g1', 'sch1');
+
+      // (75 + 0 + 0) / 3 = 25
+      const m = res.milestones.find((x: any) => x.id === 'group_attendance_80');
+      expect(m.current).toBe(25);
+      expect(m.achieved).toBe(false);
+      expect(prisma.attendanceRecord.findMany).not.toHaveBeenCalled();
+      expect(prisma.attendanceRecord.groupBy).toHaveBeenCalledWith({
+        by: ['studentId', 'status'],
+        where: { studentId: { in: ['a', 'b', 'c'] } },
+        _count: { _all: true },
+      });
+    });
+  });
+
+  describe('getStudentStats', () => {
+    it('still 404s before running the stats queries', async () => {
+      prisma.student.findUnique.mockResolvedValue(null);
+      await expect(svc.getStudentStats('nope')).rejects.toThrow('Student not found');
+      expect(prisma.xPTransaction.aggregate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getPersonalGrowthMirror', () => {
+    it('404s before running any of the parallel queries', async () => {
+      prisma.student.findUnique.mockResolvedValue(null);
+      await expect(svc.getPersonalGrowthMirror('nope')).rejects.toThrow('Student not found');
+      expect(prisma.xPTransaction.findMany).not.toHaveBeenCalled();
+      expect(prisma.xPTransaction.aggregate).not.toHaveBeenCalled();
+    });
+
+    it('computes the same values from the parallel results', async () => {
+      prisma.student.findUnique.mockResolvedValue({ id: 's1', level: { number: 2, name: 'L2' } });
+      prisma.xPTransaction.findMany.mockResolvedValue([]);
+      prisma.xPTransaction.aggregate
+        .mockResolvedValueOnce({ _sum: { amount: 150 } }) // total
+        .mockResolvedValueOnce({ _sum: { amount: 100 } }); // one month ago
+      prisma.attendanceRecord.findMany
+        .mockResolvedValueOnce([{ status: 'present' }, { status: 'absent' }]) // this month
+        .mockResolvedValueOnce([{ status: 'present' }]); // last month
+      prisma.assessmentSubmission.count.mockResolvedValueOnce(3).mockResolvedValueOnce(1);
+      prisma.studentBadge.findMany.mockResolvedValue([]);
+
+      const res: any = await svc.getPersonalGrowthMirror('s1');
+
+      expect(res).toMatchObject({
+        totalXp: 150, xpOneMonthAgo: 100, xpGainedThisMonth: 50, growthPercent: 50,
+        attendance: { thisMonth: 50, lastMonth: 100, improvement: -50 },
+        assessments: { passedThisMonth: 3, passedLastMonth: 1, improvement: 2 },
+        totalBadges: 0,
+      });
     });
   });
 });
