@@ -128,8 +128,8 @@
 
   --font-sans: Inter, system-ui, sans-serif;
   --font-display: CS Avva Shenouda, Georgia, serif;
-  --font-arabic: Noto Sans Arabic, Inter, sans-serif;
-  --font-coptic: CS Avva Shenouda, Noto Sans Coptic, Antinoou, serif;
+  --font-arabic: var(--font-noto-naskh), 'Traditional Arabic', serif;
+  --font-coptic: 'CS Avva Shenouda', var(--font-noto-coptic), 'Antinoou', serif;
 
   --animate-accordion-down: accordion-down 0.2s ease-out;
   --animate-accordion-up: accordion-up 0.2s ease-out;
@@ -343,7 +343,9 @@
 /* Coptic font */
 @font-face {
   font-family: 'CS Avva Shenouda';
-  src: url('/fonts/CS Avva Shenouda.ttf') format('truetype');
+  /* Lossless WOFF2 re-wrap (no subsetting: the font draws Coptic at Latin codepoints). */
+  src: url('/fonts/CS-Avva-Shenouda.woff2') format('woff2'),
+       url('/fonts/CS%20Avva%20Shenouda.ttf') format('truetype');
   font-weight: normal;
   font-style: normal;
   font-display: swap;
@@ -359,8 +361,9 @@
 
 /* ===== Font Design Tokens ===== */
 :root {
-  --font-coptic: 'CS Avva Shenouda', 'Noto Sans Coptic', 'Antinoou', serif;
-  --font-arabic: 'Noto Naskh Arabic', 'Traditional Arabic', serif;
+  /* Noto families come from next/font (layout.tsx); use the variables, not names. */
+  --font-coptic: 'CS Avva Shenouda', var(--font-noto-coptic), 'Antinoou', serif;
+  --font-arabic: var(--font-noto-naskh), 'Traditional Arabic', serif;
   --font-english: Georgia, 'Times New Roman', serif;
   --font-hazzat: 'Hazzat', 'CS Avva Shenouda', monospace;
 }
