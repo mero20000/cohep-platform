@@ -17,6 +17,8 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { AudioPlayer } from '@/components/audio-player'
 import { assetUrl } from '@/lib/asset-url'
 import { getSchoolId } from '@/lib/school'
+import { useQueryClient } from '@tanstack/react-query'
+import { PENDING_REVIEW_BADGE_KEY } from '@/lib/use-pending-review-count'
 import { http } from '@/lib/http-client'
 import { exportPendingReviewXlsx } from '@/lib/export-pending-review'
 import { ADMIN_ROLES, needsManualMarking, waitingDays, type PendingItem } from './types'
@@ -90,7 +92,10 @@ export default function PendingReviewPage() {
     (!assessmentFilter || i.assessment.id === assessmentFilter),
   )
 
+  const queryClient = useQueryClient()
+  // Every successful mark / accept / reset / return ends here, so refresh the sidebar badge too.
   const removeItems = (ids: string[]) => {
+    void queryClient.invalidateQueries({ queryKey: PENDING_REVIEW_BADGE_KEY })
     setItems(list => list.filter(i => !ids.includes(i.submissionId)))
     setSelected(sel => new Set(Array.from(sel).filter(id => !ids.includes(id))))
   }

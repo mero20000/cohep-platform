@@ -1,11 +1,12 @@
 'use client'
 
 import Image from 'next/image'
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useLanguage } from '@/lib/use-language'
 import { useToast } from '@/components/ui/toast'
 import { Button } from '@/components/ui/button'
 import { http } from '@/lib/http-client'
+import { useMySchoolQuery } from '@/lib/use-my-school'
 import { motion } from 'motion/react'
 import {
   Baby, UserPlus, Link2, AlertCircle, Search,
@@ -135,7 +136,6 @@ export default function ParentsPage() {
   const { toast } = useToast()
   const [children, setChildren] = useState<LinkedChild[] | null>(null)
   const [loading, setLoading] = useState(true)
-  const [schoolIdentity, setSchoolIdentity] = useState<{ name: string; nameAr?: string; churchName?: string; logoUrl?: string | null; churchLogoUrl?: string | null } | null>(null)
   const [code, setCode] = useState('')
   const [dob, setDob] = useState('')
   const [rel, setRel] = useState('father')
@@ -154,17 +154,19 @@ export default function ParentsPage() {
 
   useEffect(() => { load() }, [load])
 
-  useEffect(() => {
-    http.get<any>('/users/schools/me').then(s => {
-      const API_ORIGIN = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:3001'
-      const churchName = s?.church?.name || s?.church?.schoolNameEn || ''
-      const name = s?.church?.schoolNameEn || s?.name || ''
-      const nameAr = s?.church?.schoolNameAr || s?.nameAr || ''
-      const churchLogoUrl = s?.church?.logoUrl ? (s.church.logoUrl.startsWith('http') ? s.church.logoUrl : API_ORIGIN + s.church.logoUrl) : null
-      const logoUrl = s?.logoUrl ? (s.logoUrl.startsWith('http') ? s.logoUrl : API_ORIGIN + s.logoUrl) : null
-      setSchoolIdentity({ name, nameAr, churchName, logoUrl, churchLogoUrl })
-    }).catch(() => {})
-  }, [])
+  const mySchool = useMySchoolQuery()
+  // null until /users/schools/me resolves; stays null on error (as before).
+  const schoolIdentity = useMemo<{ name: string; nameAr?: string; churchName?: string; logoUrl?: string | null; churchLogoUrl?: string | null } | null>(() => {
+    if (mySchool.data === undefined) return null
+    const s = mySchool.data
+    const API_ORIGIN = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:3001'
+    const churchName = s?.church?.name || s?.church?.schoolNameEn || ''
+    const name = s?.church?.schoolNameEn || s?.name || ''
+    const nameAr = s?.church?.schoolNameAr || s?.nameAr || ''
+    const churchLogoUrl = s?.church?.logoUrl ? (s.church.logoUrl.startsWith('http') ? s.church.logoUrl : API_ORIGIN + s.church.logoUrl) : null
+    const logoUrl = s?.logoUrl ? (s.logoUrl.startsWith('http') ? s.logoUrl : API_ORIGIN + s.logoUrl) : null
+    return { name, nameAr, churchName, logoUrl, churchLogoUrl }
+  }, [mySchool.data])
 
   const link = async () => {
     const value = code.trim()

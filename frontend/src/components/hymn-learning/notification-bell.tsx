@@ -5,6 +5,7 @@ import { Bell, Check, Star, ClipboardCheck, Church, Award, XCircle } from 'lucid
 import {
   useStudentNotifications,
   useStudentUnreadCount,
+  useSyncNotificationsWithUnread,
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
   type StudentNotification,
@@ -44,7 +45,9 @@ export function NotificationBell({
   const panelRef = useRef<HTMLDivElement>(null)
 
   const { data: unreadData } = useStudentUnreadCount(code)
-  const { data: notifications, isLoading } = useStudentNotifications(code)
+  // The list is only rendered while the panel is open, so only fetch/poll it then.
+  const { data: notifications, isLoading } = useStudentNotifications(code, { enabled: open })
+  useSyncNotificationsWithUnread(code, unreadData?.unread)
   const markRead = useMarkNotificationRead(code)
   const markAllRead = useMarkAllNotificationsRead(code)
 

@@ -17,6 +17,7 @@ import { FormField } from '@/components/ui/form-field'
 import { DatePicker } from '@/components/ui/date-picker'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { http } from '@/lib/http-client'
+import { useMySchoolQuery } from '@/lib/use-my-school'
 import { getSchoolId } from '@/lib/school'
 import { fetchGroups, fetchActiveGrades, type GradeItem, type GroupOption } from '@/lib/grades'
 import { useLanguage } from '@/lib/use-language'
@@ -170,7 +171,6 @@ export default function ServantsPage() {
   const [deleting, setDeleting] = useState<ServantUser | null>(null)
   const [photoFile, setPhotoFile] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
-  const [schoolIdentity, setSchoolIdentity] = useState<{ name: string; nameAr?: string; churchName?: string; logoUrl?: string | null; churchLogoUrl?: string | null } | null>(null)
   const photoInputRef = useRef<HTMLInputElement>(null)
   const [exportMenuOpen, setExportMenuOpen] = useState(false)
   const exportMenuRef = useRef<HTMLDivElement>(null)
@@ -213,16 +213,18 @@ export default function ServantsPage() {
 
   useEffect(() => { loadReferenceData() }, [loadReferenceData])
 
-  useEffect(() => {
-    http.get<any>('/users/schools/me').then(s => {
-      const churchName = s?.church?.name || s?.church?.schoolNameEn || ''
-      const name = s?.church?.schoolNameEn || s?.name || ''
-      const nameAr = s?.church?.schoolNameAr || s?.nameAr || ''
-      const churchLogoUrl = s?.church?.logoUrl ? (s.church.logoUrl.startsWith('http') ? s.church.logoUrl : API_ORIGIN + s.church.logoUrl) : null
-      const logoUrl = s?.logoUrl ? (s.logoUrl.startsWith('http') ? s.logoUrl : API_ORIGIN + s.logoUrl) : null
-      setSchoolIdentity({ name, nameAr, churchName, logoUrl, churchLogoUrl })
-    }).catch(() => {})
-  }, [])
+  const mySchool = useMySchoolQuery()
+  // null until /users/schools/me resolves; stays null on error (as before).
+  const schoolIdentity = useMemo<{ name: string; nameAr?: string; churchName?: string; logoUrl?: string | null; churchLogoUrl?: string | null } | null>(() => {
+    if (mySchool.data === undefined) return null
+    const s = mySchool.data
+    const churchName = s?.church?.name || s?.church?.schoolNameEn || ''
+    const name = s?.church?.schoolNameEn || s?.name || ''
+    const nameAr = s?.church?.schoolNameAr || s?.nameAr || ''
+    const churchLogoUrl = s?.church?.logoUrl ? (s.church.logoUrl.startsWith('http') ? s.church.logoUrl : API_ORIGIN + s.church.logoUrl) : null
+    const logoUrl = s?.logoUrl ? (s.logoUrl.startsWith('http') ? s.logoUrl : API_ORIGIN + s.logoUrl) : null
+    return { name, nameAr, churchName, logoUrl, churchLogoUrl }
+  }, [mySchool.data])
 
   useEffect(() => {
     const h = (e: MouseEvent) => { if (exportMenuRef.current && !exportMenuRef.current.contains(e.target as Node)) setExportMenuOpen(false) }

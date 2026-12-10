@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useRef } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { portalGet, portalPatch } from '@/lib/portal-session'
 
@@ -38,11 +39,15 @@ const keys = {
  */
 const POLL_MS = 60_000
 
-export function useStudentNotifications(code: string) {
+/**
+ * The full notification list. Pass `{ enabled: false }` while nothing shows it (the bell's
+ * panel is closed) so only the cheap unread count keeps polling. Defaults to enabled.
+ */
+export function useStudentNotifications(code: string, opts?: { enabled?: boolean }) {
   return useQuery({
     queryKey: keys.all(code),
     queryFn: () => portalGet<StudentNotification[]>(code, `/student-portal/${code}/me/notifications`),
-    enabled: !!code,
+    enabled: !!code && (opts?.enabled ?? true),
     staleTime: 30_000,
     refetchInterval: POLL_MS,
   })
@@ -56,6 +61,23 @@ export function useStudentUnreadCount(code: string) {
     staleTime: 30_000,
     refetchInterval: POLL_MS,
   })
+}
+
+/**
+ * Marks the cached list stale whenever the unread count changes, so the next time the list
+ * is shown it refetches instead of lagging behind the badge. While the list query is
+ * disabled this fetches nothing; while it is enabled it refetches at once.
+ */
+export function useSyncNotificationsWithUnread(code: string, unread: number | undefined) {
+  const qc = useQueryClient()
+  const prev = useRef(unread)
+  useEffect(() => {
+    const before = prev.current
+    prev.current = unread
+    // Skip the first load (and no-ops): only a real change means the list may be behind.
+    if (before === undefined || unread === undefined || before === unread) return
+    void qc.invalidateQueries({ queryKey: keys.all(code), exact: true })
+  }, [qc, code, unread])
 }
 
 export function useMarkNotificationRead(code: string) {

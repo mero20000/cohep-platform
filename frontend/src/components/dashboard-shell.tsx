@@ -20,6 +20,8 @@ import { MotionConfig } from 'motion/react'
 import { ROLES } from '@/lib/roles'
 import { usePermission } from '@/lib/use-permission'
 import { usePendingReviewCount } from '@/lib/use-pending-review-count'
+import { usePendingRegistrationsCount } from '@/lib/use-pending-registrations-count'
+import { useMySchoolQuery } from '@/lib/use-my-school'
 import { DashboardSidebar } from './dashboard/sidebar'
 import { DashboardHeader } from './dashboard/header'
 import { DashboardBanners } from './dashboard/banners'
@@ -125,8 +127,16 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const showParentsNav = isSuperAdmin || effectiveRole === 'parent' || effectiveRole === 'admin' || effectiveRole === 'principal'
   const { can } = usePermission()
   const isParent = effectiveRole === 'parent'
-  const [pendingRegsCount, setPendingRegsCount] = useState(0)
-  const pendingReviewCount = usePendingReviewCount(!isParent && can('assessment:grade'), pathname)
+  const pendingReviewCount = usePendingReviewCount(!isParent && can('assessment:grade'))
+  // Pending student registrations badge (group-scoped on backend)
+  const regsRoles: string[] = user?.roles || []
+  const isStaffForRegs = regsRoles.some(r => ['super_admin','admin','principal','servant','group_leader','level_leader','curriculum_manager'].includes(r))
+  const pendingRegsCount = usePendingRegistrationsCount({
+    enabled: !!user && !isParent && isStaffForRegs,
+    schoolId: user ? ((user as { schoolId?: string }).schoolId || getSchoolId()) : null,
+    effectiveRole,
+  })
+  const mySchool = useMySchoolQuery()
   const mainNav: any[] = isParent
     ? [...navigation.filter((n) => n.name === 'Dashboard'), parentsNav]
     : navigation.filter((item) => {
@@ -171,17 +181,6 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       setScopeNameAr(groupNameAr || levelNameAr || '')
     }
   }, [user])
-
-  // Pending student registrations badge (group-scoped on backend)
-  useEffect(() => {
-    if (!user || isParent) return
-    const roles: string[] = (user as any).roles || []
-    const isStaffForRegs = roles.some(r => ['super_admin','admin','principal','servant','group_leader','level_leader','curriculum_manager'].includes(r))
-    if (!isStaffForRegs) return
-    const sid = (user as any).schoolId || getSchoolId()
-    if (!sid) return
-    http.get<any[]>(`/registrations`, { schoolId: sid, status: 'pending' }).then(d => setPendingRegsCount(Array.isArray(d) ? d.length : 0)).catch(()=>{})
-  }, [user, pathname, isParent])
 
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 1024px)')
@@ -269,26 +268,31 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     setSwitchSchools(list)
   }, [canSwitchSchool, allSchools, allChurches])
 
+  // Own-school identity, cached across navigation (see useMySchoolQuery).
   useEffect(() => {
-    http.get<any>('/users/schools/me')
-      .then((s) => {
-        if (s?.name) setSchoolName(s.name)
-        if (s?.nameAr) setSchoolNameAr(s.nameAr)
-        if (s?.logoUrl) setSchoolLogo(s.logoUrl.startsWith('http') ? s.logoUrl : API_ORIGIN + s.logoUrl)
-        else setSchoolLogo(null)
-        if (s?.church) {
-          if (s.church.logoUrl) setChurchLogo(s.church.logoUrl.startsWith('http') ? s.church.logoUrl : API_ORIGIN + s.church.logoUrl)
-          else setChurchLogo(null)
-          if (s.church.name) setChurchName(s.church.name)
-          if (s.church.schoolNameEn) setSchoolName(s.church.schoolNameEn)
-          if (s.church.schoolNameAr) setSchoolNameAr(s.church.schoolNameAr)
-        } else {
-          setChurchLogo(null)
-          setChurchName(null)
-        }
-      })
-      .catch(() => console.warn('Failed to fetch school identity'))
+    if (mySchool.data === undefined) return
+    const s = mySchool.data
+    if (s?.name) setSchoolName(s.name)
+    if (s?.nameAr) setSchoolNameAr(s.nameAr)
+    if (s?.logoUrl) setSchoolLogo(s.logoUrl.startsWith('http') ? s.logoUrl : API_ORIGIN + s.logoUrl)
+    else setSchoolLogo(null)
+    if (s?.church) {
+      if (s.church.logoUrl) setChurchLogo(s.church.logoUrl.startsWith('http') ? s.church.logoUrl : API_ORIGIN + s.church.logoUrl)
+      else setChurchLogo(null)
+      if (s.church.name) setChurchName(s.church.name)
+      if (s.church.schoolNameEn) setSchoolName(s.church.schoolNameEn)
+      if (s.church.schoolNameAr) setSchoolNameAr(s.church.schoolNameAr)
+    } else {
+      setChurchLogo(null)
+      setChurchName(null)
+    }
+  }, [mySchool.data])
 
+  useEffect(() => {
+    if (mySchool.isError) console.warn('Failed to fetch school identity')
+  }, [mySchool.isError])
+
+  useEffect(() => {
     if (!canSwitchSchool) return
     Promise.all([
       http.get<any[]>('/users/schools'),
