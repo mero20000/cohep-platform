@@ -443,6 +443,7 @@ describe('computeServantStats totalHymns', () => {
       user: { findUnique: jest.fn() },
       attendanceSession: { count: jest.fn(), findMany: jest.fn() },
       attendanceRecord: { groupBy: jest.fn() },
+      student: { count: jest.fn() },
       hymnPracticeSession: { count: jest.fn() },
       level: { findUnique: jest.fn() },
       group: { findUnique: jest.fn() },
@@ -462,9 +463,6 @@ describe('computeServantStats totalHymns', () => {
   });
 
   it('counts distinct curriculum items from the servant sessions, not the catalog', async () => {
-    prisma.user.findUnique.mockResolvedValue({
-      id: 's1', schoolId: 'school-1', createdAt: new Date('2020-01-01T00:00:00.000Z'), metadata: {},
-    });
     prisma.attendanceSession.count.mockResolvedValue(10);
     prisma.attendanceRecord.groupBy.mockResolvedValue([]);
     prisma.attendanceSession.findMany.mockResolvedValue([
@@ -475,12 +473,209 @@ describe('computeServantStats totalHymns', () => {
     ]);
     prisma.hymnPracticeSession.count.mockResolvedValue(3);
 
-    const stats = await (service as any).computeServantStats('s1', 'school-1');
+    const stats = await (service as any).computeServantStats({
+      id: 's1', schoolId: 'school-1', createdAt: new Date('2020-01-01T00:00:00.000Z'), metadata: {},
+    });
 
     expect(prisma.attendanceSession.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: expect.objectContaining({ servantId: 's1' }) }),
     );
     expect(stats.totalHymns).toBe(2);
+  });
+
+  it('uses the passed-in user instead of re-fetching it', async () => {
+    prisma.attendanceSession.count.mockResolvedValue(4);
+    prisma.student.count.mockResolvedValue(7);
+    prisma.attendanceSession.findMany.mockResolvedValue([]);
+    prisma.hymnPracticeSession.count.mockResolvedValue(0);
+    prisma.level.findUnique.mockResolvedValue({ name: 'Level 2' });
+    prisma.group.findUnique.mockResolvedValue({ name: 'Group B' });
+
+    const stats = await (service as any).computeServantStats({
+      id: 's1',
+      schoolId: 'school-1',
+      createdAt: new Date(),
+      metadata: { dateJoined: '2000-01-01', groupId: 'g1', levelId: 'l1', teachingGender: 'male' },
+    });
+
+    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    expect(prisma.student.count).toHaveBeenCalledWith({
+      where: { schoolId: 'school-1', deletedAt: null, status: 'active', groupId: 'g1', levelId: 'l1', gender: 'male' },
+    });
+    expect(prisma.attendanceRecord.groupBy).not.toHaveBeenCalled();
+    expect(prisma.level.findUnique).toHaveBeenCalledWith({ where: { id: 'l1' }, select: { name: true } });
+    expect(prisma.group.findUnique).toHaveBeenCalledWith({ where: { id: 'g1' }, select: { name: true } });
+    expect(stats).toMatchObject({
+      totalSessions: 4,
+      totalStudents: 7,
+      totalHymns: 0,
+      totalReviews: 0,
+      currentLevelName: 'Level 2',
+      currentGroupName: 'Group B',
+    });
+    expect(stats.yearsOfService).toBeGreaterThanOrEqual(25);
+  });
+
+  it('skips the level/group lookups and falls back to attendance records without an assignment', async () => {
+    prisma.attendanceSession.count.mockResolvedValue(0);
+    prisma.attendanceRecord.groupBy.mockResolvedValue([{ studentId: 'a' }, { studentId: 'b' }]);
+    prisma.attendanceSession.findMany.mockResolvedValue([]);
+    prisma.hymnPracticeSession.count.mockResolvedValue(0);
+
+    const stats = await (service as any).computeServantStats({
+      id: 's1', schoolId: 'school-1', createdAt: new Date(), metadata: null,
+    });
+
+    expect(prisma.level.findUnique).not.toHaveBeenCalled();
+    expect(prisma.group.findUnique).not.toHaveBeenCalled();
+    expect(prisma.student.count).not.toHaveBeenCalled();
+    expect(stats).toMatchObject({ totalStudents: 2, currentLevelName: null, currentGroupName: null });
+  });
+});
+
+describe('updateServantProfiles', () => {
+  let service: ServantsService;
+  let prisma: any;
+  let notifications: { createNotification: jest.Mock };
+
+  const servantRow = (over: Record<string, any> = {}) => ({
+    id: 's1',
+    schoolId: 'school-1',
+    metadata: {},
+    createdAt: new Date(),
+    userRoles: [{ role: { name: 'servant' } }],
+    ...over,
+  });
+
+  beforeEach(async () => {
+    notifications = { createNotification: jest.fn() };
+    const prismaMock = {
+      user: { findMany: jest.fn(), findUnique: jest.fn() },
+      userRole: { findMany: jest.fn() },
+      attendanceSession: { count: jest.fn().mockResolvedValue(0), findMany: jest.fn().mockResolvedValue([]) },
+      attendanceRecord: { groupBy: jest.fn().mockResolvedValue([]) },
+      student: { count: jest.fn().mockResolvedValue(0) },
+      hymnPracticeSession: { count: jest.fn().mockResolvedValue(0) },
+      level: { findUnique: jest.fn() },
+      group: { findUnique: jest.fn() },
+      servantProfile: {
+        findMany: jest.fn(),
+        findUnique: jest.fn(),
+        upsert: jest.fn(),
+        update: jest.fn(),
+      },
+      servantMilestone: {
+        findMany: jest.fn().mockResolvedValue([]),
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: jest.fn(),
+        upsert: jest.fn(),
+      },
+    };
+    const module = await Test.createTestingModule({
+      providers: [
+        ServantsService,
+        { provide: StudentNotificationsService, useValue: { notify: jest.fn(), notifyOrRefresh: jest.fn() } },
+        { provide: NotificationsService, useValue: notifications },
+        { provide: PrismaService, useValue: prismaMock },
+        { provide: GamificationService, useValue: { addXp: jest.fn(), awardBadge: jest.fn() } },
+      ],
+    }).compile();
+    service = module.get<ServantsService>(ServantsService);
+    prisma = module.get(PrismaService);
+  });
+
+  it('loads only the needed user columns plus roles, and preloads existing profiles in one query', async () => {
+    prisma.user.findMany.mockResolvedValue([servantRow({ id: 's1' }), servantRow({ id: 's2' })]);
+    prisma.servantProfile.findMany.mockResolvedValue([{ userId: 's1' }]);
+    prisma.servantProfile.upsert.mockImplementation(async ({ where }: any) => ({
+      id: `p-${where.userId}`,
+      previousRoles: ['servant'],
+    }));
+
+    const res = await service.updateServantProfiles();
+
+    expect(res).toEqual({ updated: 2 });
+    const args = prisma.user.findMany.mock.calls[0][0];
+    expect(args.where).toEqual({
+      deletedAt: null,
+      userRoles: { some: { role: { name: { in: ['servant', 'group_leader', 'level_leader'] } } } },
+    });
+    expect(args.select).toEqual({
+      id: true,
+      schoolId: true,
+      metadata: true,
+      createdAt: true,
+      userRoles: { select: { role: { select: { name: true } } } },
+    });
+    expect(prisma.servantProfile.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.servantProfile.findMany).toHaveBeenCalledWith({
+      where: { userId: { in: ['s1', 's2'] } },
+      select: { userId: true },
+    });
+    // No per-servant re-fetches.
+    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    expect(prisma.servantProfile.findUnique).not.toHaveBeenCalled();
+    expect(prisma.userRole.findMany).not.toHaveBeenCalled();
+    expect(prisma.servantProfile.upsert).toHaveBeenCalledTimes(2);
+  });
+
+  it('treats servants without a preloaded profile as a silent first run', async () => {
+    // 10 students crosses the first students_taught threshold: verify silent vs. notified.
+    prisma.student.count.mockResolvedValue(10);
+    prisma.user.findMany.mockResolvedValue([
+      servantRow({ id: 'old', metadata: { groupId: 'g1' } }),
+      servantRow({ id: 'new', metadata: { groupId: 'g1' } }),
+    ]);
+    prisma.servantProfile.findMany.mockResolvedValue([{ userId: 'old' }]);
+    prisma.servantProfile.upsert.mockImplementation(async ({ where }: any) => ({
+      id: `p-${where.userId}`,
+      previousRoles: ['servant'],
+    }));
+
+    await service.updateServantProfiles();
+
+    const upserts = prisma.servantMilestone.upsert.mock.calls.map((c: any) => c[0]);
+    const newUserUpserts = upserts.filter((u: any) => u.create.userId === 'new');
+    const oldUserUpserts = upserts.filter((u: any) => u.create.userId === 'old');
+    expect(newUserUpserts.length).toBeGreaterThan(0);
+    expect(newUserUpserts.every((u: any) => u.create.seenAt instanceof Date)).toBe(true);
+    expect(oldUserUpserts.length).toBeGreaterThan(0);
+    expect(oldUserUpserts.every((u: any) => u.create.seenAt === null)).toBe(true);
+    const notifiedUsers = notifications.createNotification.mock.calls.map((c: any) => c[0].userId);
+    expect(notifiedUsers).toContain('old');
+    expect(notifiedUsers).not.toContain('new');
+  });
+
+  it('detects new roles from the roles loaded with the servant list', async () => {
+    prisma.user.findMany.mockResolvedValue([
+      servantRow({ id: 's1', userRoles: [{ role: { name: 'servant' } }, { role: { name: 'group_leader' } }] }),
+    ]);
+    prisma.servantProfile.findMany.mockResolvedValue([{ userId: 's1' }]);
+    prisma.servantProfile.upsert.mockResolvedValue({ id: 'p-s1', previousRoles: ['servant'] });
+
+    await service.updateServantProfiles();
+
+    expect(prisma.userRole.findMany).not.toHaveBeenCalled();
+    expect(prisma.servantMilestone.create).toHaveBeenCalledTimes(1);
+    expect(prisma.servantMilestone.create.mock.calls[0][0].data).toMatchObject({
+      userId: 's1',
+      type: 'role_change',
+      label: 'Promoted to Group Leader',
+      seenAt: null,
+    });
+    expect(prisma.servantProfile.update).toHaveBeenCalledWith({
+      where: { userId: 's1' },
+      data: { previousRoles: ['servant', 'group_leader'] },
+    });
+  });
+
+  it('skips the profile preload when there are no servants', async () => {
+    prisma.user.findMany.mockResolvedValue([]);
+
+    const res = await service.updateServantProfiles();
+
+    expect(res).toEqual({ updated: 0 });
+    expect(prisma.servantProfile.findMany).not.toHaveBeenCalled();
   });
 });
 

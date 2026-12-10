@@ -75,7 +75,7 @@ describe('DashboardService', () => {
       (prisma as any).lesson = { count: jest.fn().mockResolvedValue(0) };
       (prisma as any).church = { count: jest.fn().mockResolvedValue(3) };
       (prisma as any).user = { count: jest.fn().mockResolvedValue(0), findUnique: jest.fn().mockResolvedValue(null) };
-      (prisma as any).studentBadge = { count: jest.fn().mockResolvedValue(0) };
+      (prisma as any).studentBadge = { count: jest.fn().mockResolvedValue(0), groupBy: jest.fn().mockResolvedValue([]) };
       (prisma as any).assessment = { count: jest.fn().mockResolvedValue(0), groupBy: jest.fn().mockResolvedValue([]) };
       (prisma as any).schoolGrade = { findMany: jest.fn().mockResolvedValue([]) };
       prisma.student.groupBy = jest.fn().mockResolvedValue([]);
@@ -117,6 +117,83 @@ describe('DashboardService', () => {
       expect(args.where.grades).toEqual({ some: {} });
     });
 
+    it('selects only grades and the pass mark for graded submissions (no student join, no submission scalars)', async () => {
+      stubStats();
+
+      await (service as any).getStats(schoolId);
+
+      const args = (prisma as any).assessmentSubmission.findMany.mock.calls[0][0];
+      expect(args.where).toEqual({
+        assessment: { schoolId, deletedAt: null },
+        status: 'completed',
+        grades: { some: {} },
+      });
+      expect(args.include).toBeUndefined();
+      expect(args.select).toEqual({
+        grades: { select: { questionId: true, score: true, maxScore: true, createdAt: true } },
+        assessment: { select: { passingScore: true, totalPoints: true } },
+      });
+    });
+
+    it('builds top students from one student query and one badge groupBy, keeping XP rank gaps', async () => {
+      stubStats();
+      (prisma as any).xPTransaction.groupBy.mockResolvedValue([
+        { studentId: 'stu-a', _sum: { amount: 300 } },
+        { studentId: 'stu-gone', _sum: { amount: 200 } }, // soft-deleted: skipped, rank 2 left as a gap
+        { studentId: 'stu-c', _sum: { amount: null } },
+      ]);
+      prisma.student.findMany.mockResolvedValue([
+        // Returned out of XP order on purpose: output must follow the XP ranking.
+        { id: 'stu-c', firstName: 'C', lastName: 'Cc', photoUrl: null, level: null },
+        { id: 'stu-a', firstName: 'A', lastName: 'Aa', photoUrl: 'a.png', level: { number: 2, name: 'Two' } },
+      ]);
+      (prisma as any).studentBadge.groupBy.mockResolvedValue([{ studentId: 'stu-a', _count: { _all: 4 } }]);
+
+      const result: any = await (service as any).getStats(schoolId);
+
+      expect(prisma.student.findMany).toHaveBeenCalledTimes(1);
+      expect(prisma.student.findMany).toHaveBeenCalledWith({
+        where: { id: { in: ['stu-a', 'stu-gone', 'stu-c'] }, deletedAt: null },
+        select: { id: true, firstName: true, lastName: true, photoUrl: true, level: { select: { number: true, name: true } } },
+      });
+      expect((prisma as any).studentBadge.groupBy).toHaveBeenCalledTimes(1);
+      expect((prisma as any).studentBadge.groupBy).toHaveBeenCalledWith({
+        by: ['studentId'],
+        where: { studentId: { in: ['stu-a', 'stu-gone', 'stu-c'] } },
+        _count: { _all: true },
+      });
+      expect(result.topStudents).toEqual([
+        { rank: 1, id: 'stu-a', firstName: 'A', lastName: 'Aa', photoUrl: 'a.png', level: 2, levelName: 'Two', xp: 300, badgeCount: 4 },
+        { rank: 3, id: 'stu-c', firstName: 'C', lastName: 'Cc', photoUrl: null, level: undefined, levelName: undefined, xp: 0, badgeCount: 0 },
+      ]);
+    });
+
+    it('skips the top-student lookups when nobody has XP', async () => {
+      stubStats();
+
+      const result: any = await (service as any).getStats(schoolId);
+
+      expect(result.topStudents).toEqual([]);
+      expect(prisma.student.findMany).not.toHaveBeenCalled();
+      expect((prisma as any).studentBadge.groupBy).not.toHaveBeenCalled();
+    });
+
+    it('looks levels up by id only, so a soft-deleted level keeps its name', async () => {
+      stubStats();
+      prisma.student.groupBy.mockImplementation((args: any) =>
+        Promise.resolve(args.by[0] === 'levelId' ? [{ levelId: 'lvl-1', _count: { id: 7 } }] : []),
+      );
+      (prisma as any).level.findMany.mockResolvedValue([{ id: 'lvl-1', name: 'Old level' }]);
+
+      const result: any = await (service as any).getStats(schoolId);
+
+      expect((prisma as any).level.findMany).toHaveBeenCalledWith({
+        where: { id: { in: ['lvl-1'] } },
+        select: { id: true, name: true },
+      });
+      expect(result.studentsPerLevel).toEqual([{ levelName: 'Old level', count: 7 }]);
+    });
+
     it('counts a passing auto-completed submission in passCount and the average', async () => {
       stubStats([autoCompleted(3), autoCompleted(1)]);
 
@@ -141,7 +218,7 @@ describe('DashboardService', () => {
       (prisma as any).lesson = { count: jest.fn().mockResolvedValue(0) };
       (prisma as any).church = { count: jest.fn().mockResolvedValue(0) };
       (prisma as any).user = { count: jest.fn().mockResolvedValue(0), findUnique: jest.fn().mockResolvedValue(null) };
-      (prisma as any).studentBadge = { count: jest.fn().mockResolvedValue(0) };
+      (prisma as any).studentBadge = { count: jest.fn().mockResolvedValue(0), groupBy: jest.fn().mockResolvedValue([]) };
       (prisma as any).assessment = { count: jest.fn().mockResolvedValue(0), groupBy: jest.fn().mockResolvedValue([]) };
       (prisma as any).schoolGrade = { findMany: jest.fn().mockResolvedValue([]) };
       prisma.student.groupBy = jest.fn().mockResolvedValue([]);

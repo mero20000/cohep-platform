@@ -12,7 +12,8 @@ describe('ReportsService', () => {
 
   const prismaMock = {
     attendanceSession: { findMany: jest.fn(), count: jest.fn() },
-    attendanceRecord: { findMany: jest.fn(), groupBy: jest.fn() },
+    attendanceRecord: { findMany: jest.fn(), groupBy: jest.fn(), count: jest.fn() },
+    $queryRaw: jest.fn(),
     student: { findMany: jest.fn(), count: jest.fn() },
     assessmentSubmission: { count: jest.fn() },
     xPTransaction: { aggregate: jest.fn(), count: jest.fn() },
@@ -44,6 +45,8 @@ describe('ReportsService', () => {
     prismaMock.attendanceSession.count.mockResolvedValue(0);
     prismaMock.attendanceRecord.findMany.mockResolvedValue([]);
     prismaMock.attendanceRecord.groupBy.mockResolvedValue([]);
+    prismaMock.attendanceRecord.count.mockResolvedValue(0);
+    prismaMock.$queryRaw.mockResolvedValue([]);
     prismaMock.student.findMany.mockResolvedValue([]);
     prismaMock.student.count.mockResolvedValue(0);
     prismaMock.assessmentSubmission.count.mockResolvedValue(0);
@@ -403,15 +406,8 @@ describe('ReportsService', () => {
         [{ studentId: 's1' }, { studentId: 's2' }],
       );
 
-      // At-risk: student.findMany returns students for the at-risk loop
-      prismaMock.student.findMany.mockResolvedValue([
-        { id: 's1' },
-        { id: 's2' },
-      ]);
-      // s1: not at-risk; s2: not at-risk
-      prismaMock.attendanceRecord.findMany
-        .mockResolvedValueOnce([{ status: 'present' }, { status: 'present' }, { status: 'absent' }])
-        .mockResolvedValueOnce([{ status: 'present' }, { status: 'late' }, { status: 'present' }]);
+      // At-risk: the batched query finds nobody at risk
+      prismaMock.$queryRaw.mockResolvedValue([]);
 
       // Servant count
       prismaMock.userRole.count.mockResolvedValue(3);
@@ -465,10 +461,8 @@ describe('ReportsService', () => {
         .mockResolvedValueOnce([{ studentId: 's1' }])
         .mockResolvedValueOnce([]);
 
-      // At-risk loops: no students for simplicity
-      prismaMock.student.findMany
-        .mockResolvedValueOnce([])   // sch-1 at-risk loop
-        .mockResolvedValueOnce([]);  // sch-2 at-risk loop
+      // At-risk: nobody at risk in either school
+      prismaMock.$queryRaw.mockResolvedValue([]);
 
       // Servant counts
       prismaMock.userRole.count
@@ -544,8 +538,8 @@ describe('ReportsService', () => {
       prismaMock.assessmentSubmission.count.mockResolvedValue(0);
       prismaMock.studentBadge.count.mockResolvedValue(2);
 
-      // At-risk: no students
-      prismaMock.student.findMany.mockResolvedValue([]);
+      // At-risk: nobody
+      prismaMock.$queryRaw.mockResolvedValue([]);
 
       const result = await service.getDioceseReport();
 
@@ -614,16 +608,89 @@ describe('ReportsService', () => {
       prismaMock.studentBadge.count.mockResolvedValue(0);
 
       // 2 at-risk students
-      prismaMock.student.findMany.mockResolvedValue([{ id: 's1' }, { id: 's2' }]);
-      prismaMock.attendanceRecord.findMany
-        .mockResolvedValueOnce([{ status: 'absent' }, { status: 'absent' }, { status: 'absent' }])
-        .mockResolvedValueOnce([{ status: 'absent' }, { status: 'absent' }, { status: 'absent' }]);
+      prismaMock.$queryRaw.mockResolvedValue([{ school_id: 'sch-1', n: 2 }]);
 
       const result = await service.getDioceseReport();
 
+      expect(result.schools[0].studentsAtRisk).toBe(2);
       expect(result.needsAttention.length).toBeGreaterThanOrEqual(1);
       expect(result.needsAttention[0].schoolName).toBe('Struggling School');
       expect(result.needsAttention[0].score).toBeLessThan(60);
+    });
+  });
+
+  // ── at-risk batching (diocese reports) ──────────────────────────────────
+
+  describe('diocese at-risk count', () => {
+    /** The SQL text and the school ids bound into a $queryRaw tagged-template call. */
+    function rawCall(i = 0) {
+      const [strings, ...values] = prismaMock.$queryRaw.mock.calls[i];
+      const sql = (strings as string[]).join('?');
+      const ids = values.flatMap((v: any) => (v && Array.isArray(v.values) ? v.values : [v]));
+      return { sql, ids };
+    }
+
+    const twoChurches = [
+      { id: 'c1', name: 'A', nameAr: 'أ', schools: [
+        { id: 'sch-1', name: 'One', nameAr: '1', slug: 'one', isActive: true, createdAt: new Date() },
+        { id: 'sch-2', name: 'Two', nameAr: '2', slug: 'two', isActive: true, createdAt: new Date() },
+      ] },
+      { id: 'c2', name: 'B', nameAr: 'ب', schools: [
+        { id: 'sch-3', name: 'Three', nameAr: '3', slug: 'three', isActive: true, createdAt: new Date() },
+      ] },
+    ];
+
+    it('getDioceseReport counts at-risk students for every school in one query, not one per student', async () => {
+      setDefaults();
+      prismaMock.church.findMany.mockResolvedValue(twoChurches);
+      prismaMock.student.count.mockResolvedValue(300);
+      // Mixed fixture, as the SQL classifies it per school:
+      //   sch-1: one student with 3 absent (at risk), one with only 2 absent records (not), one with 2 absent + 1 present (not)
+      //   sch-2: two students with 3 absent; sch-3: nobody, so it is missing from the result rows
+      prismaMock.$queryRaw.mockResolvedValue([{ school_id: 'sch-1', n: 1 }, { school_id: 'sch-2', n: 2 }]);
+
+      const result = await service.getDioceseReport();
+
+      expect(prismaMock.$queryRaw).toHaveBeenCalledTimes(1);
+      expect(prismaMock.attendanceRecord.findMany).not.toHaveBeenCalled();
+      expect(prismaMock.student.findMany).not.toHaveBeenCalled();
+      const { sql, ids } = rawCall();
+      expect(ids).toEqual(['sch-1', 'sch-2', 'sch-3']);
+      // Same definition as the old per-student loop: last 3 records by createdAt, exactly 3, all 'absent',
+      // non-deleted students only, no session soft-delete or type filter.
+      expect(sql).toMatch(/ROW_NUMBER\(\) OVER \(PARTITION BY ar\.student_id ORDER BY ar\.created_at DESC, ar\.id DESC\)/);
+      expect(sql).toMatch(/rn <= 3/);
+      expect(sql).toMatch(/HAVING COUNT\(\*\) = 3 AND BOOL_AND\(t\.status = 'absent'\)/);
+      expect(sql).toMatch(/s\.deleted_at IS NULL/);
+      expect(sql).not.toMatch(/attendance_sessions/);
+
+      const bySchool = Object.fromEntries(result.schools.map((s: any) => [s.schoolId, s.studentsAtRisk]));
+      expect(bySchool).toEqual({ 'sch-1': 1, 'sch-2': 2, 'sch-3': 0 });
+      expect(result.summary.totalAtRisk).toBe(3);
+      expect(result.schools.find((s: any) => s.schoolId === 'sch-2')!.signals).toContain('2 students at risk');
+    });
+
+    it('getDioceseReport skips the query when there are no schools', async () => {
+      setDefaults();
+      prismaMock.church.findMany.mockResolvedValue([{ id: 'c1', name: 'A', nameAr: 'أ', schools: [] }]);
+
+      await service.getDioceseReport();
+
+      expect(prismaMock.$queryRaw).not.toHaveBeenCalled();
+    });
+
+    it('getDioceseDashboard uses the same single batched query', async () => {
+      setDefaults();
+      prismaMock.school.findMany.mockResolvedValue(twoChurches[0].schools);
+      prismaMock.$queryRaw.mockResolvedValue([{ school_id: 'sch-2', n: 4 }]);
+
+      const result = await service.getDioceseDashboard(churchId);
+
+      expect(prismaMock.$queryRaw).toHaveBeenCalledTimes(1);
+      expect(rawCall().ids).toEqual(['sch-1', 'sch-2']);
+      expect(prismaMock.attendanceRecord.findMany).not.toHaveBeenCalled();
+      expect(result.schools.map((s: any) => s.atRiskStudents)).toEqual([0, 4]);
+      expect(result.totalAtRisk).toBe(4);
     });
   });
 
@@ -633,9 +700,7 @@ describe('ReportsService', () => {
     it('returns season stats and monthly breakdown', async () => {
       setDefaults();
 
-      // Every attendanceSession.findMany call (7 seasons + 12 months = 19 calls)
-      // returns empty by default from setDefaults, override first season
-      prismaMock.attendanceSession.findMany.mockResolvedValue([]);
+      // Counts and status groups all return empty by default from setDefaults
       prismaMock.xPTransaction.aggregate.mockResolvedValue({ _sum: { amount: 0 } });
 
       const result = await service.getLiturgicalEngagementReport(schoolId);
@@ -662,6 +727,65 @@ describe('ReportsService', () => {
         expect(m).toHaveProperty('rate');
         expect(m).toHaveProperty('sessions');
       }
+    });
+
+    it('derives season and monthly figures from counts and status groups instead of loading records', async () => {
+      setDefaults();
+      const isMonthly = (where: any) => where?.type === 'class';
+      prismaMock.attendanceSession.count.mockImplementation(({ where }: any) => Promise.resolve(isMonthly(where) ? 2 : 5));
+      prismaMock.attendanceRecord.groupBy.mockImplementation(({ where }: any) => Promise.resolve(
+        isMonthly(where.attendanceSession)
+          ? [{ status: 'present', _count: { _all: 3 } }, { status: 'absent', _count: { _all: 1 } }]
+          : [
+              { status: 'present', _count: { _all: 6 } },
+              { status: 'late', _count: { _all: 2 } },
+              { status: 'absent', _count: { _all: 2 } },
+              { status: 'excused', _count: { _all: 4 } },
+            ],
+      ));
+      prismaMock.attendanceRecord.count.mockResolvedValue(7);
+      prismaMock.xPTransaction.aggregate.mockResolvedValue({ _sum: { amount: 40 } });
+
+      const result = await service.getLiturgicalEngagementReport(schoolId);
+
+      expect(prismaMock.attendanceSession.findMany).not.toHaveBeenCalled();
+      expect(prismaMock.attendanceRecord.findMany).not.toHaveBeenCalled();
+      // 7 seasons + 12 months
+      expect(prismaMock.attendanceSession.count).toHaveBeenCalledTimes(19);
+      expect(prismaMock.attendanceRecord.groupBy).toHaveBeenCalledTimes(19);
+      expect(prismaMock.attendanceRecord.count).toHaveBeenCalledTimes(7);
+
+      const season = result.seasons[0];
+      expect(season.sessions).toBe(5);
+      expect(season.totalRecords).toBe(14); // every status, excused included
+      expect(season.present).toBe(8); // present + late
+      expect(season.attendanceRate).toBe(80); // 8 / (6 + 2 + 2); excused is not decided
+      expect(season.liturgyCount).toBe(7);
+      expect(season.xpEarned).toBe(40);
+
+      expect(result.monthly.every((m: any) => m.sessions === 2 && m.rate === 75)).toBe(true);
+
+      // Season filters: same window, no type filter; the liturgy count filters attendedLiturgy: true.
+      const seasonCountWhere = prismaMock.attendanceSession.count.mock.calls
+        .map((c: any[]) => c[0].where)
+        .find((w: any) => !isMonthly(w));
+      expect(seasonCountWhere).toEqual({ schoolId, scheduledDate: { gte: expect.any(Date), lte: expect.any(Date) }, deletedAt: null });
+      expect(prismaMock.attendanceRecord.count.mock.calls[0][0].where).toEqual({ attendedLiturgy: true, attendanceSession: seasonCountWhere });
+      expect(prismaMock.attendanceRecord.groupBy.mock.calls[0][0]).toEqual(
+        expect.objectContaining({ by: ['status'], _count: { _all: true } }),
+      );
+
+      // Monthly windows: class sessions, local month start to the last day at 00:00 inclusive, oldest first.
+      const monthWheres = prismaMock.attendanceSession.count.mock.calls.map((c: any[]) => c[0].where).filter(isMonthly);
+      expect(monthWheres).toHaveLength(12);
+      const now = new Date();
+      const last = monthWheres[11].scheduledDate;
+      expect(last.gte).toEqual(new Date(now.getFullYear(), now.getMonth(), 1));
+      expect(last.lte).toEqual(new Date(now.getFullYear(), now.getMonth() + 1, 0));
+      for (let i = 1; i < 12; i++) {
+        expect(monthWheres[i].scheduledDate.gte.getTime()).toBeGreaterThan(monthWheres[i - 1].scheduledDate.gte.getTime());
+      }
+      expect(result.monthly[11].month).toBe(last.gte.toLocaleString('en-US', { month: 'short', year: '2-digit' }));
     });
   });
 });

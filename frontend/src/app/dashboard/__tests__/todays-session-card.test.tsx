@@ -53,6 +53,9 @@ it('ends an active class from the dashboard card', async () => {
   render(<TodaysSessionCard lang="en" />)
 
   const endButton = await screen.findByRole('button', { name: /end class/i })
+  // Only data[0] is used, so the list request is limited to a single session.
+  expect(mockGet).toHaveBeenCalledWith('/attendance/sessions', { schoolId: 'school-1', status: 'in_progress', limit: '1' })
+  expect(mockGet).toHaveBeenCalledWith('/attendance/sessions/sess-1')
   fireEvent.click(endButton)
 
   await waitFor(() => {

@@ -141,24 +141,27 @@ const stagger = {
 
 // ── Data fetching helpers ──────────────────────────────────────────
 
- function fetchPrimaryData(): Promise<PrimaryData> {
-  return http.get<DashboardData>(`/dashboard/stats?schoolId=${getSchoolId()}`)
-   .then(async (stats) => {
-    let churchLogo: string | null = null
-    let churchName = ''
-    try {
-     const school = await http.get<any>('/users/schools/me')
-     churchName = school?.church?.name || school?.church?.schoolNameEn || ''
-      if (school?.church?.logoUrl) {
-       churchLogo = school.church.logoUrl.startsWith('http') ? school.church.logoUrl : (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api').replace('/api', '') + school.church.logoUrl
-      }
-    } catch {}
-    return { stats, churchLogo, churchName }
-   })
- }
+// Stats and the school/church lookup are independent, so they run in parallel.
+// A /users/schools/me failure stays non-fatal (no logo/name); a stats failure
+// still rejects the whole primary fetch, as before.
+export function fetchPrimaryData(): Promise<PrimaryData> {
+ return Promise.all([
+  http.get<DashboardData>(`/dashboard/stats?schoolId=${getSchoolId()}`),
+  http.get<any>('/users/schools/me').catch(() => null),
+ ]).then(([stats, school]) => {
+  let churchLogo: string | null = null
+  const churchName = school?.church?.name || school?.church?.schoolNameEn || ''
+  if (school?.church?.logoUrl) {
+   churchLogo = school.church.logoUrl.startsWith('http') ? school.church.logoUrl : (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api').replace('/api', '') + school.church.logoUrl
+  }
+  return { stats, churchLogo, churchName }
+ })
+}
 
-function fetchServantCounts(): Promise<ServantCounts> {
- return http.get<any[]>('/users', { schoolId: getSchoolId() })
+// roleIn narrows the server response to servant-role users (same predicate as
+// the client-side filter below, which stays as a safety net).
+export function fetchServantCounts(): Promise<ServantCounts> {
+ return http.get<any[]>('/users', { schoolId: getSchoolId(), roleIn: SERVANT_ROLES.join(',') })
   .then(users => {
    const list = Array.isArray(users) ? users : []
    const servants = list.filter((u: any) => u.userRoles?.some((ur: any) => SERVANT_ROLES.includes(ur.role.name)))
@@ -171,21 +174,66 @@ function fetchServantCounts(): Promise<ServantCounts> {
   })
 }
 
-function useAsync<T>(fetcher: () => Promise<T>, deps: React.DependencyList): { data: T | null; loading: boolean; error: boolean } {
+/**
+ * Stale-while-revalidate fetch. `loading` is only raised while there is no data
+ * yet, so background refreshes (refreshKey bumps) keep the current data on
+ * screen instead of flashing skeletons, and a failed background refresh keeps
+ * the previous data rather than switching to the error state. When `resetKey`
+ * changes (role/category switch) the old data is dropped so another role's
+ * numbers are never shown.
+ */
+export function useAsync<T>(fetcher: () => Promise<T>, deps: React.DependencyList, resetKey?: string): { data: T | null; loading: boolean; error: boolean } {
  const [data, setData] = useState<T | null>(null)
  const [loading, setLoading] = useState(true)
  const [error, setError] = useState(false)
+ const dataRef = useRef<T | null>(null)
+ const resetKeyRef = useRef(resetKey)
  useEffect(() => {
   let cancelled = false
-  setLoading(true)
+  if (resetKeyRef.current !== resetKey) {
+   resetKeyRef.current = resetKey
+   dataRef.current = null
+   setData(null)
+  }
+  if (dataRef.current === null) setLoading(true)
   setError(false)
   fetcher()
-   .then(d => { if (!cancelled) { setData(d); setLoading(false) } })
-   .catch(() => { if (!cancelled) { setError(true); setLoading(false) } })
+   .then(d => { if (!cancelled) { dataRef.current = d; setData(d); setLoading(false) } })
+   .catch(() => { if (!cancelled) { if (dataRef.current === null) setError(true); setLoading(false) } })
   return () => { cancelled = true }
   // eslint-disable-next-line react-hooks/exhaustive-deps
  }, deps)
  return { data, loading, error }
+}
+
+export const DASHBOARD_POLL_MS = 120_000
+
+/**
+ * Calls `bump` every `intervalMs` while the tab is visible. The interval is
+ * stopped while the tab is hidden; when it becomes visible again, `bump` fires
+ * once if the last fetch (tracked via `refreshKey` changes) is at least
+ * `intervalMs` old, then the interval restarts.
+ */
+export function useVisibilityAwarePoll(bump: () => void, refreshKey: number, intervalMs: number = DASHBOARD_POLL_MS) {
+ const lastFetchRef = useRef(Date.now())
+ useEffect(() => { lastFetchRef.current = Date.now() }, [refreshKey])
+ useEffect(() => {
+  let id: ReturnType<typeof setInterval> | null = null
+  const start = () => {
+   if (id === null) id = setInterval(() => { if (!document.hidden) bump() }, intervalMs)
+  }
+  const stop = () => {
+   if (id !== null) { clearInterval(id); id = null }
+  }
+  const onVis = () => {
+   if (document.hidden) { stop(); return }
+   if (Date.now() - lastFetchRef.current >= intervalMs) bump()
+   start()
+  }
+  if (!document.hidden) start()
+  document.addEventListener('visibilitychange', onVis)
+  return () => { stop(); document.removeEventListener('visibilitychange', onVis) }
+ }, [bump, intervalMs])
 }
 
 // ── Fallback components ────────────────────────────────────────────
@@ -955,7 +1003,8 @@ export function TodaysSessionCard({ lang }: { lang: string }) {
   useEffect(() => {
     (async () => {
       try {
-        const res = await http.get('/attendance/sessions', { schoolId: getSchoolId(), status: 'in_progress' }) as any
+        // Only the first (latest scheduledDate) in-progress session is shown.
+        const res = await http.get('/attendance/sessions', { schoolId: getSchoolId(), status: 'in_progress', limit: '1' }) as any
         const todaySession = res.data?.[0]
         if (todaySession) {
           setSession(todaySession)
@@ -2912,36 +2961,48 @@ export default function DashboardPage() {
  const [mineLoading, setMineLoading] = useState(false)
  const [mineError, setMineError] = useState(false)
 
+ // Data is only kept across refreshKey bumps; any change of category/ready
+ // resets it so a different role's numbers never flash.
+ const managementResetKey = `${category}:${ready}`
  const primary = useAsync<PrimaryData>(
   () => (ready && category === 'management'
    ? fetchPrimaryData()
     : Promise.resolve({ stats: EMPTY_STATS, churchLogo: null, churchName: '' })),
   [refreshKey, category, ready],
+  managementResetKey,
  )
  const servants = useAsync<ServantCounts>(
   () => (ready && category === 'management'
    ? fetchServantCounts()
    : Promise.resolve({ total: 0, servants: 0, groupLeaders: 0, levelLeaders: 0 })),
   [refreshKey, category, ready],
+  managementResetKey,
  )
 
+ // Same stale-while-revalidate treatment for /dashboard/mine: keep data across
+ // polls, reset it when the viewed role changes.
+ const mineRef = useRef<any>(null)
+ const mineKeyRef = useRef<string | null>(null)
  useEffect(() => {
   if (category === 'management') return
   let cancelled = false
-  setMineLoading(true)
+  const key = `${category}:${effectiveRole}`
+  if (mineKeyRef.current !== key) {
+   mineKeyRef.current = key
+   mineRef.current = null
+   setMine(null)
+  }
+  if (mineRef.current === null) setMineLoading(true)
   setMineError(false)
   http.get(`/dashboard/mine?schoolId=${getSchoolId()}&viewRole=${effectiveRole}`)
-   .then((d: any) => { if (!cancelled) { setMine(d); setMineLoading(false) } })
-   .catch(() => { if (!cancelled) { setMineError(true); setMineLoading(false) } })
+   .then((d: any) => { if (!cancelled) { mineRef.current = d; setMine(d); setMineLoading(false) } })
+   .catch(() => { if (!cancelled) { if (mineRef.current === null) setMineError(true); setMineLoading(false) } })
   return () => { cancelled = true }
  }, [category, effectiveRole, refreshKey])
 
  const poll = useCallback(() => setRefreshKey(k => k + 1), [])
 
- useEffect(() => {
-  const interval = setInterval(poll, 120000)
-  return () => clearInterval(interval)
- }, [poll])
+ useVisibilityAwarePoll(poll, refreshKey)
 
  const handleRetry = useCallback(() => setRefreshKey(k => k + 1), [])
 

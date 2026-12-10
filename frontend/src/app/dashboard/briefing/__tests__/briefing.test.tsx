@@ -18,7 +18,10 @@ vi.mock('@/lib/use-language', () => ({
   useLanguage: () => 'en',
 }))
 
-vi.mock('@/lib/asset-url', () => ({ assetUrl: (u?: string | null) => u ?? '' }))
+vi.mock('@/lib/asset-url', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/asset-url')>()),
+  assetUrl: (u?: string | null) => u ?? '',
+}))
 
 describe('BriefingPage', () => {
   beforeEach(() => {

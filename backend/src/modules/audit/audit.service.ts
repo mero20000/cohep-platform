@@ -1,33 +1,46 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 
+export interface AuditLogEntry {
+  /** Omit for platform-level actions that span schools (super admin). */
+  schoolId?: string | null;
+  userId?: string;
+  action: string;
+  entityType: string;
+  entityId?: string;
+  oldValues?: Record<string, unknown>;
+  newValues?: Record<string, unknown>;
+  metadata?: Record<string, unknown>;
+}
+
+function toAuditLogData(params: AuditLogEntry) {
+  return {
+    schoolId: params.schoolId ?? null,
+    userId: params.userId,
+    action: params.action,
+    entityType: params.entityType,
+    entityId: params.entityId,
+    oldValues: (params.oldValues as any) || undefined,
+    newValues: (params.newValues as any) || undefined,
+    metadata: (params.metadata as any) || undefined,
+  };
+}
+
 @Injectable()
 export class AuditService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async log(params: {
-    /** Omit for platform-level actions that span schools (super admin). */
-    schoolId?: string | null;
-    userId?: string;
-    action: string;
-    entityType: string;
-    entityId?: string;
-    oldValues?: Record<string, unknown>;
-    newValues?: Record<string, unknown>;
-    metadata?: Record<string, unknown>;
-  }) {
-    return this.prisma.auditLog.create({
-      data: {
-        schoolId: params.schoolId ?? null,
-        userId: params.userId,
-        action: params.action,
-        entityType: params.entityType,
-        entityId: params.entityId,
-        oldValues: (params.oldValues as any) || undefined,
-        newValues: (params.newValues as any) || undefined,
-        metadata: (params.metadata as any) || undefined,
-      },
-    });
+  async log(params: AuditLogEntry) {
+    return this.prisma.auditLog.create({ data: toAuditLogData(params) });
+  }
+
+  /**
+   * Writes several entries in one INSERT. Each row gets the same fields log() would write.
+   * Does nothing (and makes no query) when there are no entries.
+   */
+  async logMany(entries: AuditLogEntry[]) {
+    if (entries.length === 0) return { count: 0 };
+    return this.prisma.auditLog.createMany({ data: entries.map(toAuditLogData) });
   }
 
   async findByEntity(entityType: string, entityId: string, limit = 50, schoolId?: string) {
