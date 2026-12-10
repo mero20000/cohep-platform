@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Cake, CheckCircle2, ChevronDown, Loader2, MessageCircle, Phone, User } from 'lucide-react'
 import { http } from '@/lib/http-client'
-import { assetUrl } from '@/lib/asset-url'
+import { thumbUrl } from '@/lib/asset-url'
 import { toTelHref, toWhatsAppDigits } from '@/lib/phone'
 import { buildPortalWhatsAppUrl } from '@/lib/portal-share'
 import {
@@ -199,7 +199,7 @@ function BirthdayRow({ b, signoff, lang, open, onToggle, onGreeted, params }: {
         <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gray-100 text-gray-500">
           {b.photoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={assetUrl(b.photoUrl)} alt="" className="h-full w-full object-cover" />
+            <img src={thumbUrl(b.photoUrl, 40)} alt="" width={40} height={40} loading="lazy" decoding="async" className="h-full w-full object-cover" />
           ) : (
             <User className="h-5 w-5" />
           )}

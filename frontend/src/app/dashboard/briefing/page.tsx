@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { Sun, BookOpen, AlertTriangle, User, ChevronDown, CheckCircle2, FileText, Presentation, Clock } from 'lucide-react'
 import { http } from '@/lib/http-client'
 import { useLanguage } from '@/lib/use-language'
-import { assetUrl } from '@/lib/asset-url'
+import { assetUrl, thumbUrl } from '@/lib/asset-url'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/ui/empty-state'
 import { AudioPlayer } from '@/components/audio-player'
@@ -336,7 +336,7 @@ export default function BriefingPage() {
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gray-100 text-gray-500">
                     {s.photoUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={assetUrl(s.photoUrl)} alt="" className="h-full w-full object-cover" />
+                      <img src={thumbUrl(s.photoUrl, 40)} alt="" width={40} height={40} loading="lazy" decoding="async" className="h-full w-full object-cover" />
                     ) : (
                       <User className="h-5 w-5" />
                     )}
