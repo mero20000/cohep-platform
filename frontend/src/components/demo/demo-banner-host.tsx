@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { DemoBanner } from './demo-banner'
+import { clearSessionCache } from '@/lib/session-scope'
 
 export function DemoBannerHost() {
   const router = useRouter()
@@ -19,6 +20,7 @@ export function DemoBannerHost() {
       localStorage.removeItem('user')
       localStorage.removeItem('niangelos_active_school')
     } catch {}
+    clearSessionCache()
     router.push(expired ? '/auth/login?demoExpired=1' : '/auth/login')
   }
 

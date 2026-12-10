@@ -6,6 +6,8 @@ import { useLanguage } from '@/lib/use-language'
 import { useToast } from '@/components/ui/toast'
 import { http } from '@/lib/http-client'
 import { getSchoolId } from '@/lib/school'
+import { useQueryClient } from '@tanstack/react-query'
+import { PENDING_REGISTRATIONS_BADGE_KEY } from '@/lib/use-pending-registrations-count'
 import {
   Loader2, Mail, Building2, MapPin, Phone, User, ArrowLeft, Pencil, XCircle,
   CheckCircle2, Trash2, Music, Clock, Eye, Baby, X, ZoomIn,
@@ -80,6 +82,8 @@ export default function PendingRegistrationsPage() {
 function StudentsPanel() {
   const lang = useLanguage()
   const { toast } = useToast()
+  const queryClient = useQueryClient()
+  const refreshBadge = () => { void queryClient.invalidateQueries({ queryKey: PENDING_REGISTRATIONS_BADGE_KEY }) }
   const t = (en: string, ar: string) => lang === 'ar' ? ar : en
   const [status, setStatus] = useState('pending')
   const [items, setItems] = useState<any[]>([])
@@ -127,7 +131,7 @@ function StudentsPanel() {
     try {
       await http.post(`/registrations/${selected.id}/approve`, { levelId: levelId || undefined, groupId: groupId || undefined, gradeId: gradeId || undefined })
       toast('success', t('Approved — student created', 'تمت الموافقة — تم إنشاء الطالب'))
-      setSelected(null); fetchAll()
+      setSelected(null); fetchAll(); refreshBadge()
     } catch (e: any) { toast('error', e?.message || t('Failed to approve', 'فشلت الموافقة')) }
     setApproving(false)
   }
@@ -139,7 +143,7 @@ function StudentsPanel() {
     try {
       await http.post(`/registrations/${selected.id}/reject`, { reason })
       toast('success', t('Rejected', 'تم الرفض'))
-      setSelected(null); fetchAll()
+      setSelected(null); fetchAll(); refreshBadge()
     } catch (e: any) { toast('error', e?.message || t('Failed to reject', 'فشل الرفض')) }
     setRejecting(false)
   }
@@ -440,6 +444,8 @@ const EDUC_LANGS = [
 function ChurchesPanel() {
   const lang = useLanguage()
   const { toast } = useToast()
+  const queryClient = useQueryClient()
+  const refreshBadge = () => { void queryClient.invalidateQueries({ queryKey: PENDING_REGISTRATIONS_BADGE_KEY }) }
   const [tab, setTab] = useState<ChurchTab>('pending')
   const [registrations, setRegistrations] = useState<Reg[]>([])
   const [loading, setLoading] = useState(true)
@@ -470,7 +476,7 @@ function ChurchesPanel() {
     try {
       await http.post(`/admin/registrations/${reg.id}/approve`)
       toast('success', t('Registration approved', 'تم اعتماد التسجيل'))
-      refresh()
+      refresh(); refreshBadge()
     } catch (e: any) {
       toast('error', e?.message || t('Failed to approve', 'فشل الاعتماد'))
     } finally { setProcessing(null) }
@@ -483,7 +489,7 @@ function ChurchesPanel() {
     try {
       await http.post(`/admin/registrations/${reg.id}/reject`)
       toast('success', t('Registration rejected', 'تم رفض التسجيل'))
-      refresh()
+      refresh(); refreshBadge()
     } catch (e: any) {
       toast('error', e?.message || t('Failed to reject', 'فشل الرفض'))
     } finally { setProcessing(null) }

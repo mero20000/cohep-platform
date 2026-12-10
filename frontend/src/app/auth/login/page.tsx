@@ -12,6 +12,7 @@ import { useFormValidation } from '@/hooks/use-form-validation'
 import { email, password, required, type Schema } from '@/lib/validation'
 import { FormField } from '@/components/ui/form-field'
 import ForgotPasswordPanel from '@/components/auth/forgot-password-panel'
+import { clearSessionCache } from '@/lib/session-scope'
 import {
   Eye, EyeOff, Loader2, BookOpen, Trophy, Calendar, Search,
   Users, Music, Globe, ArrowRight, Sparkles, Shield, Heart,
@@ -138,6 +139,8 @@ export default function LoginPage() {
       // decoding the token.
       localStorage.setItem('demo_expires_at', String(Date.now() + 30 * 60 * 1000))
       localStorage.setItem('niangelos_token', data.accessToken)
+      // The guest must not see a staff session's cached school or badge counts.
+      clearSessionCache()
       router.push('/dashboard')
     } catch (e) { setError('Demo unavailable — please try again') }
     finally { setIsDemoLoading(false) }

@@ -6,6 +6,7 @@ import { LogtoProvider, type LogtoConfig } from '@logto/react'
 import { ToastProvider } from './ui/toast'
 import { startAnalytics, endAnalytics } from '@/lib/analytics'
 import { BUILD_SHA } from '@/lib/build-info'
+import { registerSessionQueryClient } from '@/lib/session-scope'
 
 const logtoConfig: LogtoConfig = {
   endpoint: process.env.NEXT_PUBLIC_LOGTO_ENDPOINT || 'https://your-tenant.logto.app',
@@ -22,6 +23,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
       },
     },
   }))
+
+  // Lets logout/login (plain callbacks, some outside a QueryClientProvider in tests) drop the
+  // previous session's cache. Registered during render so it is in place before any effect.
+  registerSessionQueryClient(queryClient)
 
   useEffect(() => {
      

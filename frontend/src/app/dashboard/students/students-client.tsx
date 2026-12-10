@@ -9,6 +9,7 @@ import { useToast } from '@/components/ui/toast'
 import { useLanguage } from '@/lib/use-language'
 import { usePermission } from '@/lib/use-permission'
 import { http } from '@/lib/http-client'
+import { useMySchoolQuery } from '@/lib/use-my-school'
 import { getSchoolId } from '@/lib/school'
 import { SERVANT_ROLES } from '@/lib/roles'
 import { fetchActiveGrades, type GradeItem } from '@/lib/grades'
@@ -214,13 +215,18 @@ export default function StudentsClient() {
     if(urlGroupId && !urlGroupConsumed.current){urlGroupConsumed.current=true;return}
     setFilterGroup('')
   },[filterLevel])
+  const mySchool=useMySchoolQuery<{church?:{id:string;name:string}}>()
+  useEffect(()=>{
+    const s=mySchool.data
+    if(s?.church?.name){setFilterChurch(s.church.name);setDefaultChurch({id:s.church.id,name:s.church.name});setSchoolChurch({id:s.church.id,name:s.church.name})}
+  },[mySchool.data])
+  useEffect(()=>{if(mySchool.error)console.error(mySchool.error)},[mySchool.error])
   useEffect(()=>{
     http.get<LevelOption[]>('/curriculum/levels',{schoolId:getSchoolId()}).then(d=>setLevels(d)).catch(console.error)
     http.get<Group[]>('/students/groups/all',{schoolId:getSchoolId()}).then(d=>setAllGroups(d.filter(g=>g.status!=='inactive'))).catch(console.error)
     // Servants get 403 here (admin-only endpoint) — expected. The school-church
     // seeding in the form covers them, so stay silent instead of log-spamming.
     http.get<ChurchItem[]>('/churches').then(d=>setChurches(d.filter(c=>c.isActive!==false))).catch(()=>setChurches([]))
-    http.get<{church?:{id:string;name:string}}>('/users/schools/me').then(s=>{if(s.church?.name){setFilterChurch(s.church.name);setDefaultChurch({id:s.church.id,name:s.church.name});setSchoolChurch({id:s.church.id,name:s.church.name})}}).catch(console.error)
     fetchActiveGrades().then(setGradeOptions).catch(console.error)
     fetchStats()
   },[])
