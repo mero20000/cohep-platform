@@ -139,9 +139,6 @@ export class AttendanceService {
           grade: { select: { id: true, name: true } },
           servant: { select: { id: true, firstName: true, lastName: true } },
           targets: { select: { groupId: true, levelId: true, gradeId: true, gender: true, group: { select: { name: true } } } },
-          attendanceRecords: {
-            select: { status: true, student: { select: { deletedAt: true } } },
-          },
         },
         skip: (page - 1) * limit,
         take: limit,
@@ -150,15 +147,37 @@ export class AttendanceService {
       this.prisma.attendanceSession.count({ where }),
     ]);
 
+    // Summary counts come from one groupBy instead of hydrating every record of every session.
+    // M1: records belonging to soft-deleted students are excluded from the summary.
+    const ids = sessions.map(s => s.id);
+    const grouped = ids.length
+      ? await this.prisma.attendanceRecord.groupBy({
+          by: ['attendanceSessionId', 'status'],
+          where: { attendanceSessionId: { in: ids }, student: { deletedAt: null } },
+          _count: { _all: true },
+        })
+      : [];
+    const bySession = new Map<string, Record<string, number>>();
+    for (const g of grouped) {
+      const counts = bySession.get(g.attendanceSessionId) ?? {};
+      counts[g.status] = (counts[g.status] ?? 0) + g._count._all;
+      bySession.set(g.attendanceSessionId, counts);
+    }
+
     const data = sessions.map(session => {
-      // M1: exclude records belonging to soft-deleted students from the summary
-      const records = session.attendanceRecords.filter(r => r.student && !r.student.deletedAt);
-      const present = records.filter(r => r.status === 'present').length;
-      const absent = records.filter(r => r.status === 'absent').length;
-      const late = records.filter(r => r.status === 'late').length;
-      const excused = records.filter(r => r.status === 'excused').length;
-      const { attendanceRecords, ...sessionData } = session;
-      return { ...sessionData, summary: { present, absent, late, excused, total: records.length } };
+      const counts = bySession.get(session.id) ?? {};
+      // total counts every status (not only the four below), as before.
+      const totalRecords = Object.values(counts).reduce((a, n) => a + n, 0);
+      return {
+        ...session,
+        summary: {
+          present: counts.present ?? 0,
+          absent: counts.absent ?? 0,
+          late: counts.late ?? 0,
+          excused: counts.excused ?? 0,
+          total: totalRecords,
+        },
+      };
     });
 
     return { data, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
