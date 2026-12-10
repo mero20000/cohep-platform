@@ -2701,6 +2701,20 @@ describe('AssessmentsService', () => {
 
         expect(res.grading.passCount).toBe(1);
       });
+
+      it('selects only the grade and assessment fields the pass-rate math reads', async () => {
+        prisma.assessmentSubmission.findMany.mockResolvedValue([]);
+
+        await service.getStats('school-1');
+
+        const args = prisma.assessmentSubmission.findMany.mock.calls[0][0];
+        expect(args.where).toEqual({ assessment: { schoolId: 'school-1', deletedAt: null }, status: 'completed' });
+        expect(args.include).toBeUndefined();
+        expect(args.select).toEqual({
+          grades: { select: { questionId: true, score: true, maxScore: true } },
+          assessment: { select: { passingScore: true, totalPoints: true } },
+        });
+      });
     });
   });
 

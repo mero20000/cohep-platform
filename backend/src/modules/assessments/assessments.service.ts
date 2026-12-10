@@ -1925,9 +1925,9 @@ export class AssessmentsService {
 
     const submissions = await this.prisma.assessmentSubmission.findMany({
       where: { assessment: where, status: 'completed' },
-      include: {
+      select: {
         grades: { select: { questionId: true, score: true, maxScore: true } },
-        assessment: { select: { passingScore: true, totalPoints: true, title: true, id: true } },
+        assessment: { select: { passingScore: true, totalPoints: true } },
       },
     });
 
