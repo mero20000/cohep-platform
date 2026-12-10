@@ -11,6 +11,7 @@ import { AnalyticsService } from '../analytics/analytics.service';
 import { AssessmentsService } from '../assessments/assessments.service';
 import { WhatsAppService } from '../../common/whatsapp/whatsapp.service';
 import { ServantAttendanceService } from './servant-attendance.service';
+import { VALIDATED_USER, makeValidatedUserSnapshot } from '../../common/validated-user';
 
 describe('AttendanceService', () => {
   let service: AttendanceService;
@@ -457,6 +458,20 @@ describe('AttendanceService', () => {
     it('returns an empty list for a servant with no history', async () => {
       mockQueries([], []);
       expect(await service.getMissedSessions({ id: 'u1' })).toEqual([]);
+    });
+
+    it('reuses school and metadata from the validated req.user instead of querying the user', async () => {
+      prisma.user.findUnique.mockClear();
+      mockQueries([mine(14), mine(7)], []);
+      const fields = { id: 'u1', schoolId, roles: ['servant'], metadata: { groupId: 'group-1' } };
+      const out = await service.getMissedSessions({ ...fields, [VALIDATED_USER]: makeValidatedUserSnapshot(fields) } as any);
+      expect(prisma.user.findUnique).not.toHaveBeenCalled();
+      expect(out).toEqual([{ kind: 'inferred', date: ymd(dayAt(7)), groupId: 'group-1', groupName: 'Group A', levelId: 'level-1' }]);
+    });
+
+    it('still looks the user up (and 404s) without the marker', async () => {
+      prisma.user.findUnique.mockResolvedValueOnce(null);
+      await expect(service.getMissedSessions({ id: 'u1', schoolId, metadata: {} } as any)).rejects.toThrow(/User not found/);
     });
 
     it('returns the newest day first', async () => {
@@ -1664,6 +1679,22 @@ describe('AttendanceService', () => {
       prisma.schoolGrade.findMany.mockResolvedValue([]);
     });
     const createdData = () => prisma.attendanceSession.create.mock.calls[0][0].data;
+
+    it('takes roles and assignment from the validated req.user without querying the user', async () => {
+      prisma.user.findUnique.mockClear();
+      const fields = { id: 'u1', schoolId, roles: ['servant'], metadata: { groupId: G1 } };
+      const user = { ...fields, [VALIDATED_USER]: makeValidatedUserSnapshot(fields) } as any;
+      await service.createSession({ type: 'liturgy', scheduledDate: past } as any, user);
+      expect(prisma.user.findUnique).not.toHaveBeenCalled();
+      expect(createdData()).toMatchObject({ groupId: G1, servantId: 'u1' });
+      // A copy cannot widen the validated roles.
+      await expect(service.createSession({ type: 'liturgy', allGroups: true, scheduledDate: past } as any, { ...user, roles: ['admin'] })).rejects.toThrow(/own group/);
+    });
+
+    it('an unmarked caller is still looked up, and refused when there is no row', async () => {
+      prisma.user.findUnique.mockResolvedValue(null);
+      await expect(service.createSession({ type: 'liturgy', scheduledDate: past } as any, { id: 'u1', roles: ['admin'], schoolId, metadata: {} } as any)).rejects.toThrow(/User not found/);
+    });
 
     it('servant can create a liturgy for their own group, future-dated', async () => {
       prisma.user.findUnique.mockResolvedValue(actorRow(['servant'], { groupId: G1 }));

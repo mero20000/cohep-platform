@@ -1,7 +1,8 @@
 import { UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { createHash } from 'crypto';
-import { AuthService } from './auth.service';
+import { AuthService, VALIDATED_USER } from './auth.service';
+import { getValidatedUser } from '../../common/validated-user';
 
 jest.mock('bcrypt', () => ({
   hash: jest.fn().mockResolvedValue('hashed-password'),
@@ -186,6 +187,17 @@ describe('AuthService tokens (real JWTs)', () => {
 
       expect(user).not.toHaveProperty('deletedAt');
       expect(user).not.toHaveProperty('passwordChangedAt');
+    });
+
+    it('marks the request user with a frozen snapshot of the row it validated', async () => {
+      const user: any = await service.validateUser('user-1', 1);
+
+      expect(getValidatedUser(user)).toEqual({ id: 'user-1', schoolId: user.schoolId ?? null, roles: ['servant'], metadata: user.metadata });
+      expect(Object.isFrozen(user[VALIDATED_USER])).toBe(true);
+      expect(Object.isFrozen(user[VALIDATED_USER].roles)).toBe(true);
+      // The marker is a symbol, so it never reaches JSON responses or logs.
+      expect(JSON.parse(JSON.stringify(user))).not.toHaveProperty('validatedUser');
+      expect(Object.keys(user)).not.toContain(String(VALIDATED_USER));
     });
   });
 

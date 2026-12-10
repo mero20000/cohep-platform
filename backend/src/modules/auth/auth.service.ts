@@ -5,11 +5,15 @@ import * as bcrypt from 'bcrypt';
 import { createHash } from 'crypto';
 import { v4 as uuid } from 'uuid';
 import { PrismaService } from '../../database/prisma.service';
+import { VALIDATED_USER, makeValidatedUserSnapshot } from '../../common/validated-user';
 import { MailService } from '../mail/mail.service';
 import { LoginThrottleService } from './login-throttle.service';
 import { PasswordResetThrottleService } from './password-reset-throttle.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+
+/** Marker on the object validateUser returns; see common/validated-user.ts. */
+export { VALIDATED_USER } from '../../common/validated-user';
 
 /**
  * Every JWT this service signs says what it is for. The JWT strategy accepts only 'access',
@@ -242,10 +246,17 @@ export class AuthService {
     }
 
     const { deletedAt: _deletedAt, passwordChangedAt: _passwordChangedAt, ...safe } = user;
-    return {
-      ...safe,
-      roles: user.userRoles.map((ur) => ur.role.name),
-    };
+    const roles = user.userRoles.map((ur) => ur.role.name);
+    const validated = { ...safe, roles };
+    // Lets AccessScopeService and friends reuse this row instead of loading it again this request.
+    // Set after the literal so the symbol stays out of the inferred (and emitted) return type.
+    (validated as any)[VALIDATED_USER] = makeValidatedUserSnapshot({
+      id: user.id,
+      schoolId: user.schoolId,
+      roles,
+      metadata: user.metadata,
+    });
+    return validated;
   }
 
   async refreshToken(refreshToken?: string) {

@@ -1,6 +1,7 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { AccessScopeService, NO_SCHOOL } from './access-scope.service';
 import { buildFixture, CALLERS } from './testing/scope-fixture';
+import { VALIDATED_USER, makeValidatedUserSnapshot } from './validated-user';
 
 describe('AccessScopeService', () => {
   const { prisma } = buildFixture();
@@ -50,6 +51,85 @@ describe('AccessScopeService', () => {
     it('builds the demo guest from the token, without a database row', async () => {
       const a = await access.loadActor({ id: 'demo-guest', isDemo: true, schoolId: 'A' });
       expect(a).toEqual({ id: 'demo-guest', schoolId: 'A', roles: ['demo_viewer'], isSuperAdmin: false, scope: {} });
+    });
+  });
+
+  describe('loadActor with the req.user validateUser returned', () => {
+    const dbRow = (over: any = {}) => ({
+      id: 'x', schoolId: 'A', isActive: true, deletedAt: null,
+      metadata: { groupId: 'g1', levelId: 'L1', teachingGender: 'female' },
+      userRoles: [{ role: { name: 'servant' } }], ...over,
+    });
+    const setup = (row: any = dbRow()) => {
+      const { prisma: p } = buildFixture();
+      const findUnique = jest.fn().mockResolvedValue(row);
+      p.user = { findUnique };
+      return { svc: new AccessScopeService(p), findUnique };
+    };
+    const marked = (fields: { id: string; schoolId: string | null; roles: string[]; metadata: any }) => ({
+      ...fields,
+      email: 'e@x', isActive: true,
+      [VALIDATED_USER]: makeValidatedUserSnapshot(fields),
+    });
+
+    it('reuses a marked user without querying, with the same result as the query path', async () => {
+      const { svc, findUnique } = setup();
+      const fromDb = await svc.loadActor({ id: 'x' });
+      findUnique.mockClear();
+      const fromReq = await svc.loadActor(marked({ id: 'x', schoolId: 'A', roles: ['servant'], metadata: dbRow().metadata }));
+      expect(findUnique).not.toHaveBeenCalled();
+      expect(fromReq).toEqual(fromDb);
+      expect(fromReq).toEqual({ id: 'x', schoolId: 'A', roles: ['servant'], isSuperAdmin: false, scope: { groupId: 'g1', levelId: 'L1', gender: 'female' } });
+    });
+
+    it('keeps the null school and the "both" teaching-gender rule on the marked path', async () => {
+      const { svc, findUnique } = setup();
+      const a = await svc.loadActor(marked({ id: 'x', schoolId: null, roles: ['group_leader'], metadata: { groupId: 'g1', teachingGender: 'both' } }));
+      expect(findUnique).not.toHaveBeenCalled();
+      expect(a).toEqual({ id: 'x', schoolId: null, roles: ['group_leader'], isSuperAdmin: false, scope: { groupId: 'g1' } });
+      const admin = await svc.loadActor(marked({ id: 'x', schoolId: 'A', roles: ['super_admin'], metadata: { groupId: 'g1' } }));
+      expect(admin).toMatchObject({ isSuperAdmin: true, scope: {} });
+    });
+
+    it('uses the validated snapshot, not fields a copy overrides', async () => {
+      const { svc, findUnique } = setup();
+      const req = marked({ id: 'x', schoolId: 'A', roles: ['servant'], metadata: { groupId: 'g1' } });
+      const a = await svc.loadActor({ ...req, roles: ['super_admin'], schoolId: 'B', metadata: {}, source: 'staff' });
+      expect(findUnique).not.toHaveBeenCalled();
+      expect(a).toEqual({ id: 'x', schoolId: 'A', roles: ['servant'], isSuperAdmin: false, scope: { groupId: 'g1' } });
+    });
+
+    it('queries when a copy changes the id', async () => {
+      const { svc, findUnique } = setup(dbRow({ id: 'y' }));
+      const req = marked({ id: 'x', schoolId: 'A', roles: ['admin'], metadata: {} });
+      await svc.loadActor({ ...req, id: 'y' });
+      expect(findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'y' } }));
+    });
+
+    it.each([
+      ['a bare { id }', { id: 'x' }],
+      ['an unmarked object carrying roles and metadata', { id: 'x', schoolId: 'B', roles: ['super_admin'], metadata: {} }],
+      ['a hand-forged, unfrozen marker', { id: 'x', roles: ['super_admin'], [VALIDATED_USER]: { id: 'x', schoolId: 'B', roles: ['super_admin'], metadata: {} } }],
+    ])('still queries for %s', async (_l, user) => {
+      const { svc, findUnique } = setup();
+      const a = await svc.loadActor(user);
+      expect(findUnique).toHaveBeenCalledTimes(1);
+      expect(a).toMatchObject({ schoolId: 'A', roles: ['servant'], isSuperAdmin: false });
+    });
+
+    it('still builds the demo guest from the token, without a query', async () => {
+      const { svc, findUnique } = setup();
+      const a = await svc.loadActor({ id: 'demo-guest', isDemo: true, schoolId: 'A' });
+      expect(findUnique).not.toHaveBeenCalled();
+      expect(a.roles).toEqual(['demo_viewer']);
+    });
+
+    it('an unmarked inactive or deleted user still matches nothing', async () => {
+      for (const over of [{ isActive: false }, { deletedAt: new Date() }]) {
+        const { svc } = setup(dbRow({ ...over, userRoles: [{ role: { name: 'admin' } }] }));
+        const a = await svc.loadActor({ id: 'x', schoolId: 'A', roles: ['admin'], metadata: {} });
+        expect(a).toEqual({ id: '', schoolId: null, roles: [], isSuperAdmin: false, scope: {} });
+      }
     });
   });
 
