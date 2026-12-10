@@ -45,6 +45,16 @@ describe('AttendanceService', () => {
     },
     user: {
       findUnique: jest.fn(),
+      findFirst: jest.fn(),
+    },
+    academicYear: {
+      findFirst: jest.fn(),
+    },
+    academicWeek: {
+      findMany: jest.fn(),
+    },
+    studentParent: {
+      findMany: jest.fn(),
     },
     level: {
       findFirst: jest.fn(),
@@ -90,7 +100,7 @@ describe('AttendanceService', () => {
   const notificationsMock = { createNotification: jest.fn().mockResolvedValue(undefined) };
   const whatsappMock = { sendText: jest.fn().mockResolvedValue({ sent: false }) };
   const servantAttendanceMock = { getRoster: jest.fn().mockResolvedValue([]), buildUpserts: jest.fn().mockResolvedValue([]), finalizeServants: jest.fn().mockResolvedValue({ autoAbsentIds: [] }), notifyAbsences: jest.fn().mockResolvedValue(undefined), buildFinalizeOps: jest.fn().mockResolvedValue({ ops: [], autoAbsentIds: [] }), logAutoAbsent: jest.fn().mockResolvedValue(undefined) };
-  const auditMock = { log: jest.fn() };
+  const auditMock = { log: jest.fn(), logMany: jest.fn() };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -1543,7 +1553,7 @@ describe('AttendanceService', () => {
     it('alerts once when the streak reaches exactly 3 absences', async () => {
       prisma.attendanceRecord.findMany.mockResolvedValue([record('absent'), record('absent'), record('absent'), record('present')]);
       prisma.attendanceSession.findFirst.mockResolvedValue({ group: { name: 'Group A' } });
-      (prisma as any).studentParent = { findFirst: jest.fn().mockResolvedValue({ parentId: 'p1' }) };
+      prisma.studentParent.findFirst = jest.fn().mockResolvedValue({ parentId: 'p1' });
       await (service as any).checkAbsenceCascade('s1', schoolId, 'u1');
       expect(notificationsMock.createNotification).toHaveBeenCalledTimes(2); // parent + servant
     });
@@ -2073,6 +2083,239 @@ describe('AttendanceService', () => {
       prisma.attendanceRecord.findMany.mockResolvedValue([]);
       await service.updateSession('c1', { status: 'in_progress' } as any);
       expect(prisma.attendanceRecord.updateMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('batched lookups (no per-row queries)', () => {
+    beforeEach(() => {
+      prisma.user.findFirst.mockResolvedValue({ id: 'admin-1' });
+      auditMock.logMany.mockResolvedValue({ count: 0 });
+    });
+
+    describe('sendPracticeGuideNotifications', () => {
+      const year = { id: 'y1', startDate: new Date(Date.now() - 10 * 86400000), endDate: new Date(Date.now() + 300 * 86400000) };
+      const lesson = (id: string, audioUrl: string | null) => ({ lesson: { id, title: `T-${id}`, titleAr: null, audioUrl } });
+
+      beforeEach(() => {
+        prisma.attendanceSession.findUnique.mockResolvedValue({ schoolId });
+        prisma.academicYear.findFirst.mockResolvedValue(year);
+      });
+
+      it('loads students, parent links, the year and each level allocation once, and notifies in record order', async () => {
+        prisma.attendanceRecord.findMany.mockResolvedValue([
+          { studentId: 's1' }, { studentId: 's2' }, { studentId: 's3' }, { studentId: 's4' }, { studentId: 's5' }, { studentId: 's1' },
+        ]);
+        prisma.student.findMany.mockResolvedValue([
+          { id: 's1', firstName: 'A', levelId: 'L1', schoolId },
+          { id: 's2', firstName: 'B', levelId: 'L1', schoolId },
+          { id: 's3', firstName: 'C', levelId: null, schoolId }, // no level: skipped
+          { id: 's4', firstName: 'D', levelId: 'L2', schoolId }, // no parents: skipped
+          { id: 's5', firstName: 'E', levelId: 'L3', schoolId }, // lesson has no audio: skipped
+        ]);
+        prisma.studentParent.findMany.mockResolvedValue([
+          { studentId: 's1', parentId: 'p1' },
+          { studentId: 's2', parentId: 'p2' },
+          { studentId: 's1', parentId: 'p3' },
+          { studentId: 's5', parentId: 'p5' },
+        ]);
+        prisma.curriculumAllocation.findFirst.mockImplementation(async ({ where }: any) => (where.levelId === 'L1' ? lesson('les1', 'a.mp3') : lesson('les3', null)));
+
+        await (service as any).sendPracticeGuideNotifications('sess-1');
+
+        expect(prisma.academicYear.findFirst).toHaveBeenCalledTimes(1);
+        expect(prisma.student.findMany).toHaveBeenCalledTimes(1);
+        expect(prisma.student.findMany.mock.calls[0][0].where).toEqual({ id: { in: ['s1', 's2', 's3', 's4', 's5'] } });
+        expect(prisma.studentParent.findMany).toHaveBeenCalledTimes(1);
+        expect(prisma.studentParent.findMany).toHaveBeenCalledWith({
+          where: { studentId: { in: ['s1', 's2', 's4', 's5'] } },
+          select: { studentId: true, parentId: true },
+        });
+        // Only levels that have a student with parents: L1 and L3 (L2's student has none).
+        expect(prisma.curriculumAllocation.findFirst).toHaveBeenCalledTimes(2);
+        expect(prisma.curriculumAllocation.findFirst.mock.calls.map((c: any) => c[0].where.levelId).sort()).toEqual(['L1', 'L3']);
+        expect(prisma.curriculumAllocation.findFirst.mock.calls[0][0]).toMatchObject({
+          where: { academicYearId: 'y1', term: 1, status: 'active' },
+          orderBy: { scheduledDate: 'desc' },
+        });
+
+        // s1 is in the records twice, so its parents are notified twice, as before.
+        expect(notificationsMock.createNotification.mock.calls.map((c: any) => c[0].userId)).toEqual(['p1', 'p3', 'p2', 'p1', 'p3']);
+        expect(notificationsMock.createNotification.mock.calls[0][0]).toEqual({
+          schoolId, userId: 'p1', type: 'practice_guide', title: 'A practice guide for this week', body: 'A learned T-les1 today',
+        });
+      });
+
+      it('makes no student queries when there is no current academic year', async () => {
+        prisma.attendanceRecord.findMany.mockResolvedValue([{ studentId: 's1' }]);
+        prisma.academicYear.findFirst.mockResolvedValue(null);
+        await (service as any).sendPracticeGuideNotifications('sess-1');
+        expect(prisma.student.findMany).not.toHaveBeenCalled();
+        expect(notificationsMock.createNotification).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('generateSessions', () => {
+      // Two overlapping weeks: 3 distinct days, one of them (Jan 4) twice.
+      const weeks = [
+        { startDate: new Date('2026-01-03T12:00:00Z'), endDate: new Date('2026-01-04T12:00:00Z') },
+        { startDate: new Date('2026-01-04T12:00:00Z'), endDate: new Date('2026-01-05T12:00:00Z') },
+      ];
+      const dayOf = (d: Date) => new Date(d.toISOString().split('T')[0]);
+
+      beforeEach(() => {
+        prisma.academicYear.findFirst.mockResolvedValue({ id: 'y1', activeDays: [0, 1, 2, 3, 4, 5, 6] });
+        prisma.academicWeek.findMany.mockResolvedValue(weeks);
+        prisma.group.findMany.mockResolvedValue([{ id: 'g1' }, { id: 'g2' }]);
+        prisma.student.findMany.mockResolvedValue([
+          { id: 'st1', groupId: 'g1', levelId: 'L1' },
+          { id: 'st2', groupId: 'g1', levelId: 'L1' },
+          { id: 'st3', groupId: 'g1', levelId: 'L2' },
+        ]);
+        let n = 0;
+        prisma.attendanceSession.create.mockImplementation(async () => ({ id: `new-${++n}` }));
+        prisma.attendanceRecord.createMany.mockResolvedValue({ count: 0 });
+      });
+
+      it('loads the roster and existing sessions once and still skips a date repeated in the same run', async () => {
+        prisma.attendanceSession.findMany.mockResolvedValue([]);
+
+        const result = await service.generateSessions(schoolId, { gradeId: 'gr1' });
+
+        expect(prisma.student.findMany).toHaveBeenCalledTimes(1);
+        expect(prisma.student.findMany).toHaveBeenCalledWith({
+          where: { groupId: { in: ['g1', 'g2'] }, schoolId, deletedAt: null, status: 'active', gradeId: 'gr1' },
+          select: { id: true, groupId: true, levelId: true },
+        });
+        expect(prisma.attendanceSession.findMany).toHaveBeenCalledTimes(1);
+        const existingWhere = prisma.attendanceSession.findMany.mock.calls[0][0].where;
+        expect(existingWhere).toMatchObject({ schoolId, groupId: { in: ['g1', 'g2'] }, deletedAt: null });
+        expect(existingWhere.scheduledDate.in).toHaveLength(3);
+        expect(prisma.attendanceSession.findFirst).not.toHaveBeenCalled();
+
+        // 3 distinct days x (g1/L1, g1/L2) = 6 created; the repeated day adds 2 skips. g2 has no students.
+        expect(result).toEqual({ created: 6, skipped: 2, total: 8 });
+        expect(prisma.attendanceSession.create).toHaveBeenCalledTimes(6);
+        const firstRecords = prisma.attendanceRecord.createMany.mock.calls[0][0].data;
+        expect(firstRecords.map((r: any) => r.studentId)).toEqual(['st1', 'st2']);
+        expect(firstRecords[0]).toMatchObject({ attendanceSessionId: 'new-1', status: 'unmarked', homeworkStatus: 'not_assigned', recordedBy: 'admin-1' });
+      });
+
+      it('skips sessions that already exist on the exact date', async () => {
+        prisma.attendanceSession.findMany.mockResolvedValue([
+          { groupId: 'g1', levelId: 'L1', scheduledDate: dayOf(weeks[0].startDate) },
+          // Same group/level but not midnight of a candidate day: not a match, as with the old equality check.
+          { groupId: 'g1', levelId: 'L2', scheduledDate: new Date(dayOf(weeks[0].startDate).getTime() + 3600000) },
+        ]);
+
+        const result = await service.generateSessions(schoolId);
+
+        expect(result).toEqual({ created: 5, skipped: 3, total: 8 });
+      });
+
+      it('makes no roster query when there are no groups', async () => {
+        prisma.group.findMany.mockResolvedValue([]);
+        const result = await service.generateSessions(schoolId);
+        expect(result).toEqual({ created: 0, skipped: 0, total: 0 });
+        expect(prisma.student.findMany).not.toHaveBeenCalled();
+        expect(prisma.attendanceSession.findMany).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('createRecurringSessions', () => {
+      it('checks existing sessions in one query and loads the roster once for all weeks', async () => {
+        prisma.attendanceSession.findMany.mockImplementation(async ({ where }: any) => [{ scheduledDate: where.scheduledDate.in[1] }]);
+        let n = 0;
+        prisma.attendanceSession.create.mockImplementation(async ({ data }: any) => ({ id: `r-${++n}`, scheduledDate: data.scheduledDate }));
+        prisma.student.findMany.mockResolvedValue([{ id: 'st1' }]);
+        prisma.attendanceRecord.createMany.mockResolvedValue({ count: 1 });
+
+        const result = await service.createRecurringSessions('u1', schoolId, { groupId: 'g1', levelId: 'L1', dayOfWeek: 6, time: '10:00', weeks: 4 });
+
+        expect(prisma.attendanceSession.findFirst).not.toHaveBeenCalled();
+        expect(prisma.attendanceSession.findMany).toHaveBeenCalledTimes(1);
+        const where = prisma.attendanceSession.findMany.mock.calls[0][0].where;
+        expect(where).toMatchObject({ schoolId, groupId: 'g1', levelId: 'L1', deletedAt: null });
+        expect(where.scheduledDate.in).toHaveLength(4);
+        expect(result.created).toBe(3);
+        expect(result.sessions.map((s: any) => s.id)).toEqual(['r-1', 'r-2', 'r-3']);
+        expect(prisma.student.findMany).toHaveBeenCalledTimes(1);
+        expect(prisma.student.findMany).toHaveBeenCalledWith({ where: { levelId: 'L1', groupId: 'g1', deletedAt: null }, select: { id: true } });
+        expect(prisma.attendanceRecord.createMany).toHaveBeenCalledTimes(3);
+      });
+
+      it('does not load the roster when every week already has a session', async () => {
+        prisma.attendanceSession.findMany.mockImplementation(async ({ where }: any) => where.scheduledDate.in.map((d: Date) => ({ scheduledDate: d })));
+        const result = await service.createRecurringSessions('u1', schoolId, { groupId: 'g1', levelId: 'L1', dayOfWeek: 6, time: '10:00', weeks: 2 });
+        expect(result).toEqual({ created: 0, sessions: [] });
+        expect(prisma.student.findMany).not.toHaveBeenCalled();
+        expect(prisma.attendanceSession.create).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('batchDeleteSessions', () => {
+      it('writes all audit entries in one logMany call, grouped by school', async () => {
+        prisma.attendanceSession.findMany.mockResolvedValue([
+          { id: 'a', status: 'scheduled', schoolId: 'sch-1', levelId: 'L1', groupId: 'g1' },
+          { id: 'b', status: 'scheduled', schoolId: 'sch-2', levelId: 'L2', groupId: 'g2' },
+          { id: 'c', status: 'scheduled', schoolId: 'sch-1', levelId: 'L3', groupId: 'g3' },
+        ]);
+        prisma.attendanceSession.updateMany.mockResolvedValue({ count: 3 });
+
+        await expect(service.batchDeleteSessions(['a', 'b', 'c'])).resolves.toEqual({ deletedCount: 3 });
+
+        expect(auditMock.log).not.toHaveBeenCalled();
+        expect(auditMock.logMany).toHaveBeenCalledTimes(1);
+        expect(auditMock.logMany).toHaveBeenCalledWith([
+          { schoolId: 'sch-1', action: 'DELETE', entityType: 'attendance_session', entityId: 'a', oldValues: { status: 'scheduled', levelId: 'L1', groupId: 'g1' } },
+          { schoolId: 'sch-1', action: 'DELETE', entityType: 'attendance_session', entityId: 'c', oldValues: { status: 'scheduled', levelId: 'L3', groupId: 'g3' } },
+          { schoolId: 'sch-2', action: 'DELETE', entityType: 'attendance_session', entityId: 'b', oldValues: { status: 'scheduled', levelId: 'L2', groupId: 'g2' } },
+        ]);
+      });
+    });
+
+    describe('batchUpdateRecords', () => {
+      const open = { id: 'sess-1', schoolId, servantId: 'u1', groupId: 'g1', levelId: 'L1', type: 'class', status: 'in_progress', scheduledDate: new Date(), deletedAt: null };
+
+      it('runs every upsert in a single $transaction', async () => {
+        prisma.attendanceSession.findUnique.mockResolvedValue(open);
+        prisma.attendanceRecord.upsert.mockImplementation((args: any) => `op-${args.where.attendanceSessionId_studentId.studentId}`);
+        prisma.$transaction.mockResolvedValue([]);
+
+        const result = await service.batchUpdateRecords('sess-1', [{ studentId: 's1', status: 'present' }, { studentId: 's2', status: 'absent' }]);
+
+        expect(result).toEqual({ updated: 2 });
+        expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+        expect(prisma.$transaction.mock.calls[0][0]).toEqual(['op-s1', 'op-s2']);
+        expect(prisma.attendanceRecord.upsert.mock.calls[0][0]).toEqual({
+          where: { attendanceSessionId_studentId: { attendanceSessionId: 'sess-1', studentId: 's1' } },
+          update: { status: 'present' },
+          create: { attendanceSessionId: 'sess-1', studentId: 's1', status: 'present', recordedBy: 'u1' },
+        });
+      });
+
+      it('keeps the liturgy attendedLiturgy flag on update and create', async () => {
+        prisma.attendanceSession.findUnique.mockResolvedValue({ ...open, type: 'liturgy' });
+        prisma.attendanceRecord.upsert.mockReturnValue('op');
+        prisma.$transaction.mockResolvedValue([]);
+
+        await service.batchUpdateRecords('sess-1', [{ studentId: 's1', status: 'present' }, { studentId: 's2', status: 'absent' }]);
+
+        expect(prisma.attendanceRecord.upsert.mock.calls[0][0].update).toEqual({ status: 'present', attendedLiturgy: true });
+        expect(prisma.attendanceRecord.upsert.mock.calls[1][0].create).toMatchObject({ status: 'absent', attendedLiturgy: false });
+      });
+
+      it('returns 0 without a transaction when there are no updates', async () => {
+        prisma.attendanceSession.findUnique.mockResolvedValue(open);
+        await expect(service.batchUpdateRecords('sess-1', [])).resolves.toEqual({ updated: 0 });
+        expect(prisma.$transaction).not.toHaveBeenCalled();
+      });
+
+      it('propagates a transaction failure (nothing is written part-way)', async () => {
+        prisma.attendanceSession.findUnique.mockResolvedValue(open);
+        prisma.attendanceRecord.upsert.mockReturnValue('op');
+        prisma.$transaction.mockRejectedValue(new Error('tx failed'));
+        await expect(service.batchUpdateRecords('sess-1', [{ studentId: 's1', status: 'present' }])).rejects.toThrow('tx failed');
+      });
     });
   });
 });

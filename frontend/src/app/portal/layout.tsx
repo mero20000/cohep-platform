@@ -162,10 +162,20 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
 
   useEffect(() => { if (user && !isLoginPage) fetchNotifications() }, [user, fetchNotifications, isLoginPage])
 
+  // Poll only while the tab is visible: stop on hide, fetch once and restart on show.
+  // Web push covers alerts while the tab is in the background.
   useEffect(() => {
     if (isLoginPage) return
-    const interval = setInterval(fetchNotifications, 30000)
-    return () => clearInterval(interval)
+    let interval: ReturnType<typeof setInterval> | undefined
+    const start = () => { if (!interval) interval = setInterval(fetchNotifications, 30000) }
+    const stop = () => { if (interval) { clearInterval(interval); interval = undefined } }
+    const onVis = () => {
+      if (document.hidden) stop()
+      else { void fetchNotifications(); start() }
+    }
+    if (!document.hidden) start()
+    document.addEventListener('visibilitychange', onVis)
+    return () => { stop(); document.removeEventListener('visibilitychange', onVis) }
   }, [fetchNotifications, isLoginPage])
 
   // Re-registers an existing push subscription with the server. Turning notifications on is an explicit

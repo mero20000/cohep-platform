@@ -1,4 +1,6 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+// Pages under test use react-query (shared badge / school caches), so wrap in a provider.
+import { renderWithQuery as render } from '@/test/query-wrapper'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import PendingReviewPage from '../page'

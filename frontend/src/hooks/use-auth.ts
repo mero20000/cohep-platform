@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { useLogto } from '@logto/react'
+import { clearSessionCache } from '@/lib/session-scope'
 
 export interface AuthUser {
   id: string
@@ -120,6 +121,8 @@ export function useAuth(options: UseAuthOptions = {}) {
       localStorage.setItem('niangelos_refresh_token', data.refreshToken)
     }
     localStorage.setItem('user', JSON.stringify(data.user))
+    // A new session must not reuse anything cached for the previous one (same tab, SPA login).
+    clearSessionCache()
     setUser(data.user)
     return data
   }, [useLogtoAuth, logto])
@@ -132,6 +135,7 @@ export function useAuth(options: UseAuthOptions = {}) {
       localStorage.removeItem('niangelos_token')
       localStorage.removeItem('niangelos_refresh_token')
       localStorage.removeItem('niangelos_active_school')
+      clearSessionCache()
       router.push('/auth/login')
       return
     }
@@ -144,6 +148,7 @@ export function useAuth(options: UseAuthOptions = {}) {
     localStorage.removeItem('niangelos_refresh_token')
     localStorage.removeItem('niangelos_active_school')
     setUser(null)
+    clearSessionCache()
     router.push('/auth/login')
   }, [useLogtoAuth, logto, router])
 

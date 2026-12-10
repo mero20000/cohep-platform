@@ -26,4 +26,25 @@ describe('AuditService.list', () => {
     await service.log({ userId: 'u1', action: 'x', entityType: 'user' });
     expect(prisma.auditLog.create).toHaveBeenCalledWith({ data: expect.objectContaining({ schoolId: null }) });
   });
+
+  it('logMany writes every entry in one createMany, with the same fields log() writes', async () => {
+    prisma.auditLog.create = jest.fn().mockResolvedValue({});
+    prisma.auditLog.createMany = jest.fn().mockResolvedValue({ count: 2 });
+    const a = { schoolId: 's1', action: 'DELETE', entityType: 'attendance_session', entityId: 'a', oldValues: { status: 'scheduled' } };
+    const b = { userId: 'u1', action: 'DELETE', entityType: 'attendance_session', entityId: 'b' };
+    await service.log(a);
+    await service.log(b);
+    await service.logMany([a, b]);
+    expect(prisma.auditLog.createMany).toHaveBeenCalledTimes(1);
+    expect(prisma.auditLog.createMany).toHaveBeenCalledWith({
+      data: prisma.auditLog.create.mock.calls.map((c: any) => c[0].data),
+    });
+    expect(prisma.auditLog.createMany.mock.calls[0][0].data[1]).toMatchObject({ schoolId: null, oldValues: undefined });
+  });
+
+  it('logMany makes no query for an empty list', async () => {
+    prisma.auditLog.createMany = jest.fn();
+    await expect(service.logMany([])).resolves.toEqual({ count: 0 });
+    expect(prisma.auditLog.createMany).not.toHaveBeenCalled();
+  });
 });

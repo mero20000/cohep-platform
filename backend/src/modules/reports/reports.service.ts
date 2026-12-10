@@ -6,9 +6,10 @@ import { loadAttendanceTarget } from './attendance-target';
 import { DATA_GAPS, dataGapWhere } from '../students/data-gaps';
 import { CLASS_SESSION_FILTER } from '../attendance/attendance-metrics';
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { SchoolResolver } from '../../common/utils/school-resolver';
-import { attendanceRate } from '../attendance/attendance-metrics';
+import { attendanceRate, rateFromCounts } from '../attendance/attendance-metrics';
 
 @Injectable()
 export class ReportsService {
@@ -222,24 +223,30 @@ export class ReportsService {
     ];
 
     const seasonStats = await Promise.all(seasons.map(async (season) => {
-      const sessions = await this.prisma.attendanceSession.findMany({
-        where: { schoolId, scheduledDate: { gte: season.start, lte: season.end }, deletedAt: null },
-        include: { attendanceRecords: { select: { status: true, attendedLiturgy: true } } },
-      });
-      const allRecs = sessions.flatMap((s: any) => s.attendanceRecords);
-      const present = allRecs.filter((r: any) => r.status === 'present' || r.status === 'late').length;
-      const liturgy = allRecs.filter((r: any) => r.attendedLiturgy).length;
-      const rate = attendanceRate(allRecs);
-      const xp = await this.prisma.xPTransaction.aggregate({
-        where: { student: { schoolId, deletedAt: null }, createdAt: { gte: season.start, lte: season.end } },
-        _sum: { amount: true },
-      });
+      const sessionWhere = { schoolId, scheduledDate: { gte: season.start, lte: season.end }, deletedAt: null };
+      const [sessions, statusGroups, liturgy, xp] = await Promise.all([
+        this.prisma.attendanceSession.count({ where: sessionWhere }),
+        this.prisma.attendanceRecord.groupBy({
+          by: ['status'],
+          where: { attendanceSession: sessionWhere },
+          _count: { _all: true },
+        }),
+        this.prisma.attendanceRecord.count({ where: { attendedLiturgy: true, attendanceSession: sessionWhere } }),
+        this.prisma.xPTransaction.aggregate({
+          where: { student: { schoolId, deletedAt: null }, createdAt: { gte: season.start, lte: season.end } },
+          _sum: { amount: true },
+        }),
+      ]);
+      const counts = statusCountMap(statusGroups);
+      // totalRecords covers every status (excused, unmarked, ...), not just the decided ones.
+      const totalRecords = Array.from(counts.values()).reduce((sum, n) => sum + n, 0);
+      const present = (counts.get('present') ?? 0) + (counts.get('late') ?? 0);
       return {
         ...season,
-        sessions: sessions.length,
-        totalRecords: allRecs.length,
+        sessions,
+        totalRecords,
         present,
-        attendanceRate: rate,
+        attendanceRate: rateFromStatusCounts(counts),
         liturgyCount: liturgy,
         xpEarned: xp._sum.amount || 0,
         inPast: season.end < now,
@@ -247,24 +254,36 @@ export class ReportsService {
       };
     }));
 
-    // Monthly breakdown last 12 months
-    const monthly: { month: string; rate: number; sessions: number }[] = [];
+    // Monthly breakdown last 12 months. Windows are computed exactly as before (local-time month start to the
+    // last day at 00:00, inclusive). The 12 windows are queried in parallel, after the seasons, so the report
+    // does not put ~50 queries on the pool at once.
+    const windows: { start: Date; end: Date }[] = [];
     for (let i = 11; i >= 0; i--) {
       const d = new Date();
       d.setMonth(d.getMonth() - i);
-      const start = new Date(d.getFullYear(), d.getMonth(), 1);
-      const end = new Date(d.getFullYear(), d.getMonth() + 1, 0);
-      const sessions = await this.prisma.attendanceSession.findMany({
-        where: { schoolId, type: 'class', scheduledDate: { gte: start, lte: end }, deletedAt: null },
-        include: { attendanceRecords: { select: { status: true } } },
-      });
-      const all = sessions.flatMap((s: any) => s.attendanceRecords);
-      monthly.push({
-        month: start.toLocaleString('en-US', { month: 'short', year: '2-digit' }),
-        rate: attendanceRate(all),
-        sessions: sessions.length,
+      windows.push({
+        start: new Date(d.getFullYear(), d.getMonth(), 1),
+        end: new Date(d.getFullYear(), d.getMonth() + 1, 0),
       });
     }
+    const monthly: { month: string; rate: number; sessions: number }[] = await Promise.all(
+      windows.map(async ({ start, end }) => {
+        const sessionWhere = { schoolId, type: 'class', scheduledDate: { gte: start, lte: end }, deletedAt: null };
+        const [sessions, statusGroups] = await Promise.all([
+          this.prisma.attendanceSession.count({ where: sessionWhere }),
+          this.prisma.attendanceRecord.groupBy({
+            by: ['status'],
+            where: { attendanceSession: sessionWhere },
+            _count: { _all: true },
+          }),
+        ]);
+        return {
+          month: start.toLocaleString('en-US', { month: 'short', year: '2-digit' }),
+          rate: rateFromStatusCounts(statusCountMap(statusGroups)),
+          sessions,
+        };
+      }),
+    );
 
     return { seasons: seasonStats, monthly };
   }
@@ -360,6 +379,35 @@ export class ReportsService {
       },
     };
   }
+
+  // ── At-risk count (diocese reports) ──────────────────────────────────────
+
+  /**
+   * Number of non-deleted students per school whose last 3 attendance records (any session, ordered by
+   * createdAt, newest first) are all exactly 'absent'. Students with fewer than 3 records are never counted.
+   * One query for all schools instead of one per student; `id` breaks createdAt ties deterministically.
+   * Schools with no at-risk students are missing from the map.
+   */
+  private async countAtRiskBySchool(schoolIds: string[]): Promise<Map<string, number>> {
+    if (!schoolIds.length) return new Map();
+    const rows = await this.prisma.$queryRaw<{ school_id: string; n: number }[]>`
+      SELECT q.school_id, COUNT(*)::int AS n FROM (
+        SELECT t.school_id, t.student_id
+        FROM (
+          SELECT s.school_id, ar.student_id, ar.status,
+                 ROW_NUMBER() OVER (PARTITION BY ar.student_id ORDER BY ar.created_at DESC, ar.id DESC) AS rn
+          FROM attendance_records ar
+          JOIN students s ON s.id = ar.student_id
+          WHERE s.school_id IN (${Prisma.join(schoolIds)}) AND s.deleted_at IS NULL
+        ) t
+        WHERE t.rn <= 3
+        GROUP BY t.school_id, t.student_id
+        HAVING COUNT(*) = 3 AND BOOL_AND(t.status = 'absent')
+      ) q
+      GROUP BY q.school_id`;
+    return new Map(rows.map((r) => [r.school_id, Number(r.n)]));
+  }
+
   // ── Diocese Dashboard ──────────────────────────────────────────────────────
 
   async getDioceseDashboard(churchId: string) {
@@ -370,6 +418,7 @@ export class ReportsService {
     });
 
     const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const atRiskMap = this.countAtRiskBySchool(schools.map((s: any) => s.id));
 
     const schoolStats = await Promise.all(schools.map(async (school: any) => {
       const [totalStudents, activeStudents, atRiskCount, servantCount, sessionsThisWeek, xpThisWeek] = await Promise.all([
@@ -378,18 +427,8 @@ export class ReportsService {
           by: ['studentId'],
           where: { student: { schoolId: school.id, deletedAt: null }, attendanceSession: { scheduledDate: { gte: weekAgo } }, status: { in: ['present', 'late'] } },
         }).then((r: any[]) => r.length),
-        // at-risk: students with last 3 all absent
-        this.prisma.student.findMany({ where: { schoolId: school.id, deletedAt: null }, select: { id: true } })
-          .then(async (students: any[]) => {
-            let count = 0;
-            for (const s of students) {
-              const last3 = await this.prisma.attendanceRecord.findMany({
-                where: { studentId: s.id }, orderBy: { createdAt: 'desc' }, take: 3, select: { status: true },
-              });
-              if (last3.length >= 3 && last3.every((r: any) => r.status === 'absent')) count++;
-            }
-            return count;
-          }),
+        // at-risk: students with last 3 all absent (one batched query for every school)
+        atRiskMap.then((m) => m.get(school.id) ?? 0),
         this.prisma.userRole.count({ where: { user: { schoolId: school.id }, role: { name: { in: ['servant', 'group_leader', 'level_leader', 'curriculum_manager'] } } } }),
         this.prisma.attendanceSession.findMany({
           where: { schoolId: school.id, type: 'class', scheduledDate: { gte: weekAgo }, deletedAt: null },
@@ -482,6 +521,10 @@ async getDioceseReport(churchId?: string) {
       return attendanceRate(all);
     };
 
+    const atRiskMap = await this.countAtRiskBySchool(
+      churches.flatMap((church: any) => church.schools.map((school: any) => school.id)),
+    );
+
     const schoolStats = await Promise.all(
       churches.flatMap((church: any) =>
         church.schools.map(async (school: any) => {
@@ -529,21 +572,8 @@ async getDioceseReport(churchId?: string) {
           const attendanceLastWeek = calcRate(lastWeekSessions);
           const trend = attendanceThisWeek - attendanceLastWeek;
 
-          // At-risk students
-          const students = await this.prisma.student.findMany({
-            where: { schoolId: school.id, deletedAt: null },
-            select: { id: true },
-          });
-          let atRisk = 0;
-          for (const s of students) {
-            const last3 = await this.prisma.attendanceRecord.findMany({
-              where: { studentId: s.id },
-              orderBy: { createdAt: 'desc' },
-              take: 3,
-              select: { status: true },
-            });
-            if (last3.length >= 3 && last3.every((r: any) => r.status === 'absent')) atRisk++;
-          }
+          // At-risk students (batched across every school before the per-school fan-out)
+          const atRisk = atRiskMap.get(school.id) ?? 0;
 
           // Health score
           const healthScore = Math.min(100, Math.round(
@@ -610,4 +640,14 @@ async getDioceseReport(churchId?: string) {
     };
   }
 
+}
+
+/** status -> record count, from attendanceRecord.groupBy({ by: ['status'], _count: { _all: true } }). */
+function statusCountMap(groups: { status: string; _count: { _all: number } }[]): Map<string, number> {
+  return new Map(groups.map((g) => [g.status, g._count._all]));
+}
+
+/** Same result as attendanceRate(records) over the records the counts were taken from. */
+function rateFromStatusCounts(counts: Map<string, number>): number {
+  return rateFromCounts({ present: counts.get('present'), late: counts.get('late'), absent: counts.get('absent') });
 }
