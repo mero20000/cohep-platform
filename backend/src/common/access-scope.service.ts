@@ -1,5 +1,6 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
+import { getValidatedUser } from './validated-user';
 
 /** An id no row can have, so a caller with no school matches nothing instead of everything. */
 export const NO_SCHOOL = '00000000-0000-0000-0000-000000000000';
@@ -26,6 +27,23 @@ export interface ScopedActor {
 
 const NOBODY: ScopedActor = { id: '', schoolId: null, roles: [], isSuperAdmin: false, scope: {} };
 
+/** Roles + the assignment in the profile metadata -> the actor the scoping rules use. */
+function buildActor(id: string, schoolId: string | null | undefined, roles: string[], metadata: unknown): ScopedActor {
+  const isSuperAdmin = roles.includes('super_admin');
+  const isAdmin = roles.some((r) => ADMIN_ROLES.includes(r));
+  const isAssigned = !isAdmin && roles.some((r) => ASSIGNED_ROLES.includes(r));
+
+  const scope: StudentScope = {};
+  if (isAssigned) {
+    const meta = ((metadata as any) || {}) as Record<string, any>;
+    if (meta.groupId) scope.groupId = meta.groupId;
+    if (meta.levelId) scope.levelId = meta.levelId;
+    if (meta.gradeId) scope.gradeId = meta.gradeId;
+    if (meta.teachingGender && meta.teachingGender !== 'both') scope.gender = meta.teachingGender;
+  }
+  return { id, schoolId: schoolId ?? null, roles, isSuperAdmin, scope };
+}
+
 /**
  * One answer to "may this caller touch this record?" for the by-id routes.
  *
@@ -40,12 +58,20 @@ const NOBODY: ScopedActor = { id: '', schoolId: null, roles: [], isSuperAdmin: f
 export class AccessScopeService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** `user` is `req.user`. One query: roles, school and the profile metadata that holds the assignment. */
+  /**
+   * `user` is `req.user`. When it is the object AuthService.validateUser returned this request, its
+   * roles, school and metadata are reused (validateUser already refused inactive and deleted users).
+   * Otherwise one query: roles, school and the profile metadata that holds the assignment.
+   */
   async loadActor(user: any): Promise<ScopedActor> {
     if (!user?.id) return NOBODY;
     if (user.isDemo) {
       // The demo guest has no database row; its token carries the demo school.
       return { id: user.id, schoolId: user.schoolId ?? null, roles: ['demo_viewer'], isSuperAdmin: false, scope: {} };
+    }
+    const validated = getValidatedUser(user);
+    if (validated) {
+      return buildActor(validated.id, validated.schoolId, [...validated.roles].filter(Boolean), validated.metadata);
     }
     const row = await this.prisma.user.findUnique({
       where: { id: user.id },
@@ -61,19 +87,7 @@ export class AccessScopeService {
     if (!row || row.deletedAt || row.isActive === false) return NOBODY;
 
     const roles = (row.userRoles || []).map((ur: any) => ur.role?.name).filter(Boolean) as string[];
-    const isSuperAdmin = roles.includes('super_admin');
-    const isAdmin = roles.some((r) => ADMIN_ROLES.includes(r));
-    const isAssigned = !isAdmin && roles.some((r) => ASSIGNED_ROLES.includes(r));
-
-    const scope: StudentScope = {};
-    if (isAssigned) {
-      const meta = ((row.metadata as any) || {}) as Record<string, any>;
-      if (meta.groupId) scope.groupId = meta.groupId;
-      if (meta.levelId) scope.levelId = meta.levelId;
-      if (meta.gradeId) scope.gradeId = meta.gradeId;
-      if (meta.teachingGender && meta.teachingGender !== 'both') scope.gender = meta.teachingGender;
-    }
-    return { id: row.id, schoolId: row.schoolId ?? null, roles, isSuperAdmin, scope };
+    return buildActor(row.id, row.schoolId, roles, row.metadata);
   }
 
   /** Where-fragment for the caller's school on any table that has `schoolId`. */

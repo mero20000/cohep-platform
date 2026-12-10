@@ -3,6 +3,7 @@ import { ForbiddenException } from '@nestjs/common';
 import { DashboardService } from './dashboard.service';
 import { PrismaService } from '../../database/prisma.service';
 import { SchoolResolver } from '../../common/utils/school-resolver';
+import { VALIDATED_USER, makeValidatedUserSnapshot } from '../../common/validated-user';
 
 describe('DashboardService', () => {
   let service: DashboardService;
@@ -407,6 +408,29 @@ describe('DashboardService', () => {
           where: expect.objectContaining({ status: 'active', deletedAt: null }),
         }),
       );
+    });
+  });
+
+  describe('getMine ministry view — validated req.user', () => {
+    it('reads the assignment from the marked req.user instead of querying the user again', async () => {
+      mockMinistryBaseline();
+      const unmarked = await service.getMine(user, schoolId, 'servant');
+      expect(prisma.user.findUnique).toHaveBeenCalledTimes(1);
+
+      prisma.user.findUnique.mockClear();
+      const fields = { id: 'user-1', schoolId, roles: ['servant'], metadata: { groupId: 'g1' } };
+      const marked = await service.getMine({ ...fields, [VALIDATED_USER]: makeValidatedUserSnapshot(fields) }, schoolId, 'servant');
+      expect(prisma.user.findUnique).not.toHaveBeenCalled();
+      expect(marked).toEqual(unmarked);
+      expect(prisma.group.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({ where: expect.objectContaining({ id: { in: ['g1'] } }) }),
+      );
+    });
+
+    it('still queries for a user without the marker, even if it carries metadata', async () => {
+      mockMinistryBaseline();
+      await service.getMine({ ...user, metadata: { groupId: 'other' } }, schoolId, 'servant');
+      expect(prisma.user.findUnique).toHaveBeenCalledWith({ where: { id: 'user-1' }, select: { metadata: true } });
     });
   });
 

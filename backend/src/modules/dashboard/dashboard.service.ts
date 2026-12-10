@@ -9,6 +9,7 @@ import { attendanceRate as calcAttendanceRate, rateFromCounts } from '../attenda
 import { loadAttendanceTrend } from '../attendance/attendance-trend';
 import { loadAttendanceTarget } from '../reports/attendance-target';
 import { findAtRiskStudents } from '../attendance/absence-risk';
+import { getValidatedUser } from '../../common/validated-user';
 
 /** How long a ticked follow-up stays ticked before the student resurfaces. */
 const FOLLOW_UP_DONE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -338,10 +339,14 @@ export class DashboardService {
 
   private async getMinistryView(user: any, schoolId: string, roleToUse: string, school: any) {
     // Read metadata assignments for this servant
-    const userRecord = await this.prisma.user.findUnique({
-      where: { id: user.id },
-      select: { metadata: true },
-    });
+    // req.user from validateUser already carries metadata; only other callers need the lookup.
+    const validated = getValidatedUser(user);
+    const userRecord = validated
+      ? { metadata: validated.metadata }
+      : await this.prisma.user.findUnique({
+          where: { id: user.id },
+          select: { metadata: true },
+        });
     const meta = (userRecord?.metadata as any) || {};
     const assignedGroupId = meta.groupId as string | undefined;
     const assignedLevelId = meta.levelId as string | undefined;

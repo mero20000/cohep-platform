@@ -18,6 +18,7 @@ import { Actor, canCreateMultiGroup, canCreateType, isAdminActor, isGroupStaffAc
 import { buildStudentSearchClauses } from '../../common/utils/search';
 import { resolveAssignmentGroupIds } from './servant-attendance.util';
 import { ServantAttendanceService } from './servant-attendance.service';
+import { getValidatedUser } from '../../common/validated-user';
 
 interface StatusTally { present: number; late: number; absent: number; excused: number; unmarked: number }
 const emptyTally = (): StatusTally => ({ present: 0, late: 0, absent: 0, excused: 0, unmarked: 0 });
@@ -723,6 +724,16 @@ export class AttendanceService {
 
   /** The caller as the permission rules see them (roles + assignment come from the DB). */
   private async loadActor(user: { id: string }): Promise<Actor> {
+    // req.user from validateUser already holds this row; anything else (demo guest, { id }) is looked up.
+    const validated = getValidatedUser(user);
+    if (validated) {
+      return {
+        id: validated.id,
+        schoolId: validated.schoolId as string,
+        roles: [...validated.roles].filter(Boolean),
+        metadata: (validated.metadata as any) || {},
+      };
+    }
     const row = await this.prisma.user.findUnique({
       where: { id: user.id },
       select: { id: true, schoolId: true, metadata: true, userRoles: { select: { role: { select: { name: true } } } } },
@@ -1616,7 +1627,10 @@ export class AttendanceService {
    * the last 8 weeks) on which their group has no class at all.
    */
   async getMissedSessions(user: { id: string }): Promise<MissedItem[]> {
-    const me = await this.prisma.user.findUnique({ where: { id: user.id }, select: { schoolId: true, metadata: true } });
+    const validated = getValidatedUser(user);
+    const me = validated
+      ? { schoolId: validated.schoolId as string, metadata: validated.metadata as any }
+      : await this.prisma.user.findUnique({ where: { id: user.id }, select: { schoolId: true, metadata: true } });
     if (!me) throw new NotFoundException('User not found');
 
     // Work in the school's calendar: a "day" is a UTC-midnight stand-in for the local date.
