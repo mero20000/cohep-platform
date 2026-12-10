@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useMemo } from 'react'
+import dynamic from 'next/dynamic'
 import { BookOpen, Calendar, AlertCircle } from 'lucide-react'
 import { ErrorBoundary } from '@/components/ui/error-boundary'
 import { useToast } from '@/components/ui/toast'
@@ -21,8 +22,15 @@ import {
 import type { LessonFormData } from '@/components/curriculum/types'
 import { LevelsTab } from '@/components/curriculum/levels-tab'
 import { AllocationGrid } from '@/components/curriculum/allocation-grid'
-import { CalendarView } from '@/components/curriculum/calendar-view'
 import { TeachingView } from '@/components/curriculum/teaching-view'
+import { Skeleton } from '@/components/ui/skeleton'
+
+// FullCalendar (core + daygrid + interaction + ar locale) only ships when the
+// Calendar tab is opened; the default tab is 'teaching'.
+const CalendarView = dynamic(
+  () => import('@/components/curriculum/calendar-view').then(m => m.CalendarView),
+  { ssr: false, loading: () => <Skeleton className="h-[600px] w-full" /> },
+)
 
 function CurriculumContent() {
   const lang = useLanguage()
