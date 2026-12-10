@@ -1,14 +1,25 @@
-const CACHE = 'cohep-v10'
+const CACHE = 'cohep-v11'
+// The 512px install icons are left out on purpose: only the OS reads them, at install time, from the
+// network. icon-192 stays because notifications use it as icon and badge.
 const STATIC = [
   '/',
   '/manifest.json',
   '/offline.html',
   '/icons/icon-192x192.png',
-  '/icons/icon-512x512.png',
-  '/icons/icon-maskable-512.png',
   '/icons/apple-touch-icon.png',
   '/cohep-logo.png',
 ]
+
+// Unhashed public files that may change at the same URL: served stale-while-revalidate.
+function isUnhashedStaticAsset(pathname) {
+  return (
+    pathname.startsWith('/fonts/') ||
+    pathname.startsWith('/icons/') ||
+    pathname === '/cohep-logo.png' ||
+    pathname === '/offline.html' ||
+    pathname === '/manifest.json'
+  )
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -73,6 +84,27 @@ self.addEventListener('fetch', (event) => {
     )
     return
   }
+
+  const { pathname } = new URL(event.request.url)
+
+  // Content-hashed build output never changes at the same URL: cache-first, no revalidation.
+  if (pathname.startsWith('/_next/static/')) {
+    event.respondWith(
+      caches.match(event.request).then((cached) => cached || fetch(event.request).then((response) => {
+        if (response.ok && response.type === 'basic') {
+          const copy = response.clone()
+          caches.open(CACHE).then((cache) => cache.put(event.request, copy))
+        }
+        return response
+      }))
+    )
+    return
+  }
+
+  // Everything else (RSC flight requests `?_rsc=` / `RSC: 1`, route handlers, prefetches) goes
+  // straight to the network. Caching flight payloads served stale trees from the previous build after
+  // a deploy (forcing a hard reload per route) and grew the cache without bound.
+  if (!isUnhashedStaticAsset(pathname)) return
 
   event.respondWith(
     caches.match(event.request).then((cached) => {
