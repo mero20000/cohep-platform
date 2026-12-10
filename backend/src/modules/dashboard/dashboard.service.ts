@@ -49,26 +49,147 @@ export class DashboardService {
       this.prisma.assessment.count({ where: { schoolId: resolvedId, deletedAt: null } }),
     ]);
 
-    // Attendance headline: the last 7 days against the 7 before, plus an 8-week trend, from one query.
-    // This used to count only today's records, which reads 0% on every day without class, and the chart
-    // beneath it showed record counts rather than rates. A null rate means "no roll was taken in that
-    // window": the UI shows a dash, never 0%.
-    const attendanceTrend = await loadAttendanceTrend(this.prisma, resolvedId);
+    // Second wave: everything below depends only on resolvedId, so it runs in one Promise.all rather than
+    // ~16 sequential round trips. Kept separate from the 12 counts above so no more than ~15 queries are in
+    // flight per request. The start-of-day bound for upcoming sessions is computed first, as before.
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+
+    const [
+      attendanceTrend, atRiskMap, attendanceTarget,
+      gradeGroups, gradeRows, levelGroups, studentsWithoutGrade, statusGroups,
+      gradedSubmissions, recentGrades, studentsByStatus,
+      recentActivity, upcomingSessions, top, school,
+    ] = await Promise.all([
+      // Attendance headline: the last 7 days against the 7 before, plus an 8-week trend, from one query.
+      // This used to count only today's records, which reads 0% on every day without class, and the chart
+      // beneath it showed record counts rather than rates. A null rate means "no roll was taken in that
+      // window": the UI shows a dash, never 0%.
+      loadAttendanceTrend(this.prisma, resolvedId),
+      findAtRiskStudents(this.prisma, resolvedId),
+      loadAttendanceTarget(this.prisma, resolvedId),
+      // Grade distribution — students grouped by gradeId
+      this.prisma.student.groupBy({
+        by: ['gradeId'],
+        where: { schoolId: resolvedId, deletedAt: null, gradeId: { not: null } },
+        _count: { id: true },
+      }),
+      this.prisma.schoolGrade.findMany({
+        where: { schoolId: resolvedId, deletedAt: null },
+        select: { id: true, name: true, orderIndex: true },
+      }),
+      // Students per level
+      this.prisma.student.groupBy({
+        by: ['levelId'],
+        where: { schoolId: resolvedId, deletedAt: null },
+        _count: { id: true },
+      }),
+      // Students without grade
+      this.prisma.student.count({
+        where: { schoolId: resolvedId, deletedAt: null, gradeId: null },
+      }),
+      // Assessment status breakdown
+      this.prisma.assessment.groupBy({
+        by: ['status'],
+        where: { schoolId: resolvedId, deletedAt: null },
+        _count: { id: true },
+      }),
+      // Grading stats. An auto-completed submission has per-question grades and no overall
+      // row, so every completed submission with any grade counts. A top-level select keeps the
+      // unread submission scalars (submissionContent, metadata, ...) off the wire.
+      this.prisma.assessmentSubmission.findMany({
+        where: {
+          assessment: { schoolId: resolvedId, deletedAt: null },
+          status: 'completed',
+          grades: { some: {} },
+        },
+        select: {
+          grades: { select: { questionId: true, score: true, maxScore: true, createdAt: true } },
+          assessment: { select: { passingScore: true, totalPoints: true } },
+        },
+      }),
+      // Recent grading activity (last 10)
+      this.prisma.grade.findMany({
+        where: {
+          submission: { assessment: { schoolId: resolvedId } },
+          questionId: null,
+          gradedBy: { not: 'system' },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 10,
+        include: {
+          submission: {
+            select: {
+              assessment: { select: { id: true, title: true, passingScore: true } },
+              student: { select: { id: true, firstName: true, lastName: true, photoUrl: true } },
+            },
+          },
+        },
+      }),
+      // Students by status
+      this.prisma.student.groupBy({
+        by: ['status'],
+        where: { schoolId: resolvedId, deletedAt: null },
+        _count: { id: true },
+      }),
+      this.prisma.auditLog.findMany({
+        where: { schoolId: resolvedId },
+        orderBy: { createdAt: 'desc' }, take: 10,
+        include: { user: { select: { firstName: true, lastName: true } } },
+      }),
+      this.prisma.attendanceSession.findMany({
+        where: {
+          schoolId: resolvedId,
+          type: 'class',
+          deletedAt: null,
+          status: 'scheduled',
+          scheduledDate: { gte: startOfToday },
+        },
+        orderBy: { scheduledDate: 'asc' }, take: 5,
+        include: { level: true, group: { select: { id: true, name: true } }, servant: { select: { firstName: true, lastName: true } } },
+      }),
+      this.prisma.xPTransaction.groupBy({
+        by: ['studentId'],
+        where: { student: { schoolId: resolvedId, deletedAt: null } },
+        _sum: { amount: true },
+        orderBy: { _sum: { amount: 'desc' } },
+        take: 5,
+      }),
+      this.prisma.school.findUnique({
+        where: { id: resolvedId },
+        select: { name: true, nameAr: true, logoUrl: true },
+      }),
+    ]);
+
+    // Third wave: lookups keyed by the second wave's results. The level lookup is by id only (no deletedAt
+    // or schoolId filter) so a soft-deleted level still shows its name. Top students are fetched in one
+    // query and their badges counted in one groupBy, instead of two queries per student.
+    const levelIds = levelGroups.map(g => g.levelId);
+    const topIds = top.map(t => t.studentId);
+    const [levels, topStudentRows, topBadgeGroups] = await Promise.all([
+      this.prisma.level.findMany({
+        where: { id: { in: levelIds } },
+        select: { id: true, name: true },
+      }),
+      topIds.length
+        ? this.prisma.student.findMany({
+          where: { id: { in: topIds }, deletedAt: null },
+          select: { id: true, firstName: true, lastName: true, photoUrl: true, level: { select: { number: true, name: true } } },
+        })
+        : Promise.resolve([]),
+      topIds.length
+        ? this.prisma.studentBadge.groupBy({
+          by: ['studentId'],
+          where: { studentId: { in: topIds } },
+          _count: { _all: true },
+        })
+        : Promise.resolve([]),
+    ]);
+
     const attendanceRate = attendanceTrend[attendanceTrend.length - 1].rate;
     const attendancePrevRate = attendanceTrend[attendanceTrend.length - 2].rate;
-    const studentsAtRisk = (await findAtRiskStudents(this.prisma, resolvedId)).size;
-    const attendanceTarget = await loadAttendanceTarget(this.prisma, resolvedId);
+    const studentsAtRisk = atRiskMap.size;
 
-    // Grade distribution — students grouped by gradeId
-    const gradeGroups = await this.prisma.student.groupBy({
-      by: ['gradeId'],
-      where: { schoolId: resolvedId, deletedAt: null, gradeId: { not: null } },
-      _count: { id: true },
-    });
-    const gradeRows = await this.prisma.schoolGrade.findMany({
-      where: { schoolId: resolvedId, deletedAt: null },
-      select: { id: true, name: true, orderIndex: true },
-    });
     const gradeNameMap = new Map(gradeRows.map(g => [g.id, g.name]));
     const gradeOrderMap = new Map(gradeRows.map(g => [g.id, g.orderIndex]));
     const gradeDistribution = [...gradeGroups]
@@ -78,53 +199,17 @@ export class DashboardService {
         count: g._count.id,
       }));
 
-    // Students per level
-    const levelGroups = await this.prisma.student.groupBy({
-      by: ['levelId'],
-      where: { schoolId: resolvedId, deletedAt: null },
-      _count: { id: true },
-    });
-    const levelIds = levelGroups.map(g => g.levelId);
-    const levels = await this.prisma.level.findMany({
-      where: { id: { in: levelIds } },
-      select: { id: true, name: true },
-    });
     const levelMap = new Map(levels.map(l => [l.id, l.name]));
     const studentsPerLevel = levelGroups.map(g => ({
       levelName: levelMap.get(g.levelId) || 'Unknown',
       count: g._count.id,
     }));
 
-    // Students without grade
-    const studentsWithoutGrade = await this.prisma.student.count({
-      where: { schoolId: resolvedId, deletedAt: null, gradeId: null },
-    });
-
-    // Assessment status breakdown
-    const statusGroups = await this.prisma.assessment.groupBy({
-      by: ['status'],
-      where: { schoolId: resolvedId, deletedAt: null },
-      _count: { id: true },
-    });
     const assessmentsByStatus = statusGroups.map(g => ({
       status: g.status,
       count: g._count.id,
     }));
 
-    // Grading stats. An auto-completed submission has per-question grades and no overall
-    // row, so every completed submission with any grade counts.
-    const gradedSubmissions = await this.prisma.assessmentSubmission.findMany({
-      where: {
-        assessment: { schoolId: resolvedId, deletedAt: null },
-        status: 'completed',
-        grades: { some: {} },
-      },
-      include: {
-        grades: { select: { questionId: true, score: true, maxScore: true, createdAt: true } },
-        assessment: { select: { passingScore: true, totalPoints: true, title: true } },
-        student: { select: { id: true, firstName: true, lastName: true, photoUrl: true } },
-      },
-    });
     const gradedCount = gradedSubmissions.length;
     let passCount = 0;
     const allScores: number[] = [];
@@ -157,84 +242,26 @@ export class DashboardService {
       ? Math.round(allScores.reduce((a, b) => a + b, 0) / allScores.length)
       : 0;
 
-    // Recent grading activity (last 10)
-    const recentGrades = await this.prisma.grade.findMany({
-      where: {
-        submission: { assessment: { schoolId: resolvedId } },
-        questionId: null,
-        gradedBy: { not: 'system' },
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 10,
-      include: {
-        submission: {
-          select: {
-            assessment: { select: { id: true, title: true, passingScore: true } },
-            student: { select: { id: true, firstName: true, lastName: true, photoUrl: true } },
-          },
-        },
-      },
+    // Top students in XP order. rank is the position in the XP ranking, so a missing (soft-deleted) student
+    // leaves a gap rather than shifting everyone below up.
+    const topStudentMap = new Map(topStudentRows.map(s => [s.id, s] as const));
+    const badgeCountMap = new Map(topBadgeGroups.map(g => [g.studentId, g._count._all] as const));
+    const topStudents: any[] = [];
+    top.forEach((entry, i) => {
+      const student = topStudentMap.get(entry.studentId);
+      if (!student) return;
+      topStudents.push({
+        rank: i + 1,
+        id: student.id,
+        firstName: student.firstName,
+        lastName: student.lastName,
+        photoUrl: student.photoUrl,
+        level: student.level?.number,
+        levelName: student.level?.name,
+        xp: entry._sum.amount || 0,
+        badgeCount: badgeCountMap.get(student.id) ?? 0,
+      });
     });
-
-    // Students by status
-    const studentsByStatus = await this.prisma.student.groupBy({
-      by: ['status'],
-      where: { schoolId: resolvedId, deletedAt: null },
-      _count: { id: true },
-    });
-
-    const existing = {
-      recentActivity: await this.prisma.auditLog.findMany({
-        where: { schoolId: resolvedId },
-        orderBy: { createdAt: 'desc' }, take: 10,
-        include: { user: { select: { firstName: true, lastName: true } } },
-      }),
-      upcomingSessions: await this.prisma.attendanceSession.findMany({
-        where: {
-          schoolId: resolvedId,
-          type: 'class',
-          deletedAt: null,
-          status: 'scheduled',
-          scheduledDate: { gte: (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; })() },
-        },
-        orderBy: { scheduledDate: 'asc' }, take: 5,
-        include: { level: true, group: { select: { id: true, name: true } }, servant: { select: { firstName: true, lastName: true } } },
-      }),
-      topStudents: await (async () => {
-        const top = await this.prisma.xPTransaction.groupBy({
-          by: ['studentId'],
-          where: { student: { schoolId: resolvedId, deletedAt: null } },
-          _sum: { amount: true },
-          orderBy: { _sum: { amount: 'desc' } },
-          take: 5,
-        });
-        const results: any[] = [];
-        for (const [i, entry] of top.entries()) {
-          const student = await this.prisma.student.findFirst({
-            where: { id: entry.studentId, deletedAt: null },
-            select: { id: true, firstName: true, lastName: true, photoUrl: true, level: { select: { number: true, name: true } } },
-          });
-          if (!student) continue;
-          const badgeCount = await this.prisma.studentBadge.count({ where: { studentId: student.id } });
-          results.push({
-            rank: i + 1,
-            id: student.id,
-            firstName: student.firstName,
-            lastName: student.lastName,
-            photoUrl: student.photoUrl,
-            level: student.level?.number,
-            levelName: student.level?.name,
-            xp: entry._sum.amount || 0,
-            badgeCount,
-          });
-        }
-        return results;
-      })(),
-      school: await this.prisma.school.findUnique({
-        where: { id: resolvedId },
-        select: { name: true, nameAr: true, logoUrl: true },
-      }),
-    };
 
     return {
       totalStudents,
@@ -270,10 +297,10 @@ export class DashboardService {
         passed: Number(g.score) >= Number(g.submission.assessment.passingScore),
         gradedAt: g.createdAt,
       })),
-      recentActivity: existing.recentActivity,
-      upcomingSessions: existing.upcomingSessions,
-      topStudents: existing.topStudents,
-      school: existing.school,
+      recentActivity,
+      upcomingSessions,
+      topStudents,
+      school,
     };
   }
 
