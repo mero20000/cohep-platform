@@ -1,5 +1,5 @@
 'use client'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { CheckCircle2, Clock, XCircle, AlertCircle, Search, X, Settings2 } from 'lucide-react'
@@ -67,6 +67,102 @@ const READONLY_STATUSES = [
   { key: 'absent', en: 'Absent', ar: 'غائب', Icon: XCircle, active: 'bg-red-100 text-red-700' },
   { key: 'excused', en: 'Excused', ar: 'معذور', Icon: AlertCircle, active: 'bg-gray-200 text-gray-700' },
 ] as const
+const READONLY_BINARY_STATUSES = READONLY_STATUSES.filter(x => x.key === 'present' || x.key === 'absent')
+const BINARY_STATUSES = ['present', 'absent'] as const
+/** Stable empty roster, so the memos below don't see a new array on every render before a session loads. */
+const EMPTY_RECORDS: any[] = []
+
+// One collator per locale: `a.localeCompare(b, l)` builds a new collator per call, which made the
+// roster sort the slowest part of each render. Intl.Collator(l).compare orders exactly the same way.
+const collators = new Map<string, Intl.Collator>()
+function collatorFor(locale: string): Intl.Collator {
+  let c = collators.get(locale)
+  if (!c) { c = new Intl.Collator(locale); collators.set(locale, c) }
+  return c
+}
+
+const groupOf = (r: any) => ({ id: r.student?.group?.id || r.student?.groupId || '', name: r.student?.group?.name || '' })
+const gradeOf = (r: any) => ({ id: r.student?.grade?.id || r.student?.gradeId || '', name: r.student?.grade?.name || '' })
+const isUnmarkedIn = (marks: Record<string, string>, r: any) => { const s = marks[r.student?.id]; return !s || s === 'unmarked' }
+
+type ChipStat = { id: string; name: string; total: number; marked: number }
+
+interface RecordRowProps {
+  rec: any
+  lang: 'en' | 'ar'
+  readOnly: boolean
+  isBinary: boolean
+  status: string
+  behavior: number
+  participation: number
+  note: string
+  onSetStatus: (id: string, s: string) => void
+  onSetBehavior: (id: string, v: number) => void
+  onSetParticipation: (id: string, v: number) => void
+  onSetNote: (id: string, v: string) => void
+  onKeyDown: (e: React.KeyboardEvent, rec: any) => void
+}
+
+/**
+ * One student row. Memoized: it takes the row's own values plus stable callbacks (the useMarkingState
+ * setters, called with the student id here), so a tap or a note keystroke re-renders only that row.
+ */
+const RecordRow = memo(function RecordRow({
+  rec, lang, readOnly, isBinary, status, behavior, participation, note,
+  onSetStatus, onSetBehavior, onSetParticipation, onSetNote, onKeyDown,
+}: RecordRowProps) {
+  const studentName = displayName(rec.student, lang)
+  const readonlyStatuses = isBinary ? READONLY_BINARY_STATUSES : READONLY_STATUSES
+  return (
+    <div
+      data-student-id={rec.student?.id}
+      tabIndex={0}
+      onKeyDown={(e) => onKeyDown(e, rec)}
+      className="rounded-xl border border-gray-200 bg-white p-2.5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-500"
+    >
+      <div className="mb-1.5 flex items-center gap-2.5">
+        <StudentAvatar name={studentName} photoUrl={rec.student?.photoUrl} size={36} />
+        <div className="min-w-0 truncate text-[15px] font-medium">{studentName}</div>
+      </div>
+      {readOnly ? (
+        <div role="group" aria-label={lang === 'ar' ? `الحالة - ${studentName} (نهائية)` : `Status - ${studentName} (finalized)`} className="grid grid-cols-2 gap-2">
+          {readonlyStatuses.map(({ key, en, ar, Icon, active }) => {
+            const label = lang === 'ar' ? ar : en
+            const isCurrent = status === key
+            return (
+              <div key={key} role="img" aria-label={isCurrent ? label : ''} title={label}
+                className={`flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${isCurrent ? active : 'bg-gray-50 text-gray-300'}`}>
+                <Icon className="h-5 w-5 shrink-0" aria-hidden="true" /><span>{label}</span>
+                {isCurrent && <span className="sr-only">{label}</span>}
+              </div>
+            )
+          })}
+        </div>
+      ) : (
+        <StatusSegment compact value={status} onChange={(s) => onSetStatus(rec.student.id, s)} lang={lang} studentName={studentName}
+          statuses={isBinary ? BINARY_STATUSES : undefined} />
+      )}
+      {isBinary ? null : readOnly ? (
+        <div className="mt-2 text-xs text-gray-500">
+          {lang === 'ar'
+            ? `السلوك: ${behavior}/5 · المشاركة: ${participation}/5${note ? ` · ${note}` : ''}`
+            : `Behavior: ${behavior}/5 · Participation: ${participation}/5${note ? ` · ${note}` : ''}`}
+        </div>
+      ) : (
+        <DetailExpander
+          behavior={behavior}
+          participation={participation}
+          note={note}
+          onBehaviorChange={(v) => onSetBehavior(rec.student.id, v)}
+          onParticipationChange={(v) => onSetParticipation(rec.student.id, v)}
+          onNoteChange={(v) => onSetNote(rec.student.id, v)}
+          lang={lang}
+          studentName={studentName}
+        />
+      )}
+    </div>
+  )
+})
 
 function formatSessionDate(iso?: string, lang: 'en' | 'ar' = 'en') {
   if (!iso) return ''
@@ -340,7 +436,9 @@ export function MarkClient() {
     return () => { if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current) }
   }, [dirty, marking.marks, marking.behavior, marking.participation, marking.notes, servantMarking.marks, servantMarking.notes, session, autoSave])
 
-  const handleRecordKeyDown = (e: React.KeyboardEvent, record: any) => {
+  // Stable across renders (it reads only the session and DOM order, not marks) so RecordRow's memo holds.
+  const { setStatus: markStatus, setBehavior: markBehavior } = marking
+  const handleRecordKeyDown = useCallback((e: React.KeyboardEvent, record: any) => {
     const id = record.student?.id
     if (!id) return
     // Completed sessions are read-only — never mutate marks via keyboard.
@@ -353,11 +451,11 @@ export function MarkClient() {
     // is filtered by search or the unmarked-only toggle.
     const order = Array.from(document.querySelectorAll('[data-student-id]'))
     const at = order.indexOf(e.target as Element)
-    if (e.key === 'p' || e.key === 'P') { e.preventDefault(); marking.setStatus(id, 'present') }
-    else if (!binary && (e.key === 'l' || e.key === 'L')) { e.preventDefault(); marking.setStatus(id, 'late') }
-    else if (e.key === 'a' || e.key === 'A') { e.preventDefault(); marking.setStatus(id, 'absent') }
-    else if (!binary && (e.key === 'e' || e.key === 'E')) { e.preventDefault(); marking.setStatus(id, 'excused') }
-    else if (!binary && e.key >= '1' && e.key <= '5') { e.preventDefault(); marking.setBehavior(id, parseInt(e.key, 10)) }
+    if (e.key === 'p' || e.key === 'P') { e.preventDefault(); markStatus(id, 'present') }
+    else if (!binary && (e.key === 'l' || e.key === 'L')) { e.preventDefault(); markStatus(id, 'late') }
+    else if (e.key === 'a' || e.key === 'A') { e.preventDefault(); markStatus(id, 'absent') }
+    else if (!binary && (e.key === 'e' || e.key === 'E')) { e.preventDefault(); markStatus(id, 'excused') }
+    else if (!binary && e.key >= '1' && e.key <= '5') { e.preventDefault(); markBehavior(id, parseInt(e.key, 10)) }
     else if (e.key === 'ArrowUp' && at > 0) {
       e.preventDefault()
       ;(order[at - 1] as HTMLElement)?.focus()
@@ -365,7 +463,66 @@ export function MarkClient() {
       e.preventDefault()
       ;(order[at + 1] as HTMLElement)?.focus()
     }
-  }
+  }, [session, markStatus, markBehavior])
+
+  // Roster derivations, memoized so a tap or a note keystroke doesn't rebuild them. These hooks sit
+  // above the early returns below (Rules of Hooks) and are null-safe while no session is loaded.
+  const recs: any[] = session?.attendanceRecords || EMPTY_RECORDS
+  const { groupStats, groupChips, gradeChips, unmarkedCount, counts } = useMemo(() => {
+    const marks = marking.marks
+    // Group / grade breakdown (multi-group liturgy & events, or a class spanning several grades).
+    const groupStats = new Map<string, ChipStat>()
+    const gradeStats = new Map<string, ChipStat>()
+    for (const r of recs) {
+      const g = groupOf(r)
+      if (g.id) {
+        const e = groupStats.get(g.id) ?? { ...g, total: 0, marked: 0 }
+        e.total++; if (!isUnmarkedIn(marks, r)) e.marked++
+        groupStats.set(g.id, e)
+      }
+      const gr = gradeOf(r)
+      if (gr.id && (!groupFilter || g.id === groupFilter)) {
+        const e = gradeStats.get(gr.id) ?? { ...gr, total: 0, marked: 0 }
+        e.total++; if (!isUnmarkedIn(marks, r)) e.marked++
+        gradeStats.set(gr.id, e)
+      }
+    }
+    return {
+      groupStats,
+      groupChips: [...groupStats.values()].sort((a, b) => a.name.localeCompare(b.name)),
+      gradeChips: [...gradeStats.values()].sort((a, b) => a.name.localeCompare(b.name)),
+      unmarkedCount: recs.filter((r: any) => isUnmarkedIn(marks, r)).length,
+      counts: {
+        present: recs.filter((r: any) => marks[r.student?.id] === 'present').length,
+        late: recs.filter((r: any) => marks[r.student?.id] === 'late').length,
+        absent: recs.filter((r: any) => marks[r.student?.id] === 'absent').length,
+        excused: recs.filter((r: any) => marks[r.student?.id] === 'excused').length,
+        marked: Object.values(marks).filter(v => v && v !== 'unmarked').length,
+        total: recs.length,
+      },
+    }
+  }, [recs, marking.marks, groupFilter])
+  const showGroupChips = groupChips.length > 1
+  const showGradeChips = gradeChips.length > 1
+  const showSections = showGroupChips && !groupFilter
+  // Marks only matter to the visible list while "unmarked only" is on (a newly marked student must drop out).
+  const filterMarks = unmarkedOnly ? marking.marks : null
+  const visibleRecs = useMemo(() => {
+    const coll = collatorFor(lang === 'ar' ? 'ar' : 'en')
+    return recs
+      // Any part of the first/last name (English or Arabic) or the student code, in any order, ignoring case and spelling variants.
+      .filter((r: any) => {
+        const s = r.student || {}
+        return matchesNameQuery([s.firstName, s.lastName, s.firstNameAr, s.lastNameAr, s.studentCode], query)
+          && (!groupFilter || groupOf(r).id === groupFilter) && (!gradeFilter || gradeOf(r).id === gradeFilter)
+          && (!filterMarks || isUnmarkedIn(filterMarks, r))
+      })
+      // Group first (multi-group sessions), then alphabetical so the servant scans in a predictable order.
+      .sort((a: any, b: any) => (showSections ? coll.compare(groupOf(a).name, groupOf(b).name) : 0)
+        || coll.compare(displayName(a.student, lang), displayName(b.student, lang)))
+  }, [recs, query, groupFilter, gradeFilter, showSections, lang, filterMarks])
+  // Mark All acts on exactly the students on screen, so a search or filter narrows it too.
+  const visibleIds = useMemo(() => visibleRecs.map((r: any) => r.student?.id).filter(Boolean), [visibleRecs])
 
   if (loading && !session) return <div className="p-12 text-center text-gray-500">Loading…</div>
   if (loadError && !session) return <EmptyState title={lang === 'ar' ? 'فشل التحميل' : 'Failed to load'} description={loadError} action={<Button onClick={() => { void load() }} className="min-h-[44px]">{lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}</Button>} />
@@ -631,14 +788,6 @@ export function MarkClient() {
     </div>
   )
 
-  const recs = session.attendanceRecords || []
-  const isUnmarked = (r: any) => { const s = marking.marks[r.student?.id]; return !s || s === 'unmarked' }
-  // Any part of the first/last name (English or Arabic) or the student code, in any order, ignoring case and spelling variants.
-  const matchesQuery = (r: any) => {
-    const s = r.student || {}
-    return matchesNameQuery([s.firstName, s.lastName, s.firstNameAr, s.lastNameAr, s.studentCode], query)
-  }
-  const studentSortName = (r: any) => displayName(r.student, lang)
   const type = sessionType(session)
   const isBinary = type !== 'class'
   const isCompleted = isFinalStatus(session.status)
@@ -647,51 +796,8 @@ export function MarkClient() {
   const readOnly = isCompleted || notYet || isCancelled
   const t = (en: string, ar: string) => (lang === 'ar' ? ar : en)
 
-  // Group / grade breakdown (multi-group liturgy & events, or a class spanning several grades).
-  const groupOf = (r: any) => ({ id: r.student?.group?.id || r.student?.groupId || '', name: r.student?.group?.name || '' })
-  const gradeOf = (r: any) => ({ id: r.student?.grade?.id || r.student?.gradeId || '', name: r.student?.grade?.name || '' })
-  const matchesScope = (r: any) =>
-    (!groupFilter || groupOf(r).id === groupFilter) && (!gradeFilter || gradeOf(r).id === gradeFilter)
-  const groupStats = new Map<string, { id: string; name: string; total: number; marked: number }>()
-  const gradeStats = new Map<string, { id: string; name: string; total: number; marked: number }>()
-  for (const r of recs) {
-    const g = groupOf(r)
-    if (g.id) {
-      const e = groupStats.get(g.id) ?? { ...g, total: 0, marked: 0 }
-      e.total++; if (!isUnmarked(r)) e.marked++
-      groupStats.set(g.id, e)
-    }
-    const gr = gradeOf(r)
-    if (gr.id && (!groupFilter || g.id === groupFilter)) {
-      const e = gradeStats.get(gr.id) ?? { ...gr, total: 0, marked: 0 }
-      e.total++; if (!isUnmarked(r)) e.marked++
-      gradeStats.set(gr.id, e)
-    }
-  }
-  const groupChips = [...groupStats.values()].sort((a, b) => a.name.localeCompare(b.name))
-  const gradeChips = [...gradeStats.values()].sort((a, b) => a.name.localeCompare(b.name))
-  const showGroupChips = groupChips.length > 1
-  const showGradeChips = gradeChips.length > 1
-  const showSections = showGroupChips && !groupFilter
-
-  const visibleRecs = recs
-    .filter((r: any) => matchesQuery(r) && matchesScope(r) && (!unmarkedOnly || isUnmarked(r)))
-    // Group first (multi-group sessions), then alphabetical so the servant scans in a predictable order.
-    .sort((a: any, b: any) => (showSections ? groupOf(a).name.localeCompare(groupOf(b).name, lang === 'ar' ? 'ar' : 'en') : 0)
-      || studentSortName(a).localeCompare(studentSortName(b), lang === 'ar' ? 'ar' : 'en'))
-  const unmarkedCount = recs.filter(isUnmarked).length
   const isFiltering = query.trim() !== '' || unmarkedOnly || !!groupFilter || !!gradeFilter
-  const counts = {
-    present: recs.filter((r: any) => marking.marks[r.student?.id] === 'present').length,
-    late: recs.filter((r: any) => marking.marks[r.student?.id] === 'late').length,
-    absent: recs.filter((r: any) => marking.marks[r.student?.id] === 'absent').length,
-    excused: recs.filter((r: any) => marking.marks[r.student?.id] === 'excused').length,
-    marked: Object.values(marking.marks).filter(v => v && v !== 'unmarked').length,
-    total: recs.length,
-  }
   const titleText = sessionTitle(session, lang)
-  // Mark All acts on exactly the students on screen, so a search or filter narrows it too.
-  const visibleIds = visibleRecs.map((r: any) => r.student?.id).filter(Boolean)
   const markAllLabel = markAllTarget === 'present'
     ? (lang === 'ar' ? 'تحديد الكل حاضر؟' : 'Mark all as Present?')
     : markAllTarget === 'late'
@@ -884,59 +990,25 @@ export function MarkClient() {
         </p>
       )}
       {(() => {
-        const readonlyStatuses = isBinary ? READONLY_STATUSES.filter(x => x.key === 'present' || x.key === 'absent') : READONLY_STATUSES
         const renderRecord = (r: any) => {
-          const studentName = displayName(r.student, lang)
-          const current = marking.marks[r.student?.id] || 'unmarked'
+          const id = r.student?.id
           return (
-            <div
-              key={r.student?.id}
-              data-student-id={r.student?.id}
-              tabIndex={0}
-              onKeyDown={(e) => handleRecordKeyDown(e, r)}
-              className="rounded-xl border border-gray-200 bg-white p-2.5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-500"
-            >
-              <div className="mb-1.5 flex items-center gap-2.5">
-                <StudentAvatar name={studentName} photoUrl={r.student?.photoUrl} size={36} />
-                <div className="min-w-0 truncate text-[15px] font-medium">{studentName}</div>
-              </div>
-              {readOnly ? (
-                <div role="group" aria-label={lang === 'ar' ? `الحالة - ${studentName} (نهائية)` : `Status - ${studentName} (finalized)`} className="grid grid-cols-2 gap-2">
-                  {readonlyStatuses.map(({ key, en, ar, Icon, active }) => {
-                    const label = lang === 'ar' ? ar : en
-                    const isCurrent = current === key
-                    return (
-                      <div key={key} role="img" aria-label={isCurrent ? label : ''} title={label}
-                        className={`flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${isCurrent ? active : 'bg-gray-50 text-gray-300'}`}>
-                        <Icon className="h-5 w-5 shrink-0" aria-hidden="true" /><span>{label}</span>
-                        {isCurrent && <span className="sr-only">{label}</span>}
-                      </div>
-                    )
-                  })}
-                </div>
-              ) : (
-                <StatusSegment compact value={current} onChange={(s) => marking.setStatus(r.student.id, s)} lang={lang} studentName={studentName}
-                  statuses={isBinary ? ['present', 'absent'] : undefined} />
-              )}
-              {isBinary ? null : readOnly ? (
-                <div className="mt-2 text-xs text-gray-500">
-                  {lang === 'ar'
-                    ? `السلوك: ${marking.behavior[r.student?.id] || 0}/5 · المشاركة: ${marking.participation[r.student?.id] || 0}/5${marking.notes[r.student?.id] ? ` · ${marking.notes[r.student?.id]}` : ''}`
-                    : `Behavior: ${marking.behavior[r.student?.id] || 0}/5 · Participation: ${marking.participation[r.student?.id] || 0}/5${marking.notes[r.student?.id] ? ` · ${marking.notes[r.student?.id]}` : ''}`}
-                </div>
-              ) : (
-                <DetailExpander
-                  behavior={marking.behavior[r.student?.id] || 0}
-                  participation={marking.participation[r.student?.id] || 0}
-                  note={marking.notes[r.student?.id] || ''}
-                  onBehaviorChange={(v) => marking.setBehavior(r.student.id, v)}
-                  onParticipationChange={(v) => marking.setParticipation(r.student.id, v)}
-                  onNoteChange={(v) => marking.setNote(r.student.id, v)}
-                  lang={lang}
-                  studentName={studentName}
-                />
-              )}
-            </div>
+            <RecordRow
+              key={id}
+              rec={r}
+              lang={lang}
+              readOnly={readOnly}
+              isBinary={isBinary}
+              status={marking.marks[id] || 'unmarked'}
+              behavior={marking.behavior[id] || 0}
+              participation={marking.participation[id] || 0}
+              note={marking.notes[id] || ''}
+              onSetStatus={marking.setStatus}
+              onSetBehavior={marking.setBehavior}
+              onSetParticipation={marking.setParticipation}
+              onSetNote={marking.setNote}
+              onKeyDown={handleRecordKeyDown}
+            />
           )
         }
 
