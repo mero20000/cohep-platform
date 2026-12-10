@@ -121,10 +121,10 @@ describe('service worker fetch strategy (public/sw.js)', () => {
     expect(cache.addAll).toHaveBeenCalledWith(expect.arrayContaining(['/offline.html']))
   })
 
-  it('keeps stale-while-revalidate for static assets: cached copy served immediately', async () => {
+  it('serves content-hashed /_next/static assets cache-first with no revalidation fetch', async () => {
     const cachedAsset = htmlResponse()
     cacheStore.set('https://app.example.com/_next/static/chunks/1954.js', cachedAsset)
-    const { listeners } = loadSw({ fetchImpl, cacheStore })
+    const { listeners, cache } = loadSw({ fetchImpl, cacheStore })
 
     let response: unknown
     const event = { request: assetRequest('https://app.example.com/_next/static/chunks/1954.js'), respondWith: (p: unknown) => { response = p } }
@@ -132,6 +132,111 @@ describe('service worker fetch strategy (public/sw.js)', () => {
     const result = await response
 
     expect(result).toBe(cachedAsset)
+    expect(fetchImpl).not.toHaveBeenCalled()
+    expect(cache.put).not.toHaveBeenCalled()
+  })
+
+  it('fetches and caches an uncached /_next/static asset', async () => {
+    const networkAsset = htmlResponse()
+    fetchImpl.mockResolvedValue(networkAsset)
+    const { listeners, caches } = loadSw({ fetchImpl, cacheStore })
+
+    let response: unknown
+    const event = { request: assetRequest('https://app.example.com/_next/static/chunks/new.js'), respondWith: (p: unknown) => { response = p } }
+    listeners.get('fetch')!(event)
+    const result = await response
+    await new Promise((r) => setTimeout(r, 0))
+
+    expect(result).toBe(networkAsset)
+    expect(fetchImpl).toHaveBeenCalledWith(event.request)
+    expect(caches.open).toHaveBeenCalledWith('cohep-v11')
+    expect(cacheStore.has('https://app.example.com/_next/static/chunks/new.js')).toBe(true)
+  })
+
+  it('does not cache an opaque or failed /_next/static response', async () => {
+    fetchImpl.mockResolvedValue({ ok: false, type: 'basic', clone: () => { throw new Error('no clone') } })
+    const { listeners, cache } = loadSw({ fetchImpl, cacheStore })
+
+    let response: unknown
+    listeners.get('fetch')!({ request: assetRequest('https://app.example.com/_next/static/chunks/missing.js'), respondWith: (p: unknown) => { response = p } })
+    await response
+    await new Promise((r) => setTimeout(r, 0))
+
+    expect(cache.put).not.toHaveBeenCalled()
+  })
+
+  it('keeps stale-while-revalidate for unhashed public assets: cached copy served, network refreshes it', async () => {
+    const cachedFont = htmlResponse()
+    const url = 'https://app.example.com/fonts/Hazzat.ttf'
+    cacheStore.set(url, cachedFont)
+    const networkFont = htmlResponse()
+    fetchImpl.mockResolvedValue(networkFont)
+    const { listeners } = loadSw({ fetchImpl, cacheStore })
+
+    let response: unknown
+    const event = { request: assetRequest(url), respondWith: (p: unknown) => { response = p } }
+    listeners.get('fetch')!(event)
+    const result = await response
+    await new Promise((r) => setTimeout(r, 0))
+
+    expect(result).toBe(cachedFont)
+    expect(fetchImpl).toHaveBeenCalledWith(event.request)
+    expect(cacheStore.get(url)).not.toBe(cachedFont)
+  })
+
+  it.each([
+    'https://app.example.com/manifest.json',
+    'https://app.example.com/offline.html',
+    'https://app.example.com/cohep-logo.png',
+    'https://app.example.com/icons/icon-192x192.png',
+  ])('still intercepts unhashed public asset %s', (url) => {
+    const { listeners } = loadSw({ fetchImpl, cacheStore })
+    const respondWith = vi.fn()
+    listeners.get('fetch')!({ request: assetRequest(url), respondWith })
+    expect(respondWith).toHaveBeenCalled()
+  })
+
+  it.each([
+    'https://app.example.com/dashboard/attendance/mark?_rsc=abc',
+    'https://app.example.com/dashboard?_rsc=1x2y',
+    'https://app.example.com/some-route-handler',
+  ])('leaves RSC flight and other non-asset requests to the network (%s)', (url) => {
+    const cached = htmlResponse()
+    cacheStore.set(url, cached)
+    const { listeners } = loadSw({ fetchImpl, cacheStore })
+    const respondWith = vi.fn()
+    listeners.get('fetch')!({ request: { url, method: 'GET', mode: 'cors' } as Request, respondWith })
+    expect(respondWith).not.toHaveBeenCalled()
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it('precaches the notification icon but not the 512px install icons, under cohep-v11', async () => {
+    const { listeners, cache, caches } = loadSw({ fetchImpl, cacheStore })
+    let work: unknown
+    listeners.get('install')!({ waitUntil: (p: unknown) => { work = p } })
+    await work
+    expect(caches.open).toHaveBeenCalledWith('cohep-v11')
+    const list = cache.addAll.mock.calls[0][0] as string[]
+    expect(list).toEqual([
+      '/',
+      '/manifest.json',
+      '/offline.html',
+      '/icons/icon-192x192.png',
+      '/icons/apple-touch-icon.png',
+      '/cohep-logo.png',
+    ])
+    expect(list).not.toContain('/icons/icon-512x512.png')
+    expect(list).not.toContain('/icons/icon-maskable-512.png')
+  })
+
+  it('deletes caches from earlier versions on activate', async () => {
+    const { listeners, caches } = loadSw({ fetchImpl, cacheStore })
+    caches.keys.mockResolvedValue(['cohep-v10', 'cohep-v11'])
+    let work: unknown
+    listeners.get('activate')!({ waitUntil: (p: unknown) => { work = p } })
+    await work
+    expect(caches.delete).toHaveBeenCalledWith('cohep-v10')
+    expect(caches.delete).not.toHaveBeenCalledWith('cohep-v11')
   })
 
   it.each(['/student-portal', '/student-portal/login', '/student-portal/abc-123'])(
