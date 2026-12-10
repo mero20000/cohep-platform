@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { useParams } from 'next/navigation'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import Image from 'next/image'
 import { http } from '@/lib/http-client'
@@ -49,6 +50,28 @@ type TabType = 'attendance' | 'assessments' | 'progress' | 'practice'
 const STATUS_COLORS: Record<string, string> = {
   present: 'bg-green-100 text-green-700', late: 'bg-amber-100 text-amber-700',
   absent: 'bg-red-100 text-red-700', excused: 'bg-gray-100 text-gray-600',
+}
+
+// Shared react-query cache for per-child data read by more than one component on this page.
+// PracticeTogetherCard and PracticePanel both need current-lesson, and the page's fetchAll and
+// PracticePanel both need assessments; sharing the cache means switching back to the Practice tab
+// does not refetch them or flash a spinner. retry: false keeps the single-attempt behaviour these
+// calls had before (the app-wide default is retry: 1, which would delay the "no lesson" case).
+const CHILD_QUERY_STALE_MS = 60 * 1000
+const childQueryKeys = {
+  currentLesson: (childId: string) => ['parent-child', childId, 'current-lesson'] as const,
+  practiceSummary: (childId: string) => ['parent-child', childId, 'practice-summary'] as const,
+  assessments: (childId: string) => ['parent-child', childId, 'assessments'] as const,
+}
+
+function useChildQuery<T>(key: readonly unknown[], url: string) {
+  return useQuery<T | null>({
+    queryKey: key,
+    // http.get resolves undefined on 204; react-query rejects undefined data, so store null.
+    queryFn: async () => (await http.get<T>(url)) ?? null,
+    staleTime: CHILD_QUERY_STALE_MS,
+    retry: false,
+  })
 }
 
 function LiturgySection({ childId, language }: { childId: string; language: string }) {
@@ -241,25 +264,13 @@ function MilestonesSection({ childId, language }: { childId: string; language: s
 
 function PracticeTogetherCard({ childId, language }: { childId: string; language: string }) {
   const t = (en: string, ar: string) => language === 'ar' ? ar : en
-  const [lesson, setLesson] = useState<any>(null)
-  const [summary, setSummary] = useState<any>(null)
-  const [loading, setLoading] = useState(true)
+  const queryClient = useQueryClient()
+  const lessonQuery = useChildQuery<any>(childQueryKeys.currentLesson(childId), `/parents/me/children/${childId}/current-lesson`)
+  const summaryQuery = useChildQuery<any>(childQueryKeys.practiceSummary(childId), `/parents/me/children/${childId}/practice-summary`)
+  const lesson = lessonQuery.data
+  const summary = summaryQuery.data
   const [practicing, setPracticing] = useState(false)
   const [xpFeedback, setXpFeedback] = useState<string | null>(null)
-
-  const fetchData = useCallback(async () => {
-    try {
-      const [lessonRes, summaryRes] = await Promise.all([
-        http.get(`/parents/me/children/${childId}/current-lesson`),
-        http.get(`/parents/me/children/${childId}/practice-summary`),
-      ])
-      setLesson(lessonRes)
-      setSummary(summaryRes)
-    } catch { /* no current lesson */ }
-    setLoading(false)
-  }, [childId])
-
-  useEffect(() => { fetchData() }, [fetchData])
 
   const handlePractice = async () => {
     if (!lesson?.lesson || practicing) return
@@ -267,7 +278,7 @@ function PracticeTogetherCard({ childId, language }: { childId: string; language
     try {
       const res = await http.post(`/parents/me/children/${childId}/practice`, { lessonId: lesson.lesson.id }) as any
       setXpFeedback(`+${res.xpAwarded} XP`)
-      setSummary({ weeklyCount: res.weeklyCount, weeklyLimit: res.weeklyLimit, lastPracticedAt: new Date().toISOString(), totalPractices: (summary?.totalPractices || 0) + 1 })
+      queryClient.setQueryData(childQueryKeys.practiceSummary(childId), { weeklyCount: res.weeklyCount, weeklyLimit: res.weeklyLimit, lastPracticedAt: new Date().toISOString(), totalPractices: (summary?.totalPractices || 0) + 1 })
       setTimeout(() => setXpFeedback(null), 3000)
     } catch (err: any) {
       if (err.status === 429) {
@@ -278,7 +289,9 @@ function PracticeTogetherCard({ childId, language }: { childId: string; language
     setPracticing(false)
   }
 
-  if (loading) return null
+  // Stay hidden until both requests settle (as before), but only the lesson is required:
+  // a failed practice-summary no longer hides the card, it just omits the weekly count.
+  if (lessonQuery.isPending || summaryQuery.isPending) return null
   if (!lesson?.lesson) return null
 
   const limitReached = summary && summary.weeklyCount >= summary.weeklyLimit
@@ -343,8 +356,12 @@ function PracticeTogetherCard({ childId, language }: { childId: string; language
 
 function PracticePanel({ childId, lang }: { childId: string; lang: string }) {
   const t = (en: string, ar: string) => (lang === 'ar' ? ar : en)
-  const [lesson, setLesson] = useState<any>(null)
-  const [loading, setLoading] = useState(true)
+  const lessonQuery = useChildQuery<any>(childQueryKeys.currentLesson(childId), `/parents/me/children/${childId}/current-lesson`)
+  const assessmentsQuery = useChildQuery<any[]>(childQueryKeys.assessments(childId), `/parents/me/children/${childId}/assessments`)
+  const lesson = lessonQuery.data
+  const assessments: any[] = assessmentsQuery.data ?? []
+  // Spinner only for the first load; cached (even stale) data renders immediately.
+  const loading = lessonQuery.isPending || assessmentsQuery.isPending
   const [practicing, setPracticing] = useState(false)
   const [practiceResult, setPracticeResult] = useState<any>(null)
   const [reportOpen, setReportOpen] = useState(false)
@@ -353,23 +370,6 @@ function PracticePanel({ childId, lang }: { childId: string; lang: string }) {
   const [reportNotes, setReportNotes] = useState('')
   const [reporting, setReporting] = useState(false)
   const [reportResult, setReportResult] = useState<any>(null)
-  const [assessments, setAssessments] = useState<any[]>([])
-
-  useEffect(() => {
-    const load = async () => {
-      setLoading(true)
-      try {
-        const [lessonRes, asmRes] = await Promise.all([
-          http.get<any>(`/parents/me/children/${childId}/current-lesson`),
-          http.get<any[]>(`/parents/me/children/${childId}/assessments`),
-        ])
-        setLesson(lessonRes)
-        setAssessments(asmRes)
-      } catch {}
-      setLoading(false)
-    }
-    load()
-  }, [childId])
 
   const handlePractice = async () => {
     if (!lesson?.lesson?.id) return
@@ -599,6 +599,7 @@ function PracticePanel({ childId, lang }: { childId: string; lang: string }) {
 export default function ChildDetailPage() {
   const { id } = useParams()
   const lang = useLanguage()
+  const queryClient = useQueryClient()
   const t = (en: string, ar: string) => (lang === 'ar' ? ar : en)
 
   useEffect(() => {
@@ -654,13 +655,17 @@ export default function ChildDetailPage() {
           }
         }
         if (attRes) setAttendance(attRes)
-        if (asmRes) setAssessments(asmRes)
+        if (asmRes) {
+          setAssessments(asmRes)
+          // Seed the shared cache so PracticePanel reads these without another request.
+          queryClient.setQueryData(childQueryKeys.assessments(id as string), asmRes)
+        }
         if (proRes) setProgress(proRes)
       } catch { /* ignore */ }
       setLoading(false)
     }
     fetchAll()
-  }, [id])
+  }, [id, queryClient])
 
   if (loading) return (
     <div className="flex items-center justify-center py-20">

@@ -439,7 +439,7 @@ export class StudentsService {
 
   async getAttendanceHistory(studentId: string, schoolIdentifier: string, user?: any) {
     const schoolId = await this.schoolResolver.resolve(schoolIdentifier);
-    await this.findOne(studentId, schoolId, user);
+    await this.assertStudentAccess(studentId, schoolId, user);
 
     const records = await this.prisma.attendanceRecord.findMany({
       where: {
@@ -461,7 +461,7 @@ export class StudentsService {
 
   async getProgress(studentId: string, schoolIdentifier: string, user?: any) {
     const schoolId = await this.schoolResolver.resolve(schoolIdentifier);
-    await this.findOne(studentId, schoolId, user);
+    await this.assertStudentAccess(studentId, schoolId, user);
 
     const progress = await this.prisma.studentProgress.findMany({
       where: { studentId },

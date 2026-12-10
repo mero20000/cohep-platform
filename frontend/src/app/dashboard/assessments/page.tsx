@@ -3,7 +3,8 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useLanguage } from '@/lib/use-language'
 import { usePermission } from '@/lib/use-permission'
-import { usePendingReviewCount } from '@/lib/use-pending-review-count'
+import { usePendingReviewCount, PENDING_REVIEW_BADGE_KEY } from '@/lib/use-pending-review-count'
+import { useQueryClient } from '@tanstack/react-query'
 import { validateQuestions } from './validation'
 import { emptyForm, assessmentToForm, toCopyForm, type QuestionDraft } from './assessment-form'
 import { defaultRequireReview, hasEssay, reviewPayload, needsShortAnswerWarning } from './review-settings'
@@ -123,6 +124,8 @@ export default function AssessmentsPage() {
   const { can } = usePermission()
   const canReview = can('assessment:grade')
   const pendingReviewCount = usePendingReviewCount(canReview)
+  const queryClient = useQueryClient()
+  const refreshPendingReviewBadge = () => { void queryClient.invalidateQueries({ queryKey: PENDING_REVIEW_BADGE_KEY }) }
 
   const [assessments, setAssessments] = useState<Assessment[]>([])
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 })
@@ -509,6 +512,7 @@ export default function AssessmentsPage() {
     try {
       await http.post(`/assessments/${selectedAssessment.id}/students/${student.id}/mark`, { score, maxScore, feedback: '' })
       setStudentRows(rows => rows.map(r => r.id === student.id ? { ...r, mark: score, maxMark: maxScore, assigned: true, submissionStatus: 'completed' } : r))
+      refreshPendingReviewBadge()
       toast('success', lang === 'ar' ? `تم تقييم ${student.firstName} ${student.lastName}` : `Marked ${student.firstName} ${student.lastName}`)
     } catch {
       toast('error', lang === 'ar' ? 'فشل تسجيل الدرجة' : 'Failed to record mark')
@@ -521,6 +525,7 @@ export default function AssessmentsPage() {
     try {
       await http.post(`/assessments/${selectedAssessment.id}/students/${student.id}/reassess`)
       setStudentRows(rows => rows.map(r => r.id === student.id ? { ...r, mark: null, submissionStatus: 'assigned' } : r))
+      refreshPendingReviewBadge()
       toast('success', lang === 'ar' ? `تم إعادة فتح تقييم ${student.firstName} ${student.lastName}` : `Re-opened ${student.firstName} ${student.lastName} for marking`)
     } catch {
       toast('error', lang === 'ar' ? 'فشل إعادة فتح التقييم' : 'Failed to re-open submission')

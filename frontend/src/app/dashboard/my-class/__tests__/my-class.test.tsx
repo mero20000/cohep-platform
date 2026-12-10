@@ -17,7 +17,10 @@ vi.mock('@/lib/use-language', () => ({
   useLanguage: () => 'en',
 }))
 
-vi.mock('@/lib/asset-url', () => ({ assetUrl: (u?: string | null) => u ?? '' }))
+vi.mock('@/lib/asset-url', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/asset-url')>()),
+  assetUrl: (u?: string | null) => u ?? '',
+}))
 
 describe('MyClassPage', () => {
   beforeEach(() => {
@@ -148,5 +151,32 @@ describe('MyClassPage', () => {
     const link = await screen.findByRole('link', { name: /Mina A/i })
     expect(link.getAttribute('href')).toContain('/dashboard/students')
     expect(link.getAttribute('href')).toContain('search=s1')
+  })
+
+  it('requests a lazy, face-cropped Cloudinary thumbnail instead of the full photo', async () => {
+    const row = { attendanceRate: 80, lastAttendanceStatus: 'present', likelyAbsent: false, needsFollowUp: false, followUpReasons: [], notes: [] }
+    mockGet.mockResolvedValue({
+      servant: { id: 'u1', firstName: 'S', lastName: 'T' },
+      nextSession: null,
+      todayLesson: null,
+      roster: [
+        { ...row, studentId: 's1', firstName: 'Mina', lastName: 'A', photoUrl: 'https://res.cloudinary.com/demo/image/upload/v1/students/mina.jpg' },
+        { ...row, studentId: 's2', firstName: 'John', lastName: 'B', photoUrl: 'https://cdn.example.com/john.jpg' },
+      ],
+    })
+    const { container } = render(<MyClassPage />)
+    await screen.findByText('Mina A')
+    const imgs = Array.from(container.querySelectorAll('img'))
+    expect(imgs.map((i) => i.getAttribute('src'))).toEqual([
+      'https://res.cloudinary.com/demo/image/upload/c_fill,g_face,w_80,h_80,q_auto,f_auto/v1/students/mina.jpg',
+      // Non-Cloudinary storage is left untouched.
+      'https://cdn.example.com/john.jpg',
+    ])
+    for (const img of imgs) {
+      expect(img.getAttribute('loading')).toBe('lazy')
+      expect(img.getAttribute('decoding')).toBe('async')
+      expect(img.getAttribute('width')).toBe('40')
+      expect(img.getAttribute('height')).toBe('40')
+    }
   })
 })

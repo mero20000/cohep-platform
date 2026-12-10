@@ -1128,6 +1128,19 @@ systemConfig: {
       expect(result[0].status).toBe('present');
     });
 
+    it('checks access with a lean id-only lookup instead of the full findOne include', async () => {
+      prisma.student.findFirst.mockResolvedValue({ id: 'stu-1' });
+      prisma.attendanceRecord.findMany.mockResolvedValue([]);
+
+      await service.getAttendanceHistory('stu-1', schoolId);
+
+      expect(prisma.student.findFirst).toHaveBeenCalledTimes(1);
+      const args = prisma.student.findFirst.mock.calls[0][0];
+      expect(args.where).toMatchObject({ id: 'stu-1', deletedAt: null });
+      expect(args.select).toEqual({ id: true });
+      expect(args.include).toBeUndefined();
+    });
+
     it('throws for nonexistent student', async () => {
       prisma.student.findFirst.mockResolvedValue(null);
 
@@ -1146,6 +1159,19 @@ systemConfig: {
       const result = await service.getProgress('stu-1', schoolId);
 
       expect(result).toHaveLength(1);
+    });
+
+    it('checks access with a lean id-only lookup instead of the full findOne include', async () => {
+      prisma.student.findFirst.mockResolvedValue({ id: 'stu-1' });
+      prisma.studentProgress.findMany.mockResolvedValue([]);
+
+      await service.getProgress('stu-1', schoolId);
+
+      expect(prisma.student.findFirst).toHaveBeenCalledTimes(1);
+      const args = prisma.student.findFirst.mock.calls[0][0];
+      expect(args.where).toMatchObject({ id: 'stu-1', deletedAt: null });
+      expect(args.select).toEqual({ id: true });
+      expect(args.include).toBeUndefined();
     });
 
     it('throws for nonexistent student', async () => {

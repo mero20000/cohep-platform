@@ -5,7 +5,7 @@ import { Heart, Mail, Phone, Calendar, Users, AlertCircle, Loader2 } from 'lucid
 import { http } from '@/lib/http-client'
 import { useLanguage } from '@/lib/use-language'
 import { getSchoolId } from '@/lib/school'
-import { assetUrl } from '@/lib/asset-url'
+import { thumbUrl } from '@/lib/asset-url'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Button } from '@/components/ui/button'
 import { PhoneLink } from '@/app/dashboard/students/_components/phone-link'
@@ -161,7 +161,7 @@ export default function MyServantsPage() {
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-purple-100">
                       {servant.photoUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={assetUrl(servant.photoUrl)} alt="" className="h-full w-full object-cover" />
+                        <img src={thumbUrl(servant.photoUrl, 40)} alt="" width={40} height={40} loading="lazy" decoding="async" className="h-full w-full object-cover" />
                       ) : (
                         <Heart className="h-5 w-5 text-purple-600" />
                       )}

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
-import { Inter } from 'next/font/google'
+import { Inter, Noto_Naskh_Arabic, Noto_Sans_Coptic } from 'next/font/google'
 import { Providers } from '@/components/providers'
 import { LangSync } from '@/components/lang-sync'
 import InstallPromptProvider from '@/components/pwa/install-prompt-provider'
@@ -9,6 +9,25 @@ import { isStudentPortalPath } from '@/lib/student-session'
 import './globals.css'
 
 const inter = Inter({ subsets: ['latin'] })
+
+// Self-hosted via next/font (no render-blocking Google Fonts stylesheet).
+// next/font hashes the family names, so CSS must reference these through the
+// CSS variables (--font-noto-coptic / --font-noto-naskh), never literal names.
+// preload: false: the files are fetched only when Coptic/Arabic text renders.
+// Noto Sans Coptic only ships weight 400; Naskh is the 400-700 variable font.
+const notoCoptic = Noto_Sans_Coptic({
+  subsets: ['coptic'],
+  weight: '400',
+  variable: '--font-noto-coptic',
+  display: 'swap',
+  preload: false,
+})
+const notoNaskh = Noto_Naskh_Arabic({
+  subsets: ['arabic'],
+  variable: '--font-noto-naskh',
+  display: 'swap',
+  preload: false,
+})
 
 export const metadata: Metadata = {
   title: {
@@ -67,11 +86,10 @@ export default async function RootLayout({
   }
 
   return (
-    <html lang="en">
+    // The font variables must live on <html>: globals.css resolves the
+    // --font-coptic / --font-arabic tokens at :root.
+    <html lang="en" className={`${notoCoptic.variable} ${notoNaskh.variable}`}>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Coptic:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
         {installable && <link rel="manifest" href="/manifest.json" />}
         <meta name="theme-color" content="#C89B3C" />
         <meta name="mobile-web-app-capable" content="yes" />

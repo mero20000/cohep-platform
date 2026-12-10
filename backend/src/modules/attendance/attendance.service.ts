@@ -140,9 +140,6 @@ export class AttendanceService {
           grade: { select: { id: true, name: true } },
           servant: { select: { id: true, firstName: true, lastName: true } },
           targets: { select: { groupId: true, levelId: true, gradeId: true, gender: true, group: { select: { name: true } } } },
-          attendanceRecords: {
-            select: { status: true, student: { select: { deletedAt: true } } },
-          },
         },
         skip: (page - 1) * limit,
         take: limit,
@@ -151,15 +148,37 @@ export class AttendanceService {
       this.prisma.attendanceSession.count({ where }),
     ]);
 
+    // Summary counts come from one groupBy instead of hydrating every record of every session.
+    // M1: records belonging to soft-deleted students are excluded from the summary.
+    const ids = sessions.map(s => s.id);
+    const grouped = ids.length
+      ? await this.prisma.attendanceRecord.groupBy({
+          by: ['attendanceSessionId', 'status'],
+          where: { attendanceSessionId: { in: ids }, student: { deletedAt: null } },
+          _count: { _all: true },
+        })
+      : [];
+    const bySession = new Map<string, Record<string, number>>();
+    for (const g of grouped) {
+      const counts = bySession.get(g.attendanceSessionId) ?? {};
+      counts[g.status] = (counts[g.status] ?? 0) + g._count._all;
+      bySession.set(g.attendanceSessionId, counts);
+    }
+
     const data = sessions.map(session => {
-      // M1: exclude records belonging to soft-deleted students from the summary
-      const records = session.attendanceRecords.filter(r => r.student && !r.student.deletedAt);
-      const present = records.filter(r => r.status === 'present').length;
-      const absent = records.filter(r => r.status === 'absent').length;
-      const late = records.filter(r => r.status === 'late').length;
-      const excused = records.filter(r => r.status === 'excused').length;
-      const { attendanceRecords, ...sessionData } = session;
-      return { ...sessionData, summary: { present, absent, late, excused, total: records.length } };
+      const counts = bySession.get(session.id) ?? {};
+      // total counts every status (not only the four below), as before.
+      const totalRecords = Object.values(counts).reduce((a, n) => a + n, 0);
+      return {
+        ...session,
+        summary: {
+          present: counts.present ?? 0,
+          absent: counts.absent ?? 0,
+          late: counts.late ?? 0,
+          excused: counts.excused ?? 0,
+          total: totalRecords,
+        },
+      };
     });
 
     return { data, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
@@ -2064,6 +2083,8 @@ export class AttendanceService {
     let created = 0;
     let skipped = 0;
 
+    // The candidate dates, in loop order (repeats kept, so overlapping weeks are still counted as skips).
+    const dateStrs: string[] = [];
     for (const week of weeks) {
       const start = new Date(week.startDate);
       const end = new Date(week.endDate);
@@ -2071,78 +2092,98 @@ export class AttendanceService {
       for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
         const dayOfWeek = d.getDay();
         if (!activeDays.includes(dayOfWeek)) continue;
+        dateStrs.push(d.toISOString().split('T')[0]);
+      }
+    }
 
-        const dateStr = d.toISOString().split('T')[0];
+    if (groups.length === 0 || dateStrs.length === 0) {
+      return { created, skipped, total: created + skipped };
+    }
 
-        for (const group of groups) {
-          const levelWhere: any = { groupId: group.id, schoolId, deletedAt: null, status: 'active' };
-          if (options?.levelId) {
-            levelWhere.levelId = options.levelId;
+    // The roster does not depend on the date: load it once and group it by group, then level.
+    const groupIds = groups.map(g => g.id);
+    const rosterWhere: any = { groupId: { in: groupIds }, schoolId, deletedAt: null, status: 'active' };
+    if (options?.levelId) {
+      rosterWhere.levelId = options.levelId;
+    }
+    if (options?.gradeId) {
+      rosterWhere.gradeId = options.gradeId;
+    }
+    const rosterRows = await this.prisma.student.findMany({
+      where: rosterWhere,
+      select: { id: true, groupId: true, levelId: true },
+    });
+    const roster = new Map<string, Map<string | null, string[]>>();
+    for (const row of rosterRows) {
+      if (!row.groupId) continue;
+      let byLevel = roster.get(row.groupId);
+      if (!byLevel) {
+        byLevel = new Map();
+        roster.set(row.groupId, byLevel);
+      }
+      const ids = byLevel.get(row.levelId);
+      if (ids) ids.push(row.id);
+      else byLevel.set(row.levelId, [row.id]);
+    }
+
+    // Sessions that already exist on exactly these dates (the same exact-date match as before).
+    const sessionKey = (groupId: string, levelId: string | null, date: Date) => `${groupId}|${levelId}|${date.getTime()}`;
+    const candidateDates = [...new Set(dateStrs)].map(ds => new Date(ds));
+    const existingSessions = await this.prisma.attendanceSession.findMany({
+      where: {
+        schoolId,
+        groupId: { in: groupIds },
+        scheduledDate: { in: candidateDates },
+        deletedAt: null,
+      },
+      select: { groupId: true, levelId: true, scheduledDate: true },
+    });
+    const existingKeys = new Set(
+      existingSessions.filter(e => e.groupId).map(e => sessionKey(e.groupId as string, e.levelId, e.scheduledDate)),
+    );
+
+    for (const dateStr of dateStrs) {
+      for (const group of groups) {
+        const groupLevels = roster.get(group.id);
+        if (!groupLevels) continue;
+
+        for (const [levelId, studentIds] of groupLevels) {
+          const scheduledDate = new Date(dateStr);
+          const key = sessionKey(group.id, levelId, scheduledDate);
+          if (existingKeys.has(key)) {
+            skipped++;
+            continue;
           }
-          if (options?.gradeId) {
-            levelWhere.gradeId = options.gradeId;
-          }
 
-          const groupLevels = await this.prisma.student.findMany({
-            where: levelWhere,
-            select: { levelId: true },
-            distinct: ['levelId'],
+          const session = await this.prisma.attendanceSession.create({
+            data: {
+              schoolId,
+              servantId: defaultServantId,
+              levelId,
+              groupId: group.id,
+              scheduledDate,
+              scheduledTime: '12:00',
+              status: 'scheduled',
+              targets: this.targetsCreate(classTargetFor({ groupId: group.id, levelId })),
+            },
           });
-          if (groupLevels.length === 0) continue;
 
-          for (const { levelId } of groupLevels) {
-            const existing = await this.prisma.attendanceSession.findFirst({
-              where: {
-                schoolId,
-                levelId,
-                groupId: group.id,
-                scheduledDate: new Date(dateStr),
-                deletedAt: null,
-              },
+          if (studentIds.length > 0) {
+            await this.prisma.attendanceRecord.createMany({
+              data: studentIds.map(id => ({
+                attendanceSessionId: session.id,
+                studentId: id,
+                status: 'unmarked',
+                homeworkStatus: 'not_assigned',
+                recordedBy: defaultServantId,
+                recordedAt: new Date(),
+              })),
             });
-            if (existing) {
-              skipped++;
-              continue;
-            }
-
-            const studentWhere: any = { groupId: group.id, levelId, schoolId, deletedAt: null, status: 'active' };
-            if (options?.gradeId) {
-              studentWhere.gradeId = options.gradeId;
-            }
-
-            const students = await this.prisma.student.findMany({
-              where: studentWhere,
-              select: { id: true },
-            });
-
-            const session = await this.prisma.attendanceSession.create({
-              data: {
-                schoolId,
-                servantId: defaultServantId,
-                levelId,
-                groupId: group.id,
-                scheduledDate: new Date(dateStr),
-                scheduledTime: '12:00',
-                status: 'scheduled',
-                targets: this.targetsCreate(classTargetFor({ groupId: group.id, levelId })),
-              },
-            });
-
-            if (students.length > 0) {
-              await this.prisma.attendanceRecord.createMany({
-                data: students.map(s => ({
-                  attendanceSessionId: session.id,
-                  studentId: s.id,
-                  status: 'unmarked',
-                  homeworkStatus: 'not_assigned',
-                  recordedBy: defaultServantId,
-                  recordedAt: new Date(),
-                })),
-              });
-            }
-
-            created++;
           }
+
+          // A later repeat of this date in the same run must see this session and skip it.
+          existingKeys.add(key);
+          created++;
         }
       }
     }
@@ -2293,48 +2334,73 @@ export class AttendanceService {
     });
     if (!session) return;
 
+    // The academic year and term are the same for every student, so resolve them once.
+    const academicYear = await this.prisma.academicYear.findFirst({
+      where: { schoolId: session.schoolId, isCurrent: true },
+      select: { id: true, startDate: true, endDate: true },
+    });
+    if (!academicYear) return;
+
+    const now = new Date();
+    const totalDays = (academicYear.endDate.getTime() - academicYear.startDate.getTime()) / (1000 * 60 * 60 * 24);
+    const elapsed = (now.getTime() - academicYear.startDate.getTime()) / (1000 * 60 * 60 * 24);
+    const term = totalDays > 0 ? Math.min(Math.ceil((elapsed / totalDays) * 3), 3) : 1;
+
+    const studentIds = [...new Set(records.map(r => r.studentId))];
+    const students = await this.prisma.student.findMany({
+      where: { id: { in: studentIds } },
+      select: { id: true, firstName: true, levelId: true, schoolId: true },
+    });
+    const studentById = new Map(students.map(st => [st.id, st]));
+
+    const withLevel = students.filter(st => st.levelId).map(st => st.id);
+    const parentLinks = withLevel.length
+      ? await this.prisma.studentParent.findMany({
+        where: { studentId: { in: withLevel } },
+        select: { studentId: true, parentId: true },
+      })
+      : [];
+    const parentsByStudent = new Map<string, string[]>();
+    for (const link of parentLinks) {
+      const list = parentsByStudent.get(link.studentId);
+      if (list) list.push(link.parentId);
+      else parentsByStudent.set(link.studentId, [link.parentId]);
+    }
+
+    // One allocation lookup per distinct level (only levels with a student who has parents).
+    const levelIds = [...new Set(
+      students.filter(st => st.levelId && parentsByStudent.has(st.id)).map(st => st.levelId as string),
+    )];
+    const allocations = await Promise.all(levelIds.map(levelId => this.prisma.curriculumAllocation.findFirst({
+      where: {
+        academicYearId: academicYear.id,
+        levelId,
+        term,
+        scheduledDate: { lte: now },
+        status: 'active',
+      },
+      orderBy: { scheduledDate: 'desc' },
+      include: { lesson: { select: { id: true, title: true, titleAr: true, audioUrl: true } } },
+    })));
+    const allocationByLevel = new Map(levelIds.map((levelId, i) => [levelId, allocations[i]]));
+
+    // Walk the records in their original order (repeats included), as before. Writes stay
+    // sequential so a failure still stops the remaining notifications, as it did before.
     for (const record of records) {
-      const student = await this.prisma.student.findUnique({
-        where: { id: record.studentId },
-        select: { id: true, firstName: true, levelId: true, schoolId: true },
-      });
+      const student = studentById.get(record.studentId);
       if (!student?.levelId) continue;
 
-      const parentLinks = await this.prisma.studentParent.findMany({
-        where: { studentId: student.id },
-        select: { parentId: true },
-      });
-      if (parentLinks.length === 0) continue;
+      const parentIds = parentsByStudent.get(student.id);
+      if (!parentIds || parentIds.length === 0) continue;
 
-      const now = new Date();
-      const academicYear = await this.prisma.academicYear.findFirst({
-        where: { schoolId: session.schoolId, isCurrent: true },
-        select: { id: true, startDate: true, endDate: true },
-      });
-      if (!academicYear) continue;
-
-      const totalDays = (academicYear.endDate.getTime() - academicYear.startDate.getTime()) / (1000 * 60 * 60 * 24);
-      const elapsed = (now.getTime() - academicYear.startDate.getTime()) / (1000 * 60 * 60 * 24);
-      const term = totalDays > 0 ? Math.min(Math.ceil((elapsed / totalDays) * 3), 3) : 1;
-
-      const allocation = await this.prisma.curriculumAllocation.findFirst({
-        where: {
-          academicYearId: academicYear.id,
-          levelId: student.levelId,
-          term,
-          scheduledDate: { lte: now },
-          status: 'active',
-        },
-        orderBy: { scheduledDate: 'desc' },
-        include: { lesson: { select: { id: true, title: true, titleAr: true, audioUrl: true } } },
-      });
+      const allocation = allocationByLevel.get(student.levelId);
       if (!allocation?.lesson || !allocation?.lesson.audioUrl) continue;
       const lesson = allocation.lesson;
 
-      for (const link of parentLinks) {
+      for (const parentId of parentIds) {
         await this.notifications.createNotification({
           schoolId: student.schoolId,
-          userId: link.parentId,
+          userId: parentId,
           type: 'practice_guide',
           title: `${student.firstName} practice guide for this week`,
           body: `${student.firstName} learned ${lesson.titleAr || lesson.title} today`,
@@ -2401,20 +2467,17 @@ export class AttendanceService {
       data: { deletedAt: now },
     });
 
-    // Audit each deletion
+    // Audit each deletion in one insert (entries grouped by school, in the same order as before)
     const schoolIdSet = new Set(sessions.map(s => s.schoolId));
-    for (const schoolId of schoolIdSet) {
-      const schoolSessions = sessions.filter(s => s.schoolId === schoolId);
-      for (const session of schoolSessions) {
-        await this.audit.log({
-          schoolId,
-          action: 'DELETE',
-          entityType: 'attendance_session',
-          entityId: session.id,
-          oldValues: { status: session.status, levelId: session.levelId, groupId: session.groupId },
-        });
-      }
-    }
+    await this.audit.logMany([...schoolIdSet].flatMap(schoolId => sessions
+      .filter(s => s.schoolId === schoolId)
+      .map(session => ({
+        schoolId,
+        action: 'DELETE',
+        entityType: 'attendance_session',
+        entityId: session.id,
+        oldValues: { status: session.status, levelId: session.levelId, groupId: session.groupId },
+      }))));
 
     return { deletedCount: sessions.length };
   }
@@ -2426,15 +2489,26 @@ export class AttendanceService {
     const sessions: any[] = [];
     const now = new Date();
 
+    const targetDates: Date[] = [];
     for (let i = 0; i < weeks; i++) {
       const targetDate = new Date(now);
       targetDate.setDate(targetDate.getDate() + (i * 7) + ((dayOfWeek - targetDate.getDay() + 7) % 7));
-      
-      const existing = await this.prisma.attendanceSession.findFirst({
-        where: { schoolId, groupId, levelId: levelId || null, scheduledDate: targetDate, deletedAt: null },
-      });
+      targetDates.push(targetDate);
+    }
+    if (targetDates.length === 0) return { created: 0, sessions };
 
-      if (!existing) {
+    // One lookup for the sessions already on these exact dates, instead of one per week.
+    const existingRows = await this.prisma.attendanceSession.findMany({
+      where: { schoolId, groupId, levelId: levelId || null, scheduledDate: { in: targetDates }, deletedAt: null },
+      select: { scheduledDate: true },
+    });
+    const existingTimes = new Set(existingRows.map(r => r.scheduledDate.getTime()));
+
+    // The roster is the same every week: load it once, the first time a session is created.
+    let students: Array<{ id: string }> | null = null;
+
+    for (const targetDate of targetDates) {
+      if (!existingTimes.has(targetDate.getTime())) {
         const session = await this.prisma.attendanceSession.create({
           data: {
             schoolId,
@@ -2448,7 +2522,7 @@ export class AttendanceService {
           },
         });
 
-        const students = await this.prisma.student.findMany({
+        students ??= await this.prisma.student.findMany({
           where: { levelId, groupId, deletedAt: null },
           select: { id: true },
         });
@@ -2465,6 +2539,7 @@ export class AttendanceService {
         }
 
         sessions.push(session);
+        existingTimes.add(targetDate.getTime());
       }
     }
 
@@ -2479,9 +2554,10 @@ export class AttendanceService {
     this.assertDateReached(session);
     this.sanitizeRecordsForType(session.type, updates);
 
-    const results: any[] = [];
-    for (const update of updates) {
-      const record = await this.prisma.attendanceRecord.upsert({
+    if (updates.length === 0) return { updated: 0 };
+
+    // All upserts in one transaction: one round trip, and no partial write if one fails.
+    const ops = updates.map(update => this.prisma.attendanceRecord.upsert({
         where: {
           attendanceSessionId_studentId: {
             attendanceSessionId: sessionId,
@@ -2496,11 +2572,10 @@ export class AttendanceService {
           recordedBy: session.servantId || '',
           ...(session.type === 'liturgy' ? { attendedLiturgy: update.status === 'present' } : {}),
         },
-      });
-      results.push(record);
-    }
+    }));
+    await this.prisma.$transaction(ops);
 
-    return { updated: results.length };
+    return { updated: updates.length };
   }
 
   async updateSessionNotes(sessionId: string, notes: string) {

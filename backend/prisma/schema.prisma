@@ -488,6 +488,7 @@ model Student {
   @@unique([schoolId, studentCode])
   @@index([schoolId])
   @@index([levelId, groupId])
+  @@index([groupId])
   @@index([parentEmail])
   @@map("students")
 }
@@ -524,6 +525,7 @@ model StudentParent {
   parent  User    @relation(fields: [parentId], references: [id])
 
   @@unique([studentId, parentId])
+  @@index([parentId])
   @@map("student_parents")
 }
 
@@ -900,7 +902,8 @@ model AttendanceSession {
   servantAttendanceRecords ServantAttendanceRecord[]
   targets           AttendanceSessionTarget[]
 
-  @@index([schoolId, servantId, scheduledDate])
+  @@index([servantId, scheduledDate])
+  @@index([groupId, scheduledDate])
   @@index([subjectItemId])
   @@index([schoolId, type, scheduledDate])
   @@map("attendance_sessions")
@@ -1107,6 +1110,7 @@ model AssessmentSubmission {
 
   @@index([assessmentId, studentId])
   @@index([assessmentId, studentId, attemptNumber])
+  @@index([studentId, status])
   @@map("assessment_submissions")
 }
 

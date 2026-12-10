@@ -105,20 +105,20 @@ export class GamificationService {
     const student = await this.prisma.student.findUnique({ where: { id: studentId } });
     if (!student) throw new NotFoundException('Student not found');
 
-    const xpResult = await this.prisma.xPTransaction.aggregate({
-      where: { studentId },
-      _sum: { amount: true },
-      _count: true,
-    });
-
-    const badgeCount = await this.prisma.studentBadge.count({ where: { studentId } });
-
-    const recentTransactions = await this.prisma.xPTransaction.findMany({
-      where: { studentId },
-      orderBy: { createdAt: 'desc' },
-      take: 30,
-      select: { createdAt: true },
-    });
+    const [xpResult, badgeCount, recentTransactions] = await Promise.all([
+      this.prisma.xPTransaction.aggregate({
+        where: { studentId },
+        _sum: { amount: true },
+        _count: true,
+      }),
+      this.prisma.studentBadge.count({ where: { studentId } }),
+      this.prisma.xPTransaction.findMany({
+        where: { studentId },
+        orderBy: { createdAt: 'desc' },
+        take: 30,
+        select: { createdAt: true },
+      }),
+    ]);
 
     let streak = 0;
     if (recentTransactions.length > 0) {
@@ -359,9 +359,11 @@ export class GamificationService {
     // any badge the student currently owns that no longer qualifies, then award
     // freshly-qualifying ones. This keeps gamification in sync with reality.
     if (forceRecheck) {
-      const owned = await this.prisma.studentBadge.findMany({ where: { studentId } });
+      // Load each owned badge with its definition in one query. This must not be
+      // built from `badges`: owned badges may be inactive or outside that list.
+      const owned = await this.prisma.studentBadge.findMany({ where: { studentId }, include: { badge: true } });
       for (const sb of owned) {
-        const badge = await this.prisma.badge.findUnique({ where: { id: sb.badgeId } });
+        const badge = sb.badge;
         if (!badge) continue;
         // Birthday badges are granted by opening the gift, not earned by criteria: never revoke them here.
         if ((badge.criteria as any)?.rule === BIRTHDAY_BADGE_RULE) continue;
@@ -381,12 +383,17 @@ export class GamificationService {
       }
     }
 
+    // Snapshot ownership once, AFTER any forceRecheck revocations above, so that
+    // just-revoked badges are re-evaluated. The in-transaction findFirst below
+    // remains the idempotency guard against concurrent awards.
+    const ownedIds = new Set(
+      (await this.prisma.studentBadge.findMany({ where: { studentId }, select: { badgeId: true } }))
+        .map(o => o.badgeId),
+    );
+
     for (const badge of badges) {
       if (!badge) continue;
-      const alreadyOwned = await this.prisma.studentBadge.findFirst({
-        where: { studentId, badgeId: badge.id },
-      });
-      if (alreadyOwned) continue;
+      if (ownedIds.has(badge.id)) continue;
 
       const result = await this.checkBadgeCriterion(student, badge);
       if (result.earned) {
@@ -1130,14 +1137,72 @@ export class GamificationService {
     });
     if (!student) throw new NotFoundException('Student not found');
 
-    // XP per calendar month (last 6 months)
+    // All date boundaries are computed up front so the independent queries
+    // below can run in parallel.
     const sixMonthsAgo = new Date();
     sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
-    const allTx = await this.prisma.xPTransaction.findMany({
-      where: { studentId, createdAt: { gte: sixMonthsAgo } },
-      select: { amount: true, createdAt: true, type: true },
-      orderBy: { createdAt: 'asc' },
-    });
+    const oneMonthAgo = new Date(new Date().setMonth(new Date().getMonth() - 1));
+    const today = new Date();
+    const startThisMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+    const startLastMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+    const endLastMonth = new Date(today.getFullYear(), today.getMonth(), 0);
+
+    const [
+      allTx,
+      totalXpResult,
+      oneMonthAgoXpResult,
+      thisMonthAtt,
+      lastMonthAtt,
+      passedThisMonth,
+      passedLastMonth,
+      badgeTimeline,
+    ] = await Promise.all([
+      // XP per calendar month (last 6 months)
+      this.prisma.xPTransaction.findMany({
+        where: { studentId, createdAt: { gte: sixMonthsAgo } },
+        select: { amount: true, createdAt: true, type: true },
+        orderBy: { createdAt: 'asc' },
+      }),
+      // Running XP total now vs one month ago
+      this.prisma.xPTransaction.aggregate({
+        where: { studentId },
+        _sum: { amount: true },
+      }),
+      this.prisma.xPTransaction.aggregate({
+        where: { studentId, createdAt: { lt: oneMonthAgo } },
+        _sum: { amount: true },
+      }),
+      // Attendance rate this month vs last month
+      this.prisma.attendanceRecord.findMany({
+        where: { studentId, attendanceSession: { scheduledDate: { gte: startThisMonth }, deletedAt: null } },
+        select: { status: true },
+      }),
+      this.prisma.attendanceRecord.findMany({
+        where: { studentId, attendanceSession: { scheduledDate: { gte: startLastMonth, lte: endLastMonth }, deletedAt: null } },
+        select: { status: true },
+      }),
+      // Assessments passed this month vs last
+      this.prisma.assessmentSubmission.count({
+        where: {
+          studentId, status: 'submitted',
+          createdAt: { gte: startThisMonth },
+          grades: { some: { score: { gt: 0 } } },
+        },
+      }),
+      this.prisma.assessmentSubmission.count({
+        where: {
+          studentId, status: 'submitted',
+          createdAt: { gte: startLastMonth, lte: endLastMonth },
+          grades: { some: { score: { gt: 0 } } },
+        },
+      }),
+      // Badges timeline
+      this.prisma.studentBadge.findMany({
+        where: { studentId },
+        include: { badge: { select: { name: true, category: true, iconUrl: true } } },
+        orderBy: { awardedAt: 'asc' },
+      }),
+    ]);
 
     // Bucket by month
     const monthMap: Record<string, number> = {};
@@ -1147,37 +1212,12 @@ export class GamificationService {
     }
     const monthlyXp = Object.entries(monthMap).map(([month, xp]) => ({ month, xp }));
 
-    // Running XP total at start vs now
-    const totalXpResult = await this.prisma.xPTransaction.aggregate({
-      where: { studentId },
-      _sum: { amount: true },
-    });
     const totalXp = totalXpResult._sum.amount || 0;
-
-    const oneMonthAgoXpResult = await this.prisma.xPTransaction.aggregate({
-      where: { studentId, createdAt: { lt: new Date(new Date().setMonth(new Date().getMonth() - 1)) } },
-      _sum: { amount: true },
-    });
     const xpOneMonthAgo = oneMonthAgoXpResult._sum.amount || 0;
     const xpGainedThisMonth = totalXp - xpOneMonthAgo;
     const growthPercent = xpOneMonthAgo > 0
       ? Math.round(((totalXp - xpOneMonthAgo) / xpOneMonthAgo) * 100)
       : 0;
-
-    // Attendance rate this month vs last month
-    const today = new Date();
-    const startThisMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-    const startLastMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-    const endLastMonth = new Date(today.getFullYear(), today.getMonth(), 0);
-
-    const thisMonthAtt = await this.prisma.attendanceRecord.findMany({
-      where: { studentId, attendanceSession: { scheduledDate: { gte: startThisMonth }, deletedAt: null } },
-      select: { status: true },
-    });
-    const lastMonthAtt = await this.prisma.attendanceRecord.findMany({
-      where: { studentId, attendanceSession: { scheduledDate: { gte: startLastMonth, lte: endLastMonth }, deletedAt: null } },
-      select: { status: true },
-    });
 
     const rate = (recs: { status: string }[]) => {
       if (!recs.length) return 0;
@@ -1186,29 +1226,6 @@ export class GamificationService {
     const thisMonthRate = rate(thisMonthAtt);
     const lastMonthRate = rate(lastMonthAtt);
     const attendanceImprovement = thisMonthRate - lastMonthRate;
-
-    // Assessments passed this month vs last
-    const passedThisMonth = await this.prisma.assessmentSubmission.count({
-      where: {
-        studentId, status: 'submitted',
-        createdAt: { gte: startThisMonth },
-        grades: { some: { score: { gt: 0 } } },
-      },
-    });
-    const passedLastMonth = await this.prisma.assessmentSubmission.count({
-      where: {
-        studentId, status: 'submitted',
-        createdAt: { gte: startLastMonth, lte: endLastMonth },
-        grades: { some: { score: { gt: 0 } } },
-      },
-    });
-
-    // Badges timeline
-    const badgeTimeline = await this.prisma.studentBadge.findMany({
-      where: { studentId },
-      include: { badge: { select: { name: true, category: true, iconUrl: true } } },
-      orderBy: { awardedAt: 'asc' },
-    });
 
     return {
       studentId,
@@ -1271,56 +1288,69 @@ export class GamificationService {
       students: [],
     };
 
-    // Milestone 1: All students attended at least once this month
     const startMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-    const attendedThisMonth = await this.prisma.attendanceRecord.groupBy({
-      by: ['studentId'],
-      where: {
-        studentId: { in: studentIds },
-        status: { in: ['present', 'late'] },
-        attendanceSession: { scheduledDate: { gte: startMonth }, deletedAt: null },
-      },
-    });
+    const [attendedThisMonth, badgeCounts, passedSubs, attCounts, groupXp] = await Promise.all([
+      // Milestone 1: All students attended at least once this month
+      this.prisma.attendanceRecord.groupBy({
+        by: ['studentId'],
+        where: {
+          studentId: { in: studentIds },
+          status: { in: ['present', 'late'] },
+          attendanceSession: { scheduledDate: { gte: startMonth }, deletedAt: null },
+        },
+      }),
+      // Milestone 2: All students have at least one badge
+      this.prisma.studentBadge.groupBy({
+        by: ['studentId'],
+        where: { studentId: { in: studentIds } },
+        _count: true,
+      }),
+      // Milestone 3: All students passed at least one assessment
+      this.prisma.assessmentSubmission.groupBy({
+        by: ['studentId'],
+        where: { studentId: { in: studentIds }, status: 'submitted' },
+      }),
+      // Milestone 4: per-student attendance counts by status (all-time, every
+      // status in the denominator; no session soft-delete filter, as before).
+      this.prisma.attendanceRecord.groupBy({
+        by: ['studentId', 'status'],
+        where: { studentId: { in: studentIds } },
+        _count: { _all: true },
+      }),
+      // Total XP earned by group
+      this.prisma.xPTransaction.aggregate({
+        where: { studentId: { in: studentIds } },
+        _sum: { amount: true },
+      }),
+    ]);
+
     const attendedIds = new Set(attendedThisMonth.map(r => r.studentId));
     const allAttendedThisMonth = studentIds.every(id => attendedIds.has(id));
 
-    // Milestone 2: All students have at least one badge
-    const badgeCounts = await this.prisma.studentBadge.groupBy({
-      by: ['studentId'],
-      where: { studentId: { in: studentIds } },
-      _count: true,
-    });
     const studentsWithBadges = new Set(badgeCounts.map(b => b.studentId));
     const allHaveBadge = studentIds.every(id => studentsWithBadges.has(id));
 
-    // Milestone 3: All students passed at least one assessment
-    const passedSubs = await this.prisma.assessmentSubmission.groupBy({
-      by: ['studentId'],
-      where: { studentId: { in: studentIds }, status: 'submitted' },
-    });
     const passedIds = new Set(passedSubs.map(s => s.studentId));
     const allPassedAssessment = studentIds.every(id => passedIds.has(id));
 
     // Milestone 4: Average attendance rate > 80%
-    const allAtt = await this.prisma.attendanceRecord.findMany({
-      where: { studentId: { in: studentIds } },
-      select: { studentId: true, status: true },
-    });
+    const attStats = new Map<string, { total: number; attended: number }>();
+    for (const row of attCounts) {
+      const stat = attStats.get(row.studentId) ?? { total: 0, attended: 0 };
+      const n = row._count._all;
+      stat.total += n;
+      if (row.status === 'present' || row.status === 'late') stat.attended += n;
+      attStats.set(row.studentId, stat);
+    }
     const attByStudent = studentIds.map(id => {
-      const recs = allAtt.filter(r => r.studentId === id);
-      if (!recs.length) return 0;
-      return recs.filter(r => r.status === 'present' || r.status === 'late').length / recs.length * 100;
+      const stat = attStats.get(id);
+      if (!stat || !stat.total) return 0;
+      return stat.attended / stat.total * 100;
     });
     const avgAttendance = attByStudent.length
       ? Math.round(attByStudent.reduce((a, b) => a + b, 0) / attByStudent.length)
       : 0;
     const groupAttendanceGoalMet = avgAttendance >= GAMIFICATION_CONSTANTS.GROUP_ATTENDANCE_GOAL_PERCENT;
-
-    // Total XP earned by group
-    const groupXp = await this.prisma.xPTransaction.aggregate({
-      where: { studentId: { in: studentIds } },
-      _sum: { amount: true },
-    });
 
     const milestones = [
       {
