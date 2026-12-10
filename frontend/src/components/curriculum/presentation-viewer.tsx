@@ -324,8 +324,9 @@ function VerseSlide({ verse, mode, speaker }: {
 }
 
 const FONTS = {
-  coptic: "'CS Avva Shenouda', 'Noto Sans Coptic', 'Antinoou', serif",
-  arabic: "'Noto Naskh Arabic', 'Traditional Arabic', serif",
+  // Token vars: the Noto families are next/font-hashed, so literal names would not match.
+  coptic: 'var(--font-coptic)',
+  arabic: 'var(--font-arabic)',
   english: "Georgia, 'Times New Roman', serif",
   hazzat: "'Hazzat', 'CS Avva Shenouda', monospace",
 } as const

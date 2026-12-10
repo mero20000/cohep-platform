@@ -205,7 +205,7 @@ export function HymnReader({
                         <p className="coptic-text leading-loose text-gold-800 whitespace-pre-wrap" style={{ fontSize: `${fs}rem` }}>{toDisplayCoptic(v.cop)}</p>
                       )}
                       {show('en') && v.en && <p className="leading-relaxed text-gray-800 whitespace-pre-wrap" style={{ fontFamily: 'Georgia, serif' }}>{v.en}</p>}
-                      {show('ar') && v.ar && <p dir="rtl" className="leading-loose text-teal-800 whitespace-pre-wrap" style={{ fontFamily: "'Noto Naskh Arabic', 'Traditional Arabic', serif" }}>{v.ar}</p>}
+                      {show('ar') && v.ar && <p dir="rtl" className="leading-loose text-teal-800 whitespace-pre-wrap" style={{ fontFamily: 'var(--font-arabic)' }}>{v.ar}</p>}
                     </div>
                   ))}
                 </div>
