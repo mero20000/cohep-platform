@@ -55,7 +55,7 @@ export function HymnMap({ hymns, onSelect, lang, maxLevel = null }: Props) {
       <div className="flex flex-wrap gap-3">
         <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
-          <input type="text" placeholder={t('Search hymns...', 'ابحث عن تسبيحة...')} value={search} onChange={e => setSearch(e.target.value)}
+          <input type="text" aria-label={t('Search hymns', 'ابحث عن تسبيحة')} placeholder={t('Search hymns...', 'ابحث عن تسبيحة...')} value={search} onChange={e => setSearch(e.target.value)}
             className="w-full rounded-lg border border-gray-200 bg-white ps-10 pe-4 py-2 text-sm focus:border-gold-500 focus:outline-hidden" />
         </div>
         <div className="flex items-center gap-1 flex-wrap">
