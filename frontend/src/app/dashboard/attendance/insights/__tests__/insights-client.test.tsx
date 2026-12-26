@@ -64,4 +64,19 @@ describe('Insights', () => {
     fireEvent.click(screen.getByText('Absent'))
     await waitFor(() => expect(screen.getByText('Mina G')).toBeInTheDocument())
   })
+  it('group rows can be expanded from the keyboard via a real button', async () => {
+    mockGet.mockImplementation(async (url: string) => {
+      if (url.endsWith('/attendance/stats')) return { totalSessions: 1, averageAttendanceRate: 50, totalRecords: 2, presentCount: 1, lateCount: 0, absentCount: 1, excusedCount: 0 }
+      if (url.endsWith('/attendance/group-stats')) return [{ groupId: 'g1', groupName: 'Group A', levels: [], totalSessions: 2, totalRecords: 4, attendanceRate: 80 }]
+      return []
+    })
+    render(<InsightsClient />)
+    const btn = await screen.findByRole('button', { name: 'Group A' })
+    expect(btn).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(btn)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Group A' })).toHaveAttribute('aria-expanded', 'true'))
+    // One click must toggle once (the row's own onClick must not also fire).
+    fireEvent.click(screen.getByRole('button', { name: 'Group A' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Group A' })).toHaveAttribute('aria-expanded', 'false'))
+  })
 })

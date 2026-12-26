@@ -284,7 +284,12 @@ function StudentsInsights({ lang }: { lang: 'en' | 'ar' }) {
                 {groupStats.filter(g => g.totalSessions > 0).map(g => (
                   <Fragment key={g.groupId}>
                     <tr className="cursor-pointer hover:bg-gray-50 active:bg-gray-100" onClick={() => toggleDrill(`group-${g.groupId}`, { groupId: g.groupId })}>
-                      <td data-label="Group" className="py-2.5 font-medium text-gray-900">{g.groupName}</td>
+                      <td data-label="Group" className="py-2.5 font-medium text-gray-900">
+                        {/* The row click is for mouse/touch; this button is the keyboard and screen-reader equivalent. */}
+                        <button type="button" aria-expanded={drillKey === `group-${g.groupId}`}
+                          onClick={e => { e.stopPropagation(); toggleDrill(`group-${g.groupId}`, { groupId: g.groupId }) }}
+                          className="text-start font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 rounded-sm">{g.groupName}</button>
+                      </td>
                       <td data-label="Levels" className="py-2.5 text-gray-500">{g.levels?.length ? g.levels.map(l => `L${l.number}`).join(', ') : '—'}</td>
                       <td data-label="Sessions" className="py-2.5 text-end text-gray-700">{g.totalSessions}</td>
                       <td data-label="Records" className="py-2.5 text-end text-gray-700">{g.totalRecords}</td>
