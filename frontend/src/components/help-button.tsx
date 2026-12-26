@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { usePathname } from 'next/navigation'
 import { HelpCircle, X, Keyboard, ChevronRight } from 'lucide-react'
 import { useLanguage } from '@/lib/use-language'
@@ -22,6 +22,13 @@ export function HelpButton() {
   // otherwise it sits on top of the bar's right-hand button on phones.
   const hasActionBar = usePathname()?.startsWith('/dashboard/attendance/mark') ?? false
 
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+
   return (
     <>
       <button
@@ -37,12 +44,12 @@ export function HelpButton() {
       {open && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
           <div className="absolute inset-0 bg-black/30 backdrop-blur-xs" onClick={() => setOpen(false)} />
-          <div className="relative w-full max-w-md rounded-t-2xl sm:rounded-2xl bg-white shadow-2xl border border-gray-200 overflow-hidden max-h-[80dvh] flex flex-col">
+          <div role="dialog" aria-modal="true" aria-label={lang === 'ar' ? 'مساعدة' : 'Help'} className="relative w-full max-w-md rounded-t-2xl sm:rounded-2xl bg-white shadow-2xl border border-gray-200 overflow-hidden max-h-[80dvh] flex flex-col">
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
               <h2 className="text-lg font-bold text-gray-900">
                 {lang === 'ar' ? 'مساعدة' : 'Help'}
               </h2>
-              <button onClick={() => setOpen(false)} className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-600 transition-colors">
+              <button type="button" onClick={() => setOpen(false)} aria-label={lang === 'ar' ? 'إغلاق' : 'Close'} className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-600 transition-colors">
                 <X className="h-4 w-4" />
               </button>
             </div>

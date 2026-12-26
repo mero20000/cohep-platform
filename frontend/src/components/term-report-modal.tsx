@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { http } from '@/lib/http-client'
 import { X, Download, Loader2, FileText } from 'lucide-react'
 
@@ -58,17 +58,24 @@ export function TermReportModal({ childId, language, open, onClose }: Props) {
     html2pdf().set(opt).from(reportRef.current).save()
   }
 
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+
   if (!open) return null
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
-      <div className="bg-white rounded-2xl shadow-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto m-4" onClick={e => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label={t('Spiritual Growth Report', 'تقرير النمو الروحي')} className="bg-white rounded-2xl shadow-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto m-4" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between p-5 border-b border-gray-200">
           <div className="flex items-center gap-2">
             <FileText className="w-5 h-5 text-amber-700" />
             <h2 className="text-lg font-bold text-gray-900">{t('Spiritual Growth Report', 'تقرير النمو الروحي')}</h2>
           </div>
-          <button onClick={onClose} className="p-1 rounded-lg hover:bg-gray-100 text-gray-500">
+          <button type="button" onClick={onClose} aria-label={t('Close', 'إغلاق')} className="p-1 rounded-lg hover:bg-gray-100 text-gray-500">
             <X className="w-5 h-5" />
           </button>
         </div>
