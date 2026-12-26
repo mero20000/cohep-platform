@@ -34,7 +34,7 @@
     "@google/generative-ai": "^0.24.1",
     "@nestjs/cli": "12.0.0",
     "@nestjs/common": "12.3.2",
-    "@nestjs/config": "12.0.0",
+    "@nestjs/config": "12.1.2",
     "@nestjs/core": "12.3.2",
     "@nestjs/jwt": "^10.2.0",
     "@nestjs/passport": "^10.0.3",
@@ -124,5 +124,8 @@
   },
   "prisma": {
     "seed": "ts-node prisma/seed.ts"
+  },
+  "overrides": {
+    "es-toolkit": "^1.53.2"
   }
 }
