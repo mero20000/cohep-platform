@@ -34,7 +34,7 @@ export function Pagination({ page, totalPages, total, onPageChange, pageSize, on
   return (
     <nav aria-label={t('Pagination','التنقل بين الصفحات')} className="flex items-center justify-between px-4 py-3 text-sm">
       <div className="flex items-center gap-3">
-        <p className="text-gray-500">{resultLabel}</p>
+        <p role="status" className="text-gray-500">{resultLabel}<span className="sr-only">{`, ${t('page','صفحة')} ${page} ${t('of','من')} ${totalPages}`}</span></p>
         {pageSize && onPageSizeChange && (
           <select
             value={pageSize}
