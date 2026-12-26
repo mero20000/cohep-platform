@@ -361,7 +361,7 @@ export default function RegisterPage() {
           <div className="border-b border-gray-100 bg-linear-to-b from-gray-50 to-white px-6 pt-6 pb-5">
             <div className="mb-4 flex items-center justify-between">
               <span className="text-xs font-semibold text-gray-500 uppercase">{t('Step', 'الخطوة')} {step} of 4</span>
-              <span className="text-xs text-gray-400">{STEPS[step - 1]?.time}</span>
+              <span className="text-xs text-gray-500">{STEPS[step - 1]?.time}</span>
             </div>
             <ol className="flex items-start" aria-label={t('Progress', 'التقدم')}>
               {STEPS.map((s, i) => {
@@ -373,7 +373,7 @@ export default function RegisterPage() {
                       <div className={`relative flex h-11 w-11 items-center justify-center rounded-2xl border-2 transition-all duration-300 ${done ? 'bg-emerald-500 border-emerald-500 text-white shadow-md shadow-emerald-200' : active ? 'bg-gold-500 border-gold-500 text-white shadow-lg shadow-gold-300 scale-110 ring-4 ring-gold-100' : 'bg-white border-gray-200 text-gray-300'}`}>
                         {done ? <CheckCircle2 className="h-5 w-5" /> : <s.icon className="h-5 w-5" />}
                       </div>
-                      <span className={`text-[11px] sm:text-xs font-bold uppercase tracking-wide ${active ? 'text-gold-700' : done ? 'text-emerald-600' : 'text-gray-400'}`}>
+                      <span className={`text-[11px] sm:text-xs font-bold uppercase tracking-wide ${active ? 'text-gold-700' : done ? 'text-emerald-600' : 'text-gray-500'}`}>
                         {t(s.en, s.ar)}
                       </span>
                       <span className={`hidden sm:block text-[10px] font-medium ${active ? 'text-gold-700' : 'text-gray-600'}`}>
@@ -421,7 +421,7 @@ export default function RegisterPage() {
                       <Image src={photoPreview} alt="preview" width={80} height={80} className="h-20 w-20 rounded-full object-cover border-2 border-gold-200" priority />
                     ) : (
                       <div className="h-20 w-20 rounded-full bg-amber-50 border-2 border-dashed border-amber-300 flex items-center justify-center">
-                        <User className="h-8 w-8 text-gray-400" />
+                        <User className="h-8 w-8 text-gray-500" />
                       </div>
                     )}
                     <label className="absolute -bottom-1 -inset-e-1 flex h-7 w-7 items-center justify-center rounded-full bg-gold-500 text-white shadow-sm cursor-pointer hover:bg-gold-600">
@@ -662,7 +662,7 @@ export default function RegisterPage() {
                     {photoPreview ? (
                       <Image src={photoPreview} alt="preview" width={56} height={56} className="h-14 w-14 rounded-full object-cover border border-gray-200" priority />
                     ) : (
-                      <div className="h-14 w-14 rounded-full bg-gray-200 flex items-center justify-center"><User className="h-6 w-6 text-gray-400" /></div>
+                      <div className="h-14 w-14 rounded-full bg-gray-200 flex items-center justify-center"><User className="h-6 w-6 text-gray-500" /></div>
                     )}
                     <dl className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
                       <ReviewItem label={t('Name', 'الاسم')} value={form.name} />
@@ -694,7 +694,7 @@ export default function RegisterPage() {
                     {HYMNS.filter(h => recordings[h.id]).map(h => (
                       <div key={h.id}>
                         <div className="flex items-center gap-2 mb-1 text-xs font-semibold text-gray-700">
-                          <Music className="h-3.5 w-3.5 text-gold-600" />{h.en} <span className="text-gray-400 font-normal">· {h.ar}</span>
+                          <Music className="h-3.5 w-3.5 text-gold-600" />{h.en} <span className="text-gray-500 font-normal">· {h.ar}</span>
                         </div>
                         <audio controls src={URL.createObjectURL(recordings[h.id] as Blob)} className="w-full h-9" />
                       </div>
@@ -756,7 +756,7 @@ function ReviewItem({ label, value }: { label: string; value?: string }) {
   if (!value) return null
   return (
     <div className="min-w-0">
-      <dt className="text-[11px] text-gray-400">{label}</dt>
+      <dt className="text-[11px] text-gray-500">{label}</dt>
       <dd className="text-sm font-medium text-gray-900 truncate">{value}</dd>
     </div>
   )

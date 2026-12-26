@@ -195,7 +195,7 @@ export function ServantsStrip({ entries, marks, notes, autoMarked, readOnly = fa
       {adding && (
         <div className="mb-3 rounded-lg border border-gray-200 bg-gray-50 p-2">
           <div className="relative">
-            <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" aria-hidden="true" />
+            <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" aria-hidden="true" />
             <input type="search" autoFocus value={query} onChange={e => setQuery(e.target.value)}
               aria-label={t.searchLabel} placeholder={t.searchPlaceholder}
               className="min-h-[44px] w-full rounded-lg border border-gray-300 bg-white ps-9 pe-3 text-base focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-500" />
@@ -211,7 +211,7 @@ export function ServantsStrip({ entries, marks, notes, autoMarked, readOnly = fa
                   <li key={r.id}>
                     <button type="button" onClick={() => pick(r)}
                       className="flex min-h-[44px] w-full items-center gap-2 rounded-lg bg-white px-3 text-start text-sm text-gray-900 hover:bg-gray-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-500">
-                      <Plus className="h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />
+                      <Plus className="h-4 w-4 shrink-0 text-gray-500" aria-hidden="true" />
                       {servantName(rowToEntry(r), lang)}
                     </button>
                   </li>

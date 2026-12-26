@@ -92,12 +92,12 @@ export function AppearanceTab() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Button variant="ghost" onClick={() => setSidebarStyle('compact')} aria-label="Compact sidebar"
               className={`rounded-lg border-2 p-4 text-center transition-colors h-auto ${sidebarStyle === 'compact' ? 'border-gold-500 bg-gold-50' : 'border-gray-200 hover:border-gray-300'}`}>
-              <div className="mx-auto h-20 w-full rounded bg-white border border-gray-200 flex items-center justify-center text-xs text-gray-400">Compact</div>
+              <div className="mx-auto h-20 w-full rounded bg-white border border-gray-200 flex items-center justify-center text-xs text-gray-500">Compact</div>
               <span className="mt-2 block text-sm font-medium text-gray-700">Compact</span>
             </Button>
             <Button variant="ghost" onClick={() => setSidebarStyle('expanded')} aria-label="Expanded sidebar"
               className={`rounded-lg border-2 p-4 text-center transition-colors h-auto ${sidebarStyle === 'expanded' ? 'border-gold-500 bg-gold-50' : 'border-gray-200 hover:border-gray-300'}`}>
-              <div className="mx-auto h-20 w-full rounded bg-white border border-gray-200 flex items-center justify-center text-xs text-gray-400">Expanded</div>
+              <div className="mx-auto h-20 w-full rounded bg-white border border-gray-200 flex items-center justify-center text-xs text-gray-500">Expanded</div>
               <span className="mt-2 block text-sm font-medium text-gray-700">Expanded</span>
             </Button>
           </div>

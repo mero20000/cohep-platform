@@ -349,7 +349,7 @@ export function ServantsInsights({ lang }: { lang: Lang }) {
         title={historyRow ? servantName(historyRow, lang) : history ? servantName(history.servant, lang) : t(lang, 'Servant history', 'سجل الخادم')}
         subtitle={historyRow ? [groupLabel(historyRow, lang), levelLabel(historyRow, lang)].filter(Boolean).join(' · ') : undefined}
       >
-        {historyLoading && <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-gray-400" /></div>}
+        {historyLoading && <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-gray-500" /></div>}
         {historyError && (
           <div className="space-y-3 text-center">
             <p className="text-sm text-red-700">{historyError}</p>
