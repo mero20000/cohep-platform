@@ -24,7 +24,7 @@ export function ConfirmDialog({ open, onClose, onConfirm, title, message, confir
   const Icon = variant === 'danger' ? Trash2 : AlertTriangle
 
   return (
-    <Modal open={open} onClose={onClose} size="sm">
+    <Modal open={open} onClose={onClose} size="sm" ariaLabel={typeof title === "string" ? title : undefined}>
       <div className="text-center">
         <div className={`flex h-12 w-12 items-center justify-center rounded-full ${iconBg} mx-auto`}>
           <Icon className={`h-6 w-6 ${iconColor}`} />

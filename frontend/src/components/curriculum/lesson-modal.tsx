@@ -1,7 +1,8 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { X, Loader2, RefreshCw } from 'lucide-react'
+import { Loader2, RefreshCw } from 'lucide-react'
+import { Modal } from '@/components/ui/modal'
 import { useLanguage } from '@/lib/use-language'
 import { useToast } from '@/components/ui/toast'
 import { getSchoolId } from '@/lib/school'
@@ -118,28 +119,19 @@ export function LessonModal({ mode, lesson, levels, subjects, onSaveAdd, onSaveE
     setForm(prev => ({ ...prev, [field]: value }))
   }
 
-  // Keyboard navigation — Escape closes, trap focus inside modal
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', handler)
-    return () => document.removeEventListener('keydown', handler)
-  }, [onClose])
-
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-      <div role="dialog" aria-label={mode === 'add' ? (lang === 'ar' ? 'إضافة تسبيحة جديدة' : 'Add New Hymn') : (lang === 'ar' ? 'تعديل التسبيحة' : 'Edit Hymn')}
-        className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[85vh] flex flex-col"
-        onClick={e => e.stopPropagation()}>
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 shrink-0">
-          <h3 className="font-semibold text-gray-900">{mode === 'add' ? (lang === 'ar' ? 'إضافة تسبيحة جديدة' : 'Add New Hymn') : (lang === 'ar' ? 'تعديل التسبيحة' : 'Edit Hymn')}</h3>
-          <button onClick={onClose} className="p-1 hover:bg-gray-100 rounded" aria-label={lang === 'ar' ? 'إغلاق' : 'Close dialog'}>
-            <X className="h-5 w-5" />
+    <Modal open onClose={onClose} title={mode === 'add' ? (lang === 'ar' ? 'إضافة تسبيحة جديدة' : 'Add New Hymn') : (lang === 'ar' ? 'تعديل التسبيحة' : 'Edit Hymn')} size="lg"
+      footer={<>
+          <button onClick={onClose}
+            className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 active:bg-gray-100">{lang === 'ar' ? 'إلغاء' : 'Cancel'}</button>
+          <button onClick={handleSave} disabled={saving || (mode === 'add' && (!form.title.trim() || !levelId))}
+            className="inline-flex items-center gap-2 rounded-lg bg-blue-500 px-4 py-2 text-sm font-medium text-white hover:bg-gold-600 disabled:opacity-50">
+            {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+            {mode === 'add' ? (lang === 'ar' ? 'إضافة تسبيحة' : 'Add Hymn') : (lang === 'ar' ? 'حفظ التغييرات' : 'Save Changes')}
           </button>
-        </div>
-        <div className="px-6 py-4 space-y-4 overflow-y-auto flex-1">
+      </>}>
+      <div className="space-y-4">
           {mode === 'add' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -278,16 +270,6 @@ export function LessonModal({ mode, lesson, levels, subjects, onSaveAdd, onSaveE
               className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-mono focus:border-gold-500 focus:outline-hidden focus:ring-1 focus:ring-blue-500" />
           </div>
         </div>
-        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-gray-100 shrink-0">
-          <button onClick={onClose}
-            className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 active:bg-gray-100">{lang === 'ar' ? 'إلغاء' : 'Cancel'}</button>
-          <button onClick={handleSave} disabled={saving || (mode === 'add' && (!form.title.trim() || !levelId))}
-            className="inline-flex items-center gap-2 rounded-lg bg-blue-500 px-4 py-2 text-sm font-medium text-white hover:bg-gold-600 disabled:opacity-50">
-            {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-            {mode === 'add' ? (lang === 'ar' ? 'إضافة تسبيحة' : 'Add Hymn') : (lang === 'ar' ? 'حفظ التغييرات' : 'Save Changes')}
-          </button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

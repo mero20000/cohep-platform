@@ -393,13 +393,13 @@ function StudentsPanel() {
         )}
       </Modal>
       {previewPhoto && (
-        <div className="fixed inset-0 z-70 flex items-center justify-center bg-black/70 p-4" onClick={() => setPreviewPhoto('')} onKeyDown={e => { if (e.key === 'Escape') setPreviewPhoto('') }} role="presentation">
-          <div role="dialog" aria-modal="true" aria-label={t('Applicant photo', 'صورة المتقدم')} className="relative max-w-lg max-h-[80vh] outline-hidden" onClick={e => e.stopPropagation()} tabIndex={-1} autoFocus>
+        <Modal open onClose={() => setPreviewPhoto('')} size="md" layer="top" flush ariaLabel={t('Applicant photo', 'صورة المتقدم')}>
+          <div className="relative flex justify-center p-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={previewPhoto} alt={t('Applicant photo', 'صورة المتقدم')} className="max-w-full max-h-[75vh] rounded-2xl shadow-2xl object-contain" />
-            <Button variant="ghost" size="icon" onClick={() => setPreviewPhoto('')} className="absolute -top-3 -inset-e-3 rounded-full bg-white p-1.5 shadow-lg hover:bg-gray-100" aria-label={t('Close photo', 'إغلاق الصورة')}><X className="h-4 w-4 text-gray-600" /></Button>
+            <Button variant="ghost" size="icon" onClick={() => setPreviewPhoto('')} className="absolute top-2 inset-e-2 rounded-full bg-white p-1.5 shadow-lg hover:bg-gray-100" aria-label={t('Close photo', 'إغلاق الصورة')}><X className="h-4 w-4 text-gray-600" /></Button>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

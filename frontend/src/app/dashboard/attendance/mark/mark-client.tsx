@@ -6,6 +6,7 @@ import { CheckCircle2, Clock, XCircle, AlertCircle, Search, X, Settings2 } from 
 import { useLanguage } from '@/lib/use-language'
 import { useToast } from '@/components/ui/toast'
 import { Button } from '@/components/ui/button'
+import { Modal } from '@/components/ui/modal'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useDirtyForm } from '@/hooks/use-dirty-form'
 import { StudentAvatar } from '@/components/ui/student-avatar'
@@ -1103,8 +1104,8 @@ export function MarkClient() {
       />
       {/* Mark-all confirm — same dialog pattern as Sessions delete confirms. */}
       {markAllTarget && !readOnly && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={() => setMarkAllTarget(null)}>
-          <div role="dialog" aria-modal="true" aria-labelledby="mark-all-title" className="mx-4 w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-xl" onClick={e => e.stopPropagation()}>
+        <Modal open onClose={() => setMarkAllTarget(null)} size="sm" ariaLabelledBy="mark-all-title">
+          <div className="text-center">
             <h3 id="mark-all-title" className="mb-2 font-semibold text-gray-900">{markAllLabel}</h3>
             <p className="mb-6 text-sm text-gray-500">
               {lang === 'ar'
@@ -1131,7 +1132,7 @@ export function MarkClient() {
               </Button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
       {/* Group / level / grade / gender picker — group required, rest optional */}
       {groupPickerOpen && (() => {
@@ -1160,8 +1161,7 @@ export function MarkClient() {
         const totalSteps = 1 + (hasLevels ? 1 : 0) + (hasGrades ? 1 : 0) + 1
         const currentStep = pickerStep === 'group' ? 1 : pickerStep === 'level' ? 2 : pickerStep === 'grade' ? (hasLevels ? 3 : 2) : totalSteps
         return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={closePicker}>
-          <div role="dialog" aria-modal="true" aria-labelledby="group-picker-title" className="mx-4 w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl" onClick={e => e.stopPropagation()}>
+        <Modal open onClose={closePicker} size="sm" ariaLabelledBy="group-picker-title">
             {pickerStep === 'group' && (
               <>
                 <h3 id="group-picker-title" className="mb-1 font-semibold text-gray-900">
@@ -1271,8 +1271,7 @@ export function MarkClient() {
             <Button variant="outline" onClick={closePicker} className="min-h-[44px] w-full">
               {lang === 'ar' ? 'إلغاء' : 'Cancel'}
             </Button>
-          </div>
-        </div>
+        </Modal>
         )
       })()}
     </div>
