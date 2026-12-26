@@ -24,12 +24,12 @@ export function SessionExpiryModal({ remainingMs, onExtend, onLogout }: SessionE
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="mx-4 w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+      <div role="alertdialog" aria-modal="true" aria-labelledby="session-expiry-title" className="mx-4 w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
         <div className="mb-4 text-center">
           <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-amber-100">
             <span className="text-2xl">⏱</span>
           </div>
-          <h2 className="text-lg font-bold text-gray-900">
+          <h2 id="session-expiry-title" className="text-lg font-bold text-gray-900">
             {t('Session Expiring', 'انتهاء الجلسة')}
           </h2>
           <p className="mt-1 text-sm text-gray-600">

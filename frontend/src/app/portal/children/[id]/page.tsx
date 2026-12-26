@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DatePicker } from '@/components/ui/date-picker'
+import { Modal } from '@/components/ui/modal'
 import { TermReportModal } from '@/components/term-report-modal'
 import { FormationArchiveModal } from '@/components/formation-archive-modal'
 import { PhotoLightbox } from '@/components/photo-lightbox'
@@ -824,8 +825,7 @@ export default function ChildDetailPage() {
       )}
 
       {drill && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setDrill(null)}>
-          <div role="dialog" aria-modal="true" className="max-h-[80vh] w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-xl" onClick={e => e.stopPropagation()}>
+        <Modal open onClose={() => setDrill(null)} size="md" ariaLabel={drill === 'xp' ? t('XP History', 'سجل النقاط') : t('Earned Badges', 'الشارات المكتسبة')} flush>
             <div className="flex items-center justify-between border-b border-gray-100 px-5 py-3">
               <h3 className="font-semibold text-gray-900">
                 {drill === 'xp' ? t('XP History', 'سجل النقاط') : t('Earned Badges', 'الشارات المكتسبة')}
@@ -875,8 +875,7 @@ export default function ChildDetailPage() {
                 </div>
               ))}
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
       <PracticeTogetherCard childId={id as string} language={lang} />

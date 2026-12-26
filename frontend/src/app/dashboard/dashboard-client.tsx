@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { StatCard } from '@/components/ui/stat-card'
 import { Button } from '@/components/ui/button'
+import { Modal } from '@/components/ui/modal'
 import { CardSkeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/ui/empty-state'
 import { ErrorBoundary } from '@/components/ui/error-boundary'
@@ -1577,8 +1578,7 @@ function SessionSummaryModal({ session, students, lang, onClose }: { session: an
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs">
-      <div className="bg-white rounded-2xl shadow-xl max-w-md w-full mx-4 overflow-hidden">
+    <Modal open onClose={onClose} size="md" ariaLabel={lang === 'ar' ? 'ملخص الفصل' : 'Session Summary'} flush>
         <div className="bg-linear-to-r from-emerald-500 to-emerald-600 p-6 text-white">
           <div className="flex items-center justify-between">
             <h3 className="text-xl font-semibold">{lang === 'ar' ? 'ملخص الفصل' : 'Session Summary'}</h3>
@@ -1645,8 +1645,7 @@ function SessionSummaryModal({ session, students, lang, onClose }: { session: an
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }
 
@@ -1664,8 +1663,7 @@ function ContactParentButton({ student, lang }: { student: any; lang: string }) 
         {lang === 'ar' ? 'تواصل مع الوالد' : 'Contact Parent'}
       </button>
       {showContact && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full mx-4 p-6">
+        <Modal open onClose={() => setShowContact(false)} size="sm" ariaLabel={lang === 'ar' ? 'تواصل مع الوالد' : 'Contact Parent'}>
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold text-gray-900">{lang === 'ar' ? 'تواصل مع الوالد' : 'Contact Parent'}</h3>
               <button onClick={() => setShowContact(false)} className="text-gray-500 hover:text-gray-600">
@@ -1730,8 +1728,7 @@ function ContactParentButton({ student, lang }: { student: any; lang: string }) 
                 </a>
               )}
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </>
   )
@@ -1789,8 +1786,7 @@ function RecurringSessionsButton({ lang }: { lang: string }) {
       </button>
 
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full mx-4 p-6">
+        <Modal open onClose={() => setShowModal(false)} size="md" ariaLabel={lang === 'ar' ? 'إنشاء جلسات متكررة' : 'Create Recurring Sessions'}>
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold text-gray-900">{lang === 'ar' ? 'إنشاء جلسات متكررة' : 'Create Recurring Sessions'}</h3>
               <button onClick={() => setShowModal(false)} className="text-gray-500 hover:text-gray-600">
@@ -1849,8 +1845,7 @@ function RecurringSessionsButton({ lang }: { lang: string }) {
                 {creating ? (lang === 'ar' ? 'جاري الإنشاء...' : 'Creating...') : created ? (lang === 'ar' ? `تم إنشاء ${created} جلسات ✓` : `Created ${created} sessions ✓`) : (lang === 'ar' ? 'إنشاء' : 'Create')}
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </>
   )

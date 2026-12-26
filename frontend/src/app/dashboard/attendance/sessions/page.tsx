@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { useToast } from '@/components/ui/toast'
 import { Button } from '@/components/ui/button'
+import { Modal } from '@/components/ui/modal'
 import { Badge } from '@/components/ui/badge'
 import { DatePicker } from '@/components/ui/date-picker'
 import { FormField } from '@/components/ui/form-field'
@@ -1203,8 +1204,8 @@ export default function SessionsPage() {
 
       {/* Delete Confirmation */}
       {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={() => setDeleteTarget(null)}>
-          <div role="dialog" aria-modal="true" aria-labelledby="delete-session-title" className="bg-white rounded-2xl shadow-xl w-full max-w-sm mx-4 p-6 text-center" onClick={e => e.stopPropagation()}>
+        <Modal open onClose={() => setDeleteTarget(null)} size="sm" ariaLabelledBy="delete-session-title">
+          <div className="text-center">
             <h3 id="delete-session-title" className="font-semibold text-gray-900 mb-2">{lang === 'ar' ? 'حذف الجلسة' : 'Delete Session'}</h3>
             <p className="text-sm text-gray-500 mb-6">{lang === 'ar' ? 'هل أنت متأكد من حذف هذه الجلسة؟ سيتم أيضًا إزالة سجلات الحضور.' : 'Are you sure you want to delete this session? Attendance records will also be removed.'}</p>
             <div className="flex items-center justify-center gap-3">
@@ -1215,13 +1216,13 @@ export default function SessionsPage() {
               </Button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Batch Delete Confirmation */}
       {showBatchDeleteConfirm && selectedSessionIds.size > 0 && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={() => setShowBatchDeleteConfirm(false)}>
-          <div role="dialog" aria-modal="true" aria-labelledby="batch-delete-title" className="bg-white rounded-2xl shadow-xl w-full max-w-sm mx-4 p-6 text-center" onClick={e => e.stopPropagation()}>
+        <Modal open onClose={() => setShowBatchDeleteConfirm(false)} size="sm" ariaLabelledBy="batch-delete-title">
+          <div className="text-center">
             <h3 id="batch-delete-title" className="font-semibold text-gray-900 mb-2">{lang === 'ar' ? 'حذف جلسات متعددة' : 'Delete Multiple Sessions'}</h3>
             <p className="text-sm text-gray-500 mb-2">{lang === 'ar' ? `هل أنت متأكد من حذف ${selectedSessionIds.size} جلسات؟` : `Are you sure you want to delete ${selectedSessionIds.size} sessions?`}</p>
             <p className="text-xs text-gray-500 mb-6">{lang === 'ar' ? 'يتم حذف الجلسات غير المبلغ عنها فقط' : 'Only unscheduled/unReported sessions can be deleted'}</p>
@@ -1233,13 +1234,12 @@ export default function SessionsPage() {
               </Button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Generate Sessions */}
       {showGenerateConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-lg">
+        <Modal open onClose={() => setShowGenerateConfirm(false)} size="md" ariaLabel={lang === 'ar' ? 'إنشاء الجلسات' : 'Generate Sessions'}>
             <h2 className="mb-4 text-lg font-semibold text-gray-900">{lang === 'ar' ? 'إنشاء الجلسات' : 'Generate Sessions'}</h2>
 
             <div className="mb-6 space-y-3">
@@ -1344,8 +1344,7 @@ export default function SessionsPage() {
                 {generating ? <Loader2 className="inline h-4 w-4 animate-spin" /> : (lang === 'ar' ? 'إنشاء' : 'Generate')}
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

@@ -32,6 +32,7 @@ import { readerShowsWords } from '@/components/hymn-learning/hymn-reader'
 import { NotificationBell } from '@/components/hymn-learning/notification-bell'
 import { AttemptChip } from '@/components/assessments/attempt-chip'
 import { MASTERY_META, type HymnMapItem } from '@/components/hymn-learning/hooks'
+import { Modal } from '@/components/ui/modal'
 
 interface PortalData {
   student: {
@@ -1506,8 +1507,7 @@ export default function StudentDashboard() {
 
       {/* ─── STAT DRILL-DOWN ────────────────────────────────────────── */}
       {drill && (
-        <div className="fixed inset-0 z-55 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4" onClick={() => setDrill(null)}>
-          <div className="bg-white rounded-t-3xl sm:rounded-2xl w-full max-w-lg max-h-[80vh] overflow-y-auto p-5" onClick={e => e.stopPropagation()}>
+        <Modal open onClose={() => setDrill(null)} size="md" ariaLabel={drill === 'xp' ? (lang === 'ar' ? 'سجل النقاط' : 'XP History') : drill === 'badges' ? (lang === 'ar' ? 'كل الشارات' : 'All Badges') : drill === 'attendance' ? (lang === 'ar' ? 'سجل الحضور' : 'Attendance Records') : (lang === 'ar' ? 'الواجبات' : 'Homework')} layer="raised">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-base font-bold text-gray-900">
                 {drill === 'xp' ? (lang === 'ar' ? 'سجل النقاط' : 'XP History')
@@ -1595,8 +1595,7 @@ export default function StudentDashboard() {
                   </ul>
                 : <p className="py-8 text-center text-sm text-gray-500">{lang === 'ar' ? 'لا توجد واجبات بعد.' : 'No homework yet.'}</p>
             )}
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* ─── MASTERY CELEBRATION ─────────────────────────────────────── */}
@@ -1633,8 +1632,8 @@ export default function StudentDashboard() {
 
       {/* ─── PRACTICE MODAL ─────────────────────────────────────────── */}
       {practiceLesson && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setPracticeLesson(null)}>
-          <div ref={practiceModalRef} className="bg-white rounded-2xl max-w-lg w-full max-h-[85vh] overflow-y-auto p-6" onClick={e => e.stopPropagation()}>
+        <Modal open onClose={() => setPracticeLesson(null)} size="md" ariaLabel={lang === 'ar' ? 'تدرب على الدرس' : 'Practice lesson'} flush>
+          <div ref={practiceModalRef} className="max-h-[85vh] overflow-y-auto p-6">
             {practiceLesson?.referenceRecordingUrl && (
               <div className="mt-3 rounded-lg border border-gray-200 p-3">
                 <div className="text-xs font-medium text-gray-500 mb-1">{lang === 'ar' ? 'تسجيل المرجع' : 'Reference recording'}{practiceLesson.referenceRecordingName ? ` — ${practiceLesson.referenceRecordingName}` : ''}</div>
@@ -1670,8 +1669,8 @@ export default function StudentDashboard() {
                 }}
               />
             </div>
-          </div>
-        </div>
+                  </div>
+        </Modal>
       )}
     </div>
   )

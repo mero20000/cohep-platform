@@ -99,10 +99,10 @@ export function AnnouncementFormModal({ announcement, onClose, onSuccess, lang }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
-        <form className="w-full max-w-lg rounded-2xl bg-white shadow-xl max-h-[90vh] flex flex-col" noValidate onClick={e => e.stopPropagation()} onSubmit={e => e.preventDefault()}>
+        <form role="dialog" aria-modal="true" aria-labelledby="announcement-form-title" className="w-full max-w-lg rounded-2xl bg-white shadow-xl max-h-[90vh] flex flex-col" noValidate onClick={e => e.stopPropagation()} onKeyDown={e => { if (e.key === 'Escape') onClose() }} onSubmit={e => e.preventDefault()}>
         <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4 shrink-0">
-          <h2 className="text-lg font-semibold">{announcement ? t('Edit Announcement', 'تعديل الإعلان') : t('New Announcement', 'إعلان جديد')}</h2>
-          <Button variant="ghost" size="icon" type="button" onClick={onClose}><X className="h-5 w-5" /></Button>
+          <h2 id="announcement-form-title" className="text-lg font-semibold">{announcement ? t('Edit Announcement', 'تعديل الإعلان') : t('New Announcement', 'إعلان جديد')}</h2>
+          <Button variant="ghost" size="icon" type="button" onClick={onClose} aria-label={t('Close', 'إغلاق')}><X className="h-5 w-5" /></Button>
         </div>
         <div className="px-6 py-5 space-y-4 overflow-y-auto flex-1">
           {!announcement && (

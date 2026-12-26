@@ -804,8 +804,7 @@ export default function AssessmentsPage() {
     <div className="space-y-6">
       {/* ── Batch Review Modal ── */}
       {batchMode && batchCurrent && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl overflow-hidden">
+        <Modal open onClose={() => { setBatchMode(false); setBatchIndex(0) }} size="md" ariaLabel={lang === 'ar' ? 'وضع المراجعة السريعة' : 'Batch Review Mode'} flush>
             <div className="bg-indigo-600 px-5 py-4 flex items-center justify-between">
               <div>
                 <p className="text-xs font-semibold text-indigo-200 uppercase tracking-wide">
@@ -855,8 +854,7 @@ export default function AssessmentsPage() {
                 {lang === 'ar' ? 'تخطي' : 'Skip'}
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* Header */}

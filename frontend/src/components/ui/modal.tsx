@@ -13,11 +13,20 @@ interface ModalProps {
   children: React.ReactNode
   footer?: React.ReactNode
   size?: 'sm' | 'md' | 'lg' | 'xl'
+  /** Accessible name for dialogs with no visible `title` (e.g. a confirm dialog with its own heading). */
+  ariaLabel?: string
+  /** Id of an existing heading inside `children` that names the dialog (used when there is no `title`). */
+  ariaLabelledBy?: string
+  /** Stacking layer. Use 'raised' for a dialog opened from inside another dialog or over the app chrome. */
+  layer?: 'base' | 'raised' | 'top'
+  /** Drop the content padding so children can supply a full-bleed header (e.g. a coloured banner). */
+  flush?: boolean
 }
 
 const sizeMap = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' }
+const layerMap = { base: 'z-50', raised: 'z-60', top: 'z-70' }
 
-export function Modal({ open, onClose, title, description, children, footer, size = 'md' }: ModalProps) {
+export function Modal({ open, onClose, title, description, children, footer, size = 'md', ariaLabel, ariaLabelledBy, layer = 'base', flush = false }: ModalProps) {
   const lang = useLanguage()
   const reduce = useReducedMotion()
   const overlayRef = useRef<HTMLDivElement>(null)
@@ -109,7 +118,7 @@ export function Modal({ open, onClose, title, description, children, footer, siz
     <AnimatePresence>
       {open && (
         <motion.div key="modal-overlay" ref={overlayRef}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4"
+          className={`fixed inset-0 ${layerMap[layer]} flex items-end justify-center bg-black/40 sm:items-center sm:p-4`}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -122,7 +131,8 @@ export function Modal({ open, onClose, title, description, children, footer, siz
           */}
           <motion.div key="modal-content" ref={contentRef} tabIndex={-1}
             role="dialog" aria-modal="true"
-            aria-labelledby={title ? titleId : undefined}
+            aria-labelledby={title ? titleId : ariaLabelledBy}
+            aria-label={!title && !ariaLabelledBy ? ariaLabel : undefined}
             aria-describedby={description ? descId : undefined}
             className={`w-full ${sizeMap[size]} rounded-t-2xl sm:rounded-2xl bg-white shadow-xl max-h-[92dvh] sm:max-h-[95dvh] flex flex-col outline-hidden`}
             initial={{ opacity: 0, ...(reduce ? {} : { scale: 0.95 }) }}
@@ -141,7 +151,7 @@ export function Modal({ open, onClose, title, description, children, footer, siz
                 </button>
               </div>
             )}
-            <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">{children}</div>
+            <div className={flush ? 'flex-1 overflow-y-auto' : 'flex-1 overflow-y-auto px-4 py-5 sm:px-6'}>{children}</div>
             {footer && <div className="flex flex-wrap items-center justify-end gap-3 border-t border-gray-100 px-4 sm:px-6 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</div>}
           </motion.div>
         </motion.div>

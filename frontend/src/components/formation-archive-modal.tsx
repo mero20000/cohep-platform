@@ -1,5 +1,6 @@
 'use client'
 
+import { Modal } from '@/components/ui/modal'
 import { useState, useRef } from 'react'
 import Image from 'next/image'
 import { http } from '@/lib/http-client'
@@ -51,8 +52,7 @@ export function FormationArchiveModal({ childId, childName, open, onClose }: Pro
   if (!open) return null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
+    <Modal open onClose={onClose} size="lg" ariaLabel={t('Formation Archive', 'أرشيف التكوين')}>
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-2">
             <FileText className="w-5 h-5 text-blue-500" />
@@ -132,7 +132,6 @@ export function FormationArchiveModal({ childId, childName, open, onClose }: Pro
             </div>
           </>
         )}
-      </div>
-    </div>
+    </Modal>
   )
 }

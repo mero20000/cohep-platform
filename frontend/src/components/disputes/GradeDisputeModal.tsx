@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
+import { Modal } from '@/components/ui/modal';
 import { AlertCircle, Send } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
@@ -21,6 +22,8 @@ export function GradeDisputeModal({
   onClose,
   onSubmit,
 }: GradeDisputeModalProps) {
+  const formId = useId();
+  const reasonId = useId();
   const [reason, setReason] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,17 +60,45 @@ export function GradeDisputeModal({
     }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg max-w-md w-full">
-        <div className="p-6 border-b">
-          <h2 className="text-lg font-semibold">Request Grade Re-evaluation</h2>
-          <p className="text-sm text-gray-600 mt-1">{submissionTitle}</p>
+    <Modal
+      open={isOpen}
+      onClose={() => { if (!isLoading) onClose(); }}
+      title="Request Grade Re-evaluation"
+      description={submissionTitle}
+      size="sm"
+      footer={
+        <div className="flex w-full gap-3">
+          <button
+              type="button"
+              onClick={onClose}
+              disabled={isLoading}
+              className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form={formId}
+              disabled={isLoading}
+              className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2"
+            >
+              {isLoading ? (
+                <>
+                  <div className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  Submitting...
+                </>
+              ) : (
+                <>
+                  <Send className="h-4 w-4" />
+                  Submit Dispute
+                </>
+              )}
+            </button>
         </div>
-
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+      }
+    >
+      <form id={formId} onSubmit={handleSubmit} className="space-y-4">
           {/* Score Info */}
           <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
             <p className="text-sm text-gray-600">Current Score</p>
@@ -78,10 +109,11 @@ export function GradeDisputeModal({
 
           {/* Reason Field */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label htmlFor={reasonId} className="block text-sm font-medium text-gray-700 mb-2">
               Reason for dispute *
             </label>
             <textarea
+              id={reasonId}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="Explain why you believe this grade should be re-evaluated..."
@@ -100,37 +132,7 @@ export function GradeDisputeModal({
               <p className="text-sm text-red-700">{error}</p>
             </div>
           )}
-
-          {/* Actions */}
-          <div className="flex gap-3 pt-4">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isLoading}
-              className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2"
-            >
-              {isLoading ? (
-                <>
-                  <div className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  Submitting...
-                </>
-              ) : (
-                <>
-                  <Send className="h-4 w-4" />
-                  Submit Dispute
-                </>
-              )}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </Modal>
   );
 }

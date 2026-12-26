@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Loader2, Trash2, AlertTriangle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Modal } from '@/components/ui/modal'
 import { http } from '@/lib/http-client'
 import { getSchoolId } from '@/lib/school'
 import { track } from '@/lib/analytics'
@@ -116,7 +117,5 @@ export function StudentBulkModals({ showBulkDelete, showBulkStatus, showBulkLeve
   )
 }
 function M({ children, onClose, label }: { children: React.ReactNode; onClose: () => void; label?: string }) {
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => { ref.current?.focus() }, [])
-  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onClose}><div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label} className="w-full max-w-sm rounded-2xl bg-white shadow-xl p-6 outline-hidden" onClick={e=>e.stopPropagation()}>{children}</div></div>
+  return <Modal open onClose={onClose} size="sm" ariaLabel={label}>{children}</Modal>
 }

@@ -9,6 +9,7 @@ import { thumbUrl } from '@/lib/asset-url'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Button } from '@/components/ui/button'
+import { Modal } from '@/components/ui/modal'
 import { useToast } from '@/components/ui/toast'
 import { FollowUpControl, FollowUpDoneBadge, type FollowUpState } from '@/components/servants/follow-up-control'
 
@@ -206,8 +207,7 @@ export default function MyClassPage() {
       )}
 
       {noteModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="mx-4 w-full max-w-md rounded-xl bg-white p-6 shadow-lg">
+        <Modal open onClose={() => { setNoteModal(null); setNoteText('') }} size="md" ariaLabel={t('Send note','إرسال ملاحظة')}>
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-semibold text-gray-900">
                 {t('Send note to', 'إرسال ملاحظة لـ')} {noteModal.name}
@@ -239,8 +239,7 @@ export default function MyClassPage() {
                 {sending ? t('Sending...', 'جاري الإرسال...') : t('Send', 'إرسال')}
               </Button>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

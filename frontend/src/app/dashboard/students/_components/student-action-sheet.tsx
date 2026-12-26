@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useRef } from 'react'
+import { Modal } from '@/components/ui/modal'
 import { Eye, Pencil, Trash2, Star, Send, Phone, CheckCircle2, PauseCircle, X } from 'lucide-react'
 import { usePermission } from '@/lib/use-permission'
 import { toTelHref } from '@/lib/phone'
@@ -24,20 +24,15 @@ const row = 'flex min-h-[48px] w-full items-center gap-3 rounded-xl px-3 text-st
 /** Mobile "⋯" menu for a roster card — replaces the row of tiny icon buttons. */
 export function StudentActionSheet({ student: s, lang, isFavorite, onClose, onView, onEdit, onDelete, onToggleFavorite, onToggleStatus, onApprove }: Props) {
   const { can } = usePermission()
-  const ref = useRef<HTMLDivElement>(null)
   const t = (en: string, ar: string) => lang === 'ar' ? ar : en
-  useEffect(() => { ref.current?.focus() }, [])
   const done = (fn: () => void) => () => { onClose(); fn() }
   const parentPhone = s.metadata?.phone?.trim()
   const canApprove = can('student:approve') && s.status === 'pending'
   const canToggle = can('student:edit') && (s.status === 'active' || s.status === 'inactive')
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:hidden" onClick={onClose}>
-      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`${s.firstName} ${s.lastName}`}
-        onClick={e => e.stopPropagation()}
-        onKeyDown={e => { if (e.key === 'Escape') onClose() }}
-        className="w-full rounded-t-2xl bg-white p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-xl outline-hidden animate-slideUp">
+    <Modal open onClose={onClose} flush ariaLabel={`${s.firstName} ${s.lastName}`}>
+      <div className="p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto mb-1 mt-1 h-1 w-10 rounded-full bg-gray-300" aria-hidden="true" />
         <div className="flex items-center justify-between px-3 py-2">
           <div className="min-w-0">
@@ -78,6 +73,6 @@ export function StudentActionSheet({ student: s, lang, isFavorite, onClose, onVi
         )}
         {can('student:delete') && <button type="button" className={`${row} text-red-600 hover:bg-red-50`} onClick={done(() => onDelete(s))}><Trash2 className="h-5 w-5" />{t('Delete student', 'حذف الطالب')}</button>}
       </div>
-    </div>
+    </Modal>
   )
 }
