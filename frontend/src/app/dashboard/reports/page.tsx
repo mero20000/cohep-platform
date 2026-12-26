@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { motion } from 'motion/react'
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell } from 'recharts'
+import { AccessibleChart } from '@/components/ui/accessible-chart'
 import { AnimatedChartTooltip } from '@/components/ui/animated-chart-tooltip'
 import { http } from '@/lib/http-client'
 import { useLanguage } from '@/lib/use-language'
@@ -317,7 +318,10 @@ function LiturgicalEngagementSection({ schoolId, lang }: { schoolId: string; lan
           <TrendingUp className="h-4 w-4 text-blue-500" />
           {t('12-Month Attendance Trend', 'اتجاه الحضور خلال 12 شهراً')}
         </h3>
-        <div className="h-64">
+        <AccessibleChart className="h-64"
+          label={t('Monthly attendance rate over the last 12 months', 'نسبة الحضور الشهرية خلال آخر 12 شهراً')}
+          headers={[t('Month', 'الشهر'), t('Attendance rate', 'نسبة الحضور'), t('Sessions', 'الجلسات')]}
+          rows={monthlyData.map(m => [m.name, `${m.rate}%`, m.sessions])}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={monthlyData} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
               <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#6b7280' }} axisLine={false} tickLine={false} interval={0} angle={-45} textAnchor="end" height={50} />
@@ -340,7 +344,7 @@ function LiturgicalEngagementSection({ schoolId, lang }: { schoolId: string; lan
               </Bar>
             </BarChart>
           </ResponsiveContainer>
-        </div>
+        </AccessibleChart>
         <div className="mt-2 flex items-center gap-4 text-[11px] text-gray-500">
           <span>{t('Hover bars for rate', 'مرر على الأعمدة للنسبة')}</span>
           <span className="ms-auto">{t('Sessions: ' + data.monthly.reduce((s, m) => s + m.sessions, 0), 'الجلسات: ' + data.monthly.reduce((s, m) => s + m.sessions, 0))}</span>
