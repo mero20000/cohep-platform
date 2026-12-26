@@ -114,7 +114,7 @@ describe('SubjectsTab recording control', () => {
     // Select a subject to reveal the items section
     await user.click(await screen.findByText('Coptic Hymns'))
     // Open the item edit modal (recording control requires an existing item)
-    await user.click(await screen.findByLabelText('Edit Item'))
+    await user.click(await screen.findByLabelText('Edit Tenosht'))
 
     const uploadBtn = await screen.findByText('Upload recording')
     expect(uploadBtn).toBeInTheDocument()

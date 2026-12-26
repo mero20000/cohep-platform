@@ -495,7 +495,12 @@ export function SubjectsTab() {
                           {subject.name.charAt(0).toUpperCase()}
                         </div>
                         <div className="min-w-0">
-                          <p className="text-sm font-semibold text-gray-900 truncate">{subject.name}</p>
+                          {/* The card click is for mouse/touch; this button is the keyboard and screen-reader equivalent. */}
+                          <button type="button" aria-expanded={selectedSubject?.id === subject.id}
+                            onClick={e => { e.stopPropagation(); toggleSubject(subject) }}
+                            className="block max-w-full text-start focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 rounded-sm">
+                            <span className="block text-sm font-semibold text-gray-900 truncate">{subject.name}</span>
+                          </button>
                           {subject.nameAr && <p className="text-xs text-gray-500 mt-0.5">{subject.nameAr}</p>}
                         </div>
                       </div>
@@ -507,10 +512,10 @@ export function SubjectsTab() {
                     <div className="flex items-center justify-between mt-3 pt-3 border-t border-gray-100">
                       <span className="text-[11px] text-gray-500">{selectedSubject?.id === subject.id ? (lang === 'ar' ? 'انقر للطي' : 'Click to collapse') : (lang === 'ar' ? 'انقر للتوسيع' : 'Click to expand')}</span>
                       <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
-                        <Button variant="ghost" size="icon" onClick={() => openEdit(subject)} className="rounded-lg p-1.5 text-gray-500 hover:bg-amber-50 hover:text-amber-600">
+                        <Button variant="ghost" size="icon" aria-label={lang === 'ar' ? `تعديل ${subject.name}` : `Edit ${subject.name}`} onClick={() => openEdit(subject)} className="rounded-lg p-1.5 text-gray-500 hover:bg-amber-50 hover:text-amber-600">
                           <Pencil className="h-3.5 w-3.5" />
                         </Button>
-                        <Button variant="ghost" size="icon" onClick={() => { setDeleteTarget(subject); setShowDelete(true) }} className="rounded-lg p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600">
+                        <Button variant="ghost" size="icon" aria-label={lang === 'ar' ? `حذف ${subject.name}` : `Delete ${subject.name}`} onClick={() => { setDeleteTarget(subject); setShowDelete(true) }} className="rounded-lg p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600">
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
                       </div>
@@ -635,7 +640,9 @@ export function SubjectsTab() {
                           )}
                         </td>
                         <td className="px-2 py-1.5 font-medium text-gray-900 coptic-text" data-label="Hymns">
-                          {item.name}
+                          {/* The row click is for mouse/touch; this button is the keyboard and screen-reader equivalent. */}
+                          <button type="button" onClick={e => { e.stopPropagation(); setDrawerItem(item) }}
+                            className="text-start font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 rounded-sm">{item.name}</button>
                           {(item.presentationData || item.presentationUrl) && (
                             <Presentation className="h-3 w-3 inline ms-1.5 text-purple-500" />
                           )}
@@ -687,10 +694,10 @@ export function SubjectsTab() {
                           ) : <span className="text-gray-300">—</span>}
                         </td>
                         <td className="px-2 py-1.5 text-end" data-label="Actions" onClick={e => e.stopPropagation()}>
-                          <Button variant="ghost" size="icon" aria-label="Edit Item" onClick={() => startEditItem(item)} className="rounded p-1 text-gray-500 hover:bg-amber-50 hover:text-amber-600 me-1">
+                          <Button variant="ghost" size="icon" aria-label={lang === 'ar' ? `تعديل ${item.name}` : `Edit ${item.name}`} onClick={() => startEditItem(item)} className="rounded p-1 text-gray-500 hover:bg-amber-50 hover:text-amber-600 me-1">
                             <Pencil className="h-3.5 w-3.5" />
                           </Button>
-                          <Button variant="ghost" size="icon" onClick={() => { setDeleteItemTarget(item); setShowDeleteItem(true) }} className="rounded p-1 text-gray-500 hover:bg-red-50 hover:text-red-600">
+                          <Button variant="ghost" size="icon" aria-label={lang === 'ar' ? `حذف ${item.name}` : `Delete ${item.name}`} onClick={() => { setDeleteItemTarget(item); setShowDeleteItem(true) }} className="rounded p-1 text-gray-500 hover:bg-red-50 hover:text-red-600">
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>
                         </td>
