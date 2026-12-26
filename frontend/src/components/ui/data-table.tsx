@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react'
 import { EmptyState } from './empty-state'
 import { LucideIcon } from 'lucide-react'
+import { useLanguage } from '@/lib/use-language'
 
 interface Column<T> {
   key: string
@@ -24,10 +25,12 @@ interface DataTableProps<T> {
 }
 
 export function DataTable<T>({ columns, data, loading, emptyIcon, emptyTitle = 'No data', emptyDescription, emptyAction, onRowClick, keyExtractor }: DataTableProps<T>) {
+  const lang = useLanguage()
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-blue-200 border-t-gold-600" />
+      <div role="status" aria-busy="true" className="flex items-center justify-center py-12">
+        <div aria-hidden="true" className="h-8 w-8 animate-spin rounded-full border-4 border-blue-200 border-t-gold-600" />
+        <span className="sr-only">{lang === 'ar' ? 'جارٍ التحميل…' : 'Loading…'}</span>
       </div>
     )
   }

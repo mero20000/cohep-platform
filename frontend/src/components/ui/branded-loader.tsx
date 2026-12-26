@@ -1,6 +1,6 @@
 export function BrandedLoader({ message }: { message?: string }) {
   return (
-    <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4">
+    <div role="status" aria-live="polite" className="flex min-h-[60vh] flex-col items-center justify-center gap-4">
       <div className="relative">
         {/* Gold glow ring */}
         <div className="absolute inset-0 animate-ping rounded-full bg-gold-400/20" style={{ animationDuration: '2s' }} />
