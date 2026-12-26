@@ -8,6 +8,7 @@ import { Zap } from 'lucide-react'
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Cell, PieChart, Pie, Sector, ReferenceLine } from 'recharts'
 import { AnimatedChartTooltip } from '@/components/ui/animated-chart-tooltip'
 import { EmptyState } from '@/components/ui/empty-state'
+import { AccessibleChart } from '@/components/ui/accessible-chart'
 import { useLanguage } from '@/lib/use-language'
 import { EMPTY_STATS, SectionFallback, type DashboardData } from './dashboard-shared'
 
@@ -54,9 +55,12 @@ export function AttendanceChartSection({ stats, loading }: { stats: DashboardDat
 
   return (
     <div className="p-5">
-      <div className="h-64" role="img" aria-label={lang === 'ar'
-        ? `نسبة الحضور لآخر 8 أسابيع. الأحدث: ${latest.rate === null ? 'لا بيانات' : latest.rate + '٪'}`
-        : `Attendance rate for the last 8 weeks. Latest: ${latest.rate === null ? 'no data' : latest.rate + '%'}`}>
+      <AccessibleChart className="h-64"
+        label={lang === 'ar'
+          ? `نسبة الحضور لآخر 8 أسابيع. الأحدث: ${latest.rate === null ? 'لا بيانات' : latest.rate + '٪'}`
+          : `Attendance rate for the last 8 weeks. Latest: ${latest.rate === null ? 'no data' : latest.rate + '%'}`}
+        headers={lang === 'ar' ? ['بداية الفترة (7 أيام)', 'نسبة الحضور', 'عدد السجلات'] : ['7 days from', 'Attendance rate', 'Records counted']}
+        rows={data.map(d => [d.label, d.rate === null ? null : `${d.rate}%`, d.decided])}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
@@ -69,7 +73,7 @@ export function AttendanceChartSection({ stats, loading }: { stats: DashboardDat
             </Bar>
           </BarChart>
         </ResponsiveContainer>
-      </div>
+      </AccessibleChart>
       <div className="mt-4 flex items-center justify-between text-xs text-gray-600 border-t border-gray-100 pt-3">
         <span className="flex items-center gap-1"><Zap className="h-3 w-3 text-gold-400" aria-hidden="true" />
           {lang === 'ar' ? 'آخر 7 أيام:' : 'Last 7 days:'} <strong className="text-gray-900">{latest.rate === null ? '—' : `${latest.rate}%`}</strong>
@@ -140,6 +144,10 @@ export function AnalyticsSection({ stats, loading }: { stats: DashboardData | nu
                 transition={{ duration: 0.2 }}
                 className="h-full"
               >
+                <AccessibleChart className="h-full"
+                  label={lang === 'ar' ? 'عدد الطلاب في كل مستوى' : 'Number of students in each level'}
+                  headers={lang === 'ar' ? ['المستوى', 'الطلاب'] : ['Level', 'Students']}
+                  rows={perLevel.map(p => [p.name, p.count])}>
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart key={`perLevel-${perLevelKey}`} data={perLevel} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
@@ -170,6 +178,7 @@ export function AnalyticsSection({ stats, loading }: { stats: DashboardData | nu
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>
+                </AccessibleChart>
               </motion.div>
             </AnimatePresence>
           </div>
@@ -190,6 +199,10 @@ export function AnalyticsSection({ stats, loading }: { stats: DashboardData | nu
                 transition={{ duration: 0.2 }}
                 className="h-full"
               >
+                <AccessibleChart className="h-full"
+                  label={lang === 'ar' ? 'توزيع الدرجات' : 'Distribution of grades'}
+                  headers={lang === 'ar' ? ['الدرجة', 'العدد'] : ['Grade', 'Count']}
+                  rows={gradeDist.map(g => [g.name, g.value])}>
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
@@ -217,6 +230,7 @@ export function AnalyticsSection({ stats, loading }: { stats: DashboardData | nu
                     <Tooltip contentStyle={{ borderRadius: 12, border: '1px solid #e5e7eb', fontSize: 12 }} />
                   </PieChart>
                 </ResponsiveContainer>
+                </AccessibleChart>
               </motion.div>
             </AnimatePresence>
             <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 mt-1">
