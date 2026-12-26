@@ -168,7 +168,7 @@ export default function HymnReviewPage() {
             placeholder={t('Search by student or hymn...', 'البحث بالطالب أو الترنيمة...')}
             value={search}
             onChange={e => setSearch(e.target.value)}
-            className="w-full rounded-lg border border-gray-200 bg-white ps-10 pe-4 py-2 text-sm placeholder:text-gray-400 focus:outline-hidden focus:ring-2 focus:ring-gold-500 focus:border-gold-500"
+            className="w-full rounded-lg border border-gray-200 bg-white ps-10 pe-4 py-2 text-sm placeholder:text-gray-500 focus:outline-hidden focus:ring-2 focus:ring-gold-500 focus:border-gold-500"
           />
         </div>
       </div>

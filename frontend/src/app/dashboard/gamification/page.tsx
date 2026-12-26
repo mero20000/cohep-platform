@@ -1330,7 +1330,7 @@ export default function GamificationPage() {
                 value={gamificationResetReason}
                 onChange={(e) => setGamificationResetReason(e.target.value)}
                 placeholder={t('e.g., Data migration, system test, administrative correction...', 'مثال: ترحيل البيانات، اختبار النظام، تصحيح إداري...')}
-                className="w-full px-4 py-3 rounded-lg border border-gray-300 bg-white text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 resize-none"
+                className="w-full px-4 py-3 rounded-lg border border-gray-300 bg-white text-gray-900 placeholder-gray-500 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 resize-none"
                 rows={4}
               />
             </div>

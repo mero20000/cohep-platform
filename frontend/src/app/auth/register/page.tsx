@@ -44,8 +44,8 @@ const languages = [
   ...allLanguages.filter(l => RELEVANT_LANG_CODES.includes(l.code) && l.code !== 'cop'),
 ]
 
-const INPUT_CLASS = "block w-full min-h-[48px] rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm shadow-xs placeholder:text-gray-400 focus:border-gold-500 focus:outline-hidden focus:ring-2 focus:ring-gold-500/20 transition-all"
-const INPUT_ERROR_CLASS = "block w-full min-h-[48px] rounded-lg border border-red-300 bg-white px-4 py-3 text-sm shadow-xs placeholder:text-gray-400 focus:border-red-500 focus:outline-hidden focus:ring-2 focus:ring-red-500/20 transition-all"
+const INPUT_CLASS = "block w-full min-h-[48px] rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm shadow-xs placeholder:text-gray-500 focus:border-gold-500 focus:outline-hidden focus:ring-2 focus:ring-gold-500/20 transition-all"
+const INPUT_ERROR_CLASS = "block w-full min-h-[48px] rounded-lg border border-red-300 bg-white px-4 py-3 text-sm shadow-xs placeholder:text-gray-500 focus:border-red-500 focus:outline-hidden focus:ring-2 focus:ring-red-500/20 transition-all"
 const SELECT_CLASS = "block w-full min-h-[48px] rounded-lg border border-gray-200 bg-white px-4 py-3 pe-10 text-sm shadow-xs focus:border-gold-500 focus:outline-hidden focus:ring-2 focus:ring-gold-500/20 transition-all appearance-none cursor-pointer"
 const SELECT_ERROR_CLASS = "block w-full min-h-[48px] rounded-lg border border-red-300 bg-white px-4 py-3 pe-10 text-sm shadow-xs focus:border-red-500 focus:outline-hidden focus:ring-2 focus:ring-red-500/20 transition-all appearance-none cursor-pointer"
 
@@ -369,10 +369,10 @@ export default function RegisterPage() {
                   {n:3 as const,en:'Location',ar:'الموقع'},
                 ]).map((s,i)=>(
                   <div key={s.n} className="flex items-center gap-1.5 flex-1">
-                    <div className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold transition-all ${regStep>s.n?'bg-green-500 text-white':regStep===s.n?'bg-gold-500 text-gray-950 shadow-sm shadow-gold-200':'bg-gray-100 text-gray-400'}`}>
+                    <div className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold transition-all ${regStep>s.n?'bg-green-500 text-white':regStep===s.n?'bg-gold-500 text-gray-950 shadow-sm shadow-gold-200':'bg-gray-100 text-gray-600'}`}>
                       {regStep>s.n?'✓':s.n}
                     </div>
-                    <span className={`text-[11px] font-medium hidden sm:block whitespace-nowrap ${regStep===s.n?'text-gray-700':'text-gray-400'}`}>{isAr?s.ar:s.en}</span>
+                    <span className={`text-[11px] font-medium hidden sm:block whitespace-nowrap ${regStep===s.n?'text-gray-700':'text-gray-500'}`}>{isAr?s.ar:s.en}</span>
                     {i<2&&<div className={`flex-1 h-0.5 rounded-full transition-all ${regStep>s.n?'bg-green-400':'bg-gray-200'}`}/>}
                   </div>
                 ))}
@@ -405,7 +405,7 @@ export default function RegisterPage() {
                 <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1.5">{isAr ? 'كلمة المرور' : 'Password'}</label>
                 <div className="relative">
                   <input id="password" type={showPassword ? 'text' : 'password'} value={form.password} onChange={(e) => update('password', e.target.value)} onFocus={() => setPasswordFocused(true)} onBlur={() => { handleBlur('password'); setPasswordFocused(false) }} required autoComplete="new-password" className={(err('password') ? INPUT_ERROR_CLASS : INPUT_CLASS) + " pe-11"} placeholder={isAr ? 'إنشاء كلمة مرور قوية' : 'Create a strong password'} />
-                  <button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'Hide' : 'Show'} className="absolute inset-e-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                  <button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'Hide' : 'Show'} className="absolute inset-e-3.5 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-600">
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
@@ -446,7 +446,7 @@ export default function RegisterPage() {
                 </div>
               </div>
               <div>
-                <label htmlFor="mobileNumber" className="block text-sm font-medium text-gray-700 mb-1.5">{isAr?'رقم الجوال':'Mobile'} <span className="text-gray-400 font-normal">({isAr?'اختياري':'optional'})</span></label>
+                <label htmlFor="mobileNumber" className="block text-sm font-medium text-gray-700 mb-1.5">{isAr?'رقم الجوال':'Mobile'} <span className="text-gray-500 font-normal">({isAr?'اختياري':'optional'})</span></label>
                 <input id="mobileNumber" type="tel" value={form.mobileNumber} onChange={e=>update('mobileNumber',e.target.value)} autoComplete="tel" className={INPUT_CLASS} placeholder="+201001234567" />
               </div>
               <div className="flex gap-3">
@@ -465,7 +465,7 @@ export default function RegisterPage() {
                       <option value="">{isAr?'اختر الدولة':'Select country'}</option>
                       {countries.map((c) => <option key={c} value={c}>{c}</option>)}
                     </select>
-                    <ChevronDown className="absolute inset-e-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
+                    <ChevronDown className="absolute inset-e-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500 pointer-events-none" />
                     {err('country')&&<p role="alert" className="mt-1 text-xs text-red-600">{err('country')}</p>}
                   </div>
                 </div>
@@ -476,7 +476,7 @@ export default function RegisterPage() {
                       <option value="">{form.country?(isAr?'اختر المدينة':'Select city'):(isAr?'اختر الدولة أولاً':'Select country first')}</option>
                       {availableCities.map((c) => <option key={c} value={c}>{c}</option>)}
                     </select>
-                    <ChevronDown className="absolute inset-e-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
+                    <ChevronDown className="absolute inset-e-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500 pointer-events-none" />
                     {err('city')&&<p role="alert" className="mt-1 text-xs text-red-600">{err('city')}</p>}
                   </div>
                 </div>
@@ -484,13 +484,13 @@ export default function RegisterPage() {
               <div>
                 <label htmlFor="educationLanguage" className="block text-sm font-medium text-gray-700 mb-1.5">
                   {isAr?'لغة التعليم':'Education Language'}
-                  <span className="ms-1 text-xs font-normal text-gray-400">({isAr?'لغة التدريس':'language of instruction'})</span>
+                  <span className="ms-1 text-xs font-normal text-gray-500">({isAr?'لغة التدريس':'language of instruction'})</span>
                 </label>
                 <div className="relative">
                   <select id="educationLanguage" value={form.educationLanguage} onChange={(e) => update('educationLanguage', e.target.value)} required className={SELECT_CLASS}>
                     {languages.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
                   </select>
-                  <ChevronDown className="absolute inset-e-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
+                  <ChevronDown className="absolute inset-e-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500 pointer-events-none" />
                 </div>
               </div>
               <div className="rounded-lg border border-gold-500/20 bg-gold-50 px-4 py-3 text-xs leading-relaxed text-gray-700">
@@ -505,7 +505,7 @@ export default function RegisterPage() {
                   {loading?<Loader2 className="h-4 w-4 animate-spin"/>:<><Building2 className="h-4 w-4"/>{isAr?'إنشاء حساب':'Create Account'}</>}
                 </button>
               </div>
-              <p className="text-center text-xs text-gray-400">
+              <p className="text-center text-xs text-gray-500">
                 {isAr?'بالتسجيل، أنت توافق على':'By registering, you agree to our'}{' '}
                 <a href="/terms" className="text-gold-700 hover:underline font-medium">{isAr?'شروط الخدمة':'Terms of Service'}</a>
                 {' '}{isAr?'و':'and'}{' '}
@@ -515,7 +515,7 @@ export default function RegisterPage() {
             </form>
           </div>
 
-          <div className="mt-6 flex items-center justify-center gap-5 text-xs text-gray-400">
+          <div className="mt-6 flex items-center justify-center gap-5 text-xs text-gray-500">
             <div className="flex items-center gap-1.5">
               <Shield className="h-3.5 w-3.5" />
               <span>{isAr ? 'مشفر SSL' : 'SSL Encrypted'}</span>

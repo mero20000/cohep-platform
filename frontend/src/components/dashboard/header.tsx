@@ -158,7 +158,7 @@ export function DashboardHeader({
           <input type="text" placeholder={language === 'ar' ? 'بحث بالاسم...' : 'Search by name...'}
             aria-label={language === 'ar' ? 'بحث بالاسم' : 'Search students by name'}
             onKeyDown={e => { if (e.key === 'Enter' && (e.target as HTMLInputElement).value.trim()) { router.push(`/dashboard/students?search=${encodeURIComponent((e.target as HTMLInputElement).value.trim())}`) } }}
-            className={`w-full rounded-lg border border-gray-200 bg-gray-50 ${language === 'ar' ? 'pr-9 pl-3' : 'pl-9 pr-3'} py-1.5 text-sm placeholder:text-gray-400 focus:border-gold-500 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-blue-500`} />
+            className={`w-full rounded-lg border border-gray-200 bg-gray-50 ${language === 'ar' ? 'pr-9 pl-3' : 'pl-9 pr-3'} py-1.5 text-sm placeholder:text-gray-500 focus:border-gold-500 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-blue-500`} />
         </div>
       </div>
 

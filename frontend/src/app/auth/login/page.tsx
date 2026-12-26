@@ -423,7 +423,7 @@ export default function LoginPage() {
                   />
                   <div className="absolute inset-e-3 top-1/2 -translate-y-1/2 pointer-events-none">
                     {schoolSearchLoading
-                      ? <Loader2 className="h-4 w-4 animate-spin text-gray-400" />
+                      ? <Loader2 className="h-4 w-4 animate-spin text-gray-500" />
                       : <Search className="h-4 w-4 text-gray-300" />}
                   </div>
                 </div>
@@ -449,7 +449,7 @@ export default function LoginPage() {
                           <p className="text-sm font-semibold text-gray-900 truncate">
                             {isAr && s.nameAr ? s.nameAr : s.name}
                           </p>
-                          <p className="text-xs text-gray-400 truncate">
+                          <p className="text-xs text-gray-500 truncate">
                             {isAr && s.churchNameAr ? s.churchNameAr : s.churchName}
                             {s.city ? ` · ${s.city}` : ''}
                           </p>
@@ -461,7 +461,7 @@ export default function LoginPage() {
                       </button>
                     ))}
                     <div className="px-4 py-2 bg-gray-50 border-t border-gray-100">
-                      <p className="text-[10px] text-gray-400">
+                      <p className="text-[10px] text-gray-500">
                         {isAr ? 'لا تجد كنيستك؟ اكتب المعرف مباشرة.' : "Can't find your church? Type the ID directly."}
                       </p>
                     </div>
@@ -528,7 +528,7 @@ export default function LoginPage() {
               {/* Demo button */}
               <div className="relative">
                 <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-gray-200" /></div>
-                <div className="relative flex justify-center text-xs"><span className="bg-white px-3 text-gray-400">{isAr ? 'أو' : 'or'}</span></div>
+                <div className="relative flex justify-center text-xs"><span className="bg-white px-3 text-gray-500">{isAr ? 'أو' : 'or'}</span></div>
               </div>
               <button
                 type="button"
